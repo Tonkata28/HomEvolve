@@ -1,0 +1,44 @@
+{
+  "rootSizes": [
+    {
+      "id": "361:3755",
+      "width": 412,
+      "height": 917
+    },
+    {
+      "id": "361:3953",
+      "width": 412,
+      "height": 917
+    },
+    {
+      "id": "361:4051",
+      "width": 412,
+      "height": 917
+    },
+    {
+      "id": "361:3855",
+      "width": 412,
+      "height": 917
+    }
+  ],
+  "changedOriginalChildren": [
+    "361:3852"
+  ],
+  "modalOverflow": [],
+  "initialDisabled": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"nodeId\":\"361:3949\",\"reactions\":[]}"
+      }
+    ]
+  },
+  "pendingDisabled": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"nodeId\":\"361:3894\",\"reactions\":[]}"
+      }
+    ]
+  }
+}

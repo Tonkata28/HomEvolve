@@ -1,0 +1,42 @@
+# Local development services. The API itself runs with `pnpm dev:api`.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: homevolve
+      POSTGRES_PASSWORD: homevolve
+      POSTGRES_DB: homevolve
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./apps/api/docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homevolve"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Catches every e-mail the API sends; open http://localhost:8025 to read them.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # S3-compatible file storage (used from the documents module onwards).
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: homevolve
+      MINIO_ROOT_PASSWORD: homevolve-dev-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  postgres-data:
+  minio-data:

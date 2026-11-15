@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  /* Stop Android from inflating text and breaking the layout. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 400 15px/20px var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * The app is designed for a phone. On wider screens the same column is centred,
+ * with a hairline on each side so it reads as one deliberate surface.
+ */
+.app-column {
+  position: relative;
+  width: 100%;
+  max-width: var(--app-max-width);
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+@media (min-width: 600px) {
+  .app-column {
+    box-shadow:
+      -1px 0 0 var(--color-border-strong),
+      1px 0 0 var(--color-border-strong);
+  }
+}
+
+/*
+ * One visible focus style for keyboard users everywhere.
+ * It lives in the base layer so a component can replace it (text fields draw their own ring).
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

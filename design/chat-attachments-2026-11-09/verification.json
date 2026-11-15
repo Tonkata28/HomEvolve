@@ -1,0 +1,21 @@
+{
+  "fileKey": "5m1FfR3jGAiR8qgpm9bJjo",
+  "sectionId": "361:3314",
+  "frames": [
+    "634:1692",
+    "634:1745"
+  ],
+  "dimensions": {
+    "width": 412,
+    "height": 917
+  },
+  "originalUnchanged": true,
+  "newVisibleOverflow": [],
+  "inheritedExceptions": [
+    "Background image bleed clipped by root",
+    "Header More hit area extends 2 px into clipping"
+  ],
+  "newInteractions": false,
+  "inspection": "Both final screens visually inspected at 1.5x; exported at 2x",
+  "connector": "Figwright"
+}

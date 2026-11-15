@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-05",
+  "scope": [
+    "421:892",
+    "432:1480"
+  ],
+  "existingOverlay": "432:2965",
+  "sourceUnchanged": true,
+  "sourceDimensions": "412 × 917",
+  "visuallyCheckedWidths": [
+    360,
+    375,
+    393,
+    412
+  ],
+  "responsiveNote": "Temporary resizing; screen/sheet constraints plus explicit navigation and notification positioning. No extra QA frames retained.",
+  "contactCount": 6,
+  "rowHeight": 72,
+  "avatar": 38,
+  "chevron": 16,
+  "textOverflow": "one-line ending ellipsis",
+  "rowBoundsIssues": [],
+  "visibleApartmentFields": [],
+  "mockOnly": true,
+  "prototype": "Conversations → Contacts → Maria sheet → existing Maria conversation; back and dismissal configured. Other contact rows and search remain visual."
+}

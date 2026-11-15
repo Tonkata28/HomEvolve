@@ -1,0 +1,3442 @@
+{
+  "id": "247:576",
+  "name": "Dashboard",
+  "type": "FRAME",
+  "visible": true,
+  "locked": false,
+  "x": 897,
+  "y": -2225,
+  "width": 412,
+  "height": 917,
+  "parentId": "0:1",
+  "rotation": 0,
+  "opacity": 1,
+  "cornerRadius": 0,
+  "fills": [
+    {
+      "type": "SOLID",
+      "visible": true,
+      "opacity": 1,
+      "color": {
+        "r": 0.9647058844566345,
+        "g": 0.9725490212440491,
+        "b": 0.9764705896377563
+      }
+    }
+  ],
+  "constraints": {
+    "horizontal": "MIN",
+    "vertical": "MIN"
+  },
+  "clipsContent": true,
+  "children": [
+    {
+      "id": "247:577",
+      "name": "Architecture / photo · cover",
+      "type": "RECTANGLE",
+      "visible": true,
+      "locked": false,
+      "x": -31,
+      "y": -26,
+      "width": 499,
+      "height": 994,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "cornerRadius": 0,
+      "fills": [
+        {
+          "type": "IMAGE",
+          "visible": true,
+          "opacity": 1,
+          "scaleMode": "FILL"
+        }
+      ],
+      "effects": [
+        {
+          "type": "LAYER_BLUR",
+          "visible": true,
+          "radius": 0
+        }
+      ],
+      "constraints": {
+        "horizontal": "MIN",
+        "vertical": "MIN"
+      }
+    },
+    {
+      "id": "247:578",
+      "name": "bg-img 1",
+      "type": "RECTANGLE",
+      "visible": true,
+      "locked": false,
+      "x": 604,
+      "y": -89,
+      "width": 604,
+      "height": 1074,
+      "parentId": "247:576",
+      "rotation": -180,
+      "flipped": true,
+      "cssTransform": "scaleX(-1)",
+      "boundingBox": {
+        "x": -604,
+        "y": 0,
+        "width": 604,
+        "height": 1074
+      },
+      "opacity": 1,
+      "cornerRadius": 0,
+      "fills": [
+        {
+          "type": "IMAGE",
+          "visible": true,
+          "opacity": 1,
+          "scaleMode": "FILL"
+        }
+      ],
+      "effects": [
+        {
+          "type": "LAYER_BLUR",
+          "visible": true,
+          "radius": 0.8999999761581421
+        }
+      ],
+      "constraints": {
+        "horizontal": "MIN",
+        "vertical": "MIN"
+      },
+      "targetAspectRatio": {
+        "x": 941,
+        "y": 1672
+      }
+    },
+    {
+      "id": "247:579",
+      "name": "Architecture / light veil",
+      "type": "RECTANGLE",
+      "visible": true,
+      "locked": false,
+      "x": 0,
+      "y": 0,
+      "width": 412,
+      "height": 917,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "cornerRadius": 0,
+      "fills": [
+        {
+          "type": "SOLID",
+          "visible": true,
+          "opacity": 0.3499999940395355,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        }
+      ],
+      "constraints": {
+        "horizontal": "MIN",
+        "vertical": "MIN"
+      }
+    },
+    {
+      "id": "247:580",
+      "name": "Architecture / light veil",
+      "type": "RECTANGLE",
+      "visible": true,
+      "locked": false,
+      "x": 0,
+      "y": 0,
+      "width": 412,
+      "height": 917,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "cornerRadius": 0,
+      "fills": [
+        {
+          "type": "SOLID",
+          "visible": true,
+          "opacity": 0.3499999940395355,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        }
+      ],
+      "constraints": {
+        "horizontal": "MIN",
+        "vertical": "MIN"
+      }
+    },
+    {
+      "id": "247:581",
+      "name": "Профил",
+      "type": "FRAME",
+      "visible": true,
+      "locked": false,
+      "x": 24,
+      "y": 64,
+      "width": 52,
+      "height": 52,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "cornerRadius": 26,
+      "fills": [
+        {
+          "type": "SOLID",
+          "visible": true,
+          "opacity": 1,
+          "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+          }
+        }
+      ],
+      "constraints": {
+        "horizontal": "MIN",
+        "vertical": "MIN"
+      },
+      "clipsContent": true,
+      "children": [
+        {
+          "id": "247:582",
+          "name": "griddy-icons:user",
+          "type": "INSTANCE",
+          "visible": true,
+          "locked": false,
+          "x": 10.5,
+          "y": 10.5,
+          "width": 31,
+          "height": 31,
+          "parentId": "247:581",
+          "rotation": 0,
+          "opacity": 1,
+          "cornerRadius": 0,
+          "fills": [
+            {
+              "type": "SOLID",
+              "visible": false,
+              "opacity": 1,
+              "color": {
+                "r": 1,
+                "g": 1,
+                "b": 1
+              }
+            }
+          ],
+          "constraints": {
+            "horizontal": "MIN",
+            "vertical": "MIN"
+          },
+          "clipsContent": false,
+          "targetAspectRatio": {
+            "x": 24,
+            "y": 24
+          },
+          "mainComponent": {
+            "id": "113:72",
+            "name": "griddy-icons:user",
+            "key": "085f39a72df4b1ec90136851fb141920dc60851d"
+          },
+          "children": [
+            {
+              "id": "I247:582;113:71",
+              "name": "Vector",
+              "type": "VECTOR",
+              "visible": true,
+              "locked": false,
+              "x": 3.82979154586792,
+              "y": 2.5833332538604736,
+              "width": 23.340415954589844,
+              "height": 26.085208892822266,
+              "parentId": "247:582",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "visible": true,
+                  "opacity": 1,
+                  "color": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0
+                  }
+                }
+              ],
+              "constraints": {
+                "horizontal": "SCALE",
+                "vertical": "SCALE"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "247:583",
+      "name": "Моите сгради",
+      "type": "TEXT",
+      "visible": true,
+      "locked": false,
+      "x": 24,
+      "y": 150,
+      "width": 197,
+      "height": 38,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "fills": "mixed",
+      "constraints": {
+        "horizontal": "MIN",
+        "vertical": "MIN"
+      },
+      "characters": "Моите сгради",
+      "fontSize": 30,
+      "fontName": {
+        "family": "Sofia Sans",
+        "style": "SemiBold",
+        "variationSettings": {
+          "wght": 600
+        }
+      },
+      "textAlignHorizontal": "LEFT",
+      "textAlignVertical": "TOP",
+      "lineHeight": {
+        "value": 38,
+        "unit": "PIXELS"
+      },
+      "letterSpacing": {
+        "value": 0,
+        "unit": "PERCENT"
+      },
+      "textCase": "ORIGINAL",
+      "textDecoration": "NONE",
+      "textAutoResize": "WIDTH_AND_HEIGHT",
+      "textTruncation": "DISABLED",
+      "maxLines": null,
+      "paragraphSpacing": 0,
+      "paragraphIndent": 0,
+      "textWrapStyle": "AUTO",
+      "segments": [
+        {
+          "characters": "Моите",
+          "start": 0,
+          "end": 5,
+          "fontName": {
+            "family": "Sofia Sans",
+            "style": "SemiBold",
+            "variationSettings": {
+              "wght": 600
+            }
+          },
+          "fontSize": 30,
+          "fills": [
+            {
+              "type": "SOLID",
+              "visible": true,
+              "opacity": 1,
+              "color": {
+                "r": 1,
+                "g": 1,
+                "b": 1
+              }
+            }
+          ],
+          "textDecoration": "NONE",
+          "textCase": "ORIGINAL",
+          "lineHeight": {
+            "value": 38,
+            "unit": "PIXELS"
+          }
+        },
+        {
+          "characters": " ",
+          "start": 5,
+          "end": 6,
+          "fontName": {
+            "family": "Sofia Sans",
+            "style": "SemiBold",
+            "variationSettings": {
+              "wght": 600
+            }
+          },
+          "fontSize": 30,
+          "fills": [
+            {
+              "type": "SOLID",
+              "visible": true,
+              "opacity": 1,
+              "color": {
+                "r": 0.0941176488995552,
+                "g": 0.14901961386203766,
+                "b": 0.1725490242242813
+              }
+            }
+          ],
+          "textDecoration": "NONE",
+          "textCase": "ORIGINAL",
+          "lineHeight": {
+            "value": 38,
+            "unit": "PIXELS"
+          }
+        },
+        {
+          "characters": "сгради",
+          "start": 6,
+          "end": 12,
+          "fontName": {
+            "family": "Sofia Sans",
+            "style": "SemiBold",
+            "variationSettings": {
+              "wght": 600
+            }
+          },
+          "fontSize": 30,
+          "fills": [
+            {
+              "type": "SOLID",
+              "visible": true,
+              "opacity": 1,
+              "color": {
+                "r": 1,
+                "g": 1,
+                "b": 1
+              }
+            }
+          ],
+          "textDecoration": "NONE",
+          "textCase": "ORIGINAL",
+          "lineHeight": {
+            "value": 38,
+            "unit": "PIXELS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "247:584",
+      "name": "Добави сграда",
+      "type": "FRAME",
+      "visible": true,
+      "locked": false,
+      "x": 336,
+      "y": 136,
+      "width": 52,
+      "height": 52,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "cornerRadius": 26,
+      "fills": [
+        {
+          "type": "SOLID",
+          "visible": true,
+          "opacity": 1,
+          "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+          }
+        }
+      ],
+      "constraints": {
+        "horizontal": "MAX",
+        "vertical": "MIN"
+      },
+      "clipsContent": true,
+      "children": [
+        {
+          "id": "247:585",
+          "name": "ant-design:plus-outlined",
+          "type": "INSTANCE",
+          "visible": true,
+          "locked": false,
+          "x": 10.5,
+          "y": 10.5,
+          "width": 31,
+          "height": 31,
+          "parentId": "247:584",
+          "rotation": 0,
+          "opacity": 1,
+          "cornerRadius": 0,
+          "fills": [
+            {
+              "type": "SOLID",
+              "visible": false,
+              "opacity": 1,
+              "color": {
+                "r": 1,
+                "g": 1,
+                "b": 1
+              }
+            }
+          ],
+          "constraints": {
+            "horizontal": "MIN",
+            "vertical": "MIN"
+          },
+          "clipsContent": false,
+          "targetAspectRatio": {
+            "x": 16,
+            "y": 16
+          },
+          "mainComponent": {
+            "id": "113:117",
+            "name": "ant-design:plus-outlined",
+            "key": "568914994f7e9ef845a369e91b9b78bbca33425c"
+          },
+          "children": [
+            {
+              "id": "I247:585;113:115",
+              "name": "Vector",
+              "type": "VECTOR",
+              "visible": true,
+              "locked": false,
+              "x": 14.349609375,
+              "y": 4.6015625,
+              "width": 2.30078125,
+              "height": 21.796875,
+              "parentId": "247:585",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "visible": true,
+                  "opacity": 1,
+                  "color": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0
+                  }
+                }
+              ],
+              "constraints": {
+                "horizontal": "SCALE",
+                "vertical": "SCALE"
+              }
+            },
+            {
+              "id": "I247:585;113:116",
+              "name": "Vector",
+              "type": "VECTOR",
+              "visible": true,
+              "locked": false,
+              "x": 4.6015625,
+              "y": 14.349609375,
+              "width": 21.796875,
+              "height": 2.30078125,
+              "parentId": "247:585",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "visible": true,
+                  "opacity": 1,
+                  "color": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0
+                  }
+                }
+              ],
+              "constraints": {
+                "horizontal": "SCALE",
+                "vertical": "SCALE"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "247:586",
+      "name": "Content / vertical scroll viewport",
+      "type": "FRAME",
+      "visible": true,
+      "locked": false,
+      "x": 0,
+      "y": 204,
+      "width": 412,
+      "height": 713,
+      "parentId": "247:576",
+      "rotation": 0,
+      "opacity": 1,
+      "cornerRadius": 0,
+      "fills": [],
+      "constraints": {
+        "horizontal": "STRETCH",
+        "vertical": "STRETCH"
+      },
+      "clipsContent": true,
+      "children": [
+        {
+          "id": "247:587",
+          "name": "Home / shared content",
+          "type": "FRAME",
+          "visible": true,
+          "locked": false,
+          "x": 24,
+          "y": 42,
+          "width": 364,
+          "height": 252,
+          "parentId": "247:586",
+          "rotation": 0,
+          "opacity": 1,
+          "cornerRadius": 2000,
+          "fills": [],
+          "constraints": {
+            "horizontal": "STRETCH",
+            "vertical": "MIN"
+          },
+          "clipsContent": false,
+          "children": [
+            {
+              "id": "247:588",
+              "name": "002 2",
+              "type": "RECTANGLE",
+              "visible": true,
+              "locked": false,
+              "x": 357,
+              "y": 180,
+              "width": 344.9999084472656,
+              "height": 193.9999542236328,
+              "parentId": "247:587",
+              "rotation": -179.99999999999997,
+              "cssTransform": "rotate(180deg)",
+              "boundingBox": {
+                "x": -345,
+                "y": -194,
+                "width": 345,
+                "height": 194
+              },
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [
+                {
+                  "type": "IMAGE",
+                  "visible": true,
+                  "opacity": 1,
+                  "scaleMode": "FILL"
+                }
+              ],
+              "constraints": {
+                "horizontal": "MIN",
+                "vertical": "MIN"
+              },
+              "targetAspectRatio": {
+                "x": 1920,
+                "y": 1080
+              }
+            },
+            {
+              "id": "247:589",
+              "name": "Сгради",
+              "type": "FRAME",
+              "visible": true,
+              "locked": false,
+              "x": 0,
+              "y": -30,
+              "width": 364,
+              "height": 340,
+              "parentId": "247:587",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [],
+              "constraints": {
+                "horizontal": "STRETCH",
+                "vertical": "MIN"
+              },
+              "clipsContent": false,
+              "children": [
+                {
+                  "id": "247:597",
+                  "name": "Магнолия Резидънс",
+                  "type": "FRAME",
+                  "visible": false,
+                  "locked": false,
+                  "x": 0,
+                  "y": 124,
+                  "width": 364,
+                  "height": 112,
+                  "parentId": "247:589",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 16,
+                  "fills": [
+                    {
+                      "type": "SOLID",
+                      "visible": true,
+                      "opacity": 1,
+                      "color": {
+                        "r": 1,
+                        "g": 1,
+                        "b": 1
+                      }
+                    }
+                  ],
+                  "effects": [
+                    {
+                      "type": "DROP_SHADOW",
+                      "visible": true,
+                      "radius": 12,
+                      "color": {
+                        "r": 0.0941176488995552,
+                        "g": 0.14901961386203766,
+                        "b": 0.1725490242242813,
+                        "a": 0.04500000178813934
+                      },
+                      "offset": {
+                        "x": 0,
+                        "y": 3
+                      },
+                      "spread": 0
+                    }
+                  ],
+                  "layout": {
+                    "mode": "HORIZONTAL",
+                    "paddingTop": 14,
+                    "paddingRight": 14,
+                    "paddingBottom": 14,
+                    "paddingLeft": 14,
+                    "itemSpacing": 12,
+                    "primaryAxisAlignItems": "MIN",
+                    "counterAxisAlignItems": "CENTER",
+                    "layoutWrap": "NO_WRAP",
+                    "strokesIncludedInLayout": true
+                  },
+                  "constraints": {
+                    "horizontal": "STRETCH",
+                    "vertical": "MIN"
+                  },
+                  "clipsContent": true,
+                  "children": [
+                    {
+                      "id": "247:598",
+                      "name": "Снимка на сградата",
+                      "type": "RECTANGLE",
+                      "visible": true,
+                      "locked": false,
+                      "x": 14,
+                      "y": 16,
+                      "width": 72,
+                      "height": 80,
+                      "parentId": "247:597",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 10,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.9058823585510254,
+                            "g": 0.9372549057006836,
+                            "b": 0.95686274766922
+                          }
+                        },
+                        {
+                          "type": "IMAGE",
+                          "visible": true,
+                          "opacity": 1,
+                          "scaleMode": "FILL"
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FIXED",
+                      "layoutSizingVertical": "FIXED"
+                    },
+                    {
+                      "id": "247:599",
+                      "name": "Име / адрес / роля",
+                      "type": "FRAME",
+                      "visible": true,
+                      "locked": false,
+                      "x": 98,
+                      "y": 15,
+                      "width": 222,
+                      "height": 82,
+                      "parentId": "247:597",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [],
+                      "layout": {
+                        "mode": "VERTICAL",
+                        "paddingTop": 0,
+                        "paddingRight": 0,
+                        "paddingBottom": 0,
+                        "paddingLeft": 0,
+                        "itemSpacing": 3,
+                        "primaryAxisAlignItems": "MIN",
+                        "counterAxisAlignItems": "MIN",
+                        "layoutWrap": "NO_WRAP",
+                        "strokesIncludedInLayout": true
+                      },
+                      "layoutSizingHorizontal": "FILL",
+                      "layoutSizingVertical": "HUG",
+                      "layoutGrow": 1,
+                      "clipsContent": true,
+                      "children": [
+                        {
+                          "id": "247:600",
+                          "name": "Магнолия Резидънс",
+                          "type": "TEXT",
+                          "visible": true,
+                          "locked": false,
+                          "x": 0,
+                          "y": 0,
+                          "width": 222,
+                          "height": 22,
+                          "parentId": "247:599",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.0941176488995552,
+                                "g": 0.14901961386203766,
+                                "b": 0.1725490242242813
+                              }
+                            }
+                          ],
+                          "layoutSizingHorizontal": "FILL",
+                          "layoutSizingVertical": "HUG",
+                          "layoutAlign": "STRETCH",
+                          "characters": "Магнолия Резидънс",
+                          "fontSize": 17,
+                          "fontName": {
+                            "family": "Sofia Sans",
+                            "style": "SemiBold",
+                            "variationSettings": {
+                              "wght": 600
+                            }
+                          },
+                          "textAlignHorizontal": "LEFT",
+                          "textAlignVertical": "TOP",
+                          "lineHeight": {
+                            "value": 22,
+                            "unit": "PIXELS"
+                          },
+                          "letterSpacing": {
+                            "value": 0,
+                            "unit": "PERCENT"
+                          },
+                          "textCase": "ORIGINAL",
+                          "textDecoration": "NONE",
+                          "textAutoResize": "HEIGHT",
+                          "textTruncation": "DISABLED",
+                          "maxLines": null,
+                          "paragraphSpacing": 0,
+                          "paragraphIndent": 0,
+                          "textWrapStyle": "AUTO"
+                        },
+                        {
+                          "id": "247:601",
+                          "name": "ул. Рая 17 Пловдив",
+                          "type": "TEXT",
+                          "visible": true,
+                          "locked": false,
+                          "x": 0,
+                          "y": 25,
+                          "width": 222,
+                          "height": 36,
+                          "parentId": "247:599",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.3921568691730499,
+                                "g": 0.4470588266849518,
+                                "b": 0.47843137383461
+                              }
+                            }
+                          ],
+                          "layoutSizingHorizontal": "FILL",
+                          "layoutSizingVertical": "HUG",
+                          "layoutAlign": "STRETCH",
+                          "characters": "ул. Рая 17\nПловдив",
+                          "fontSize": 14,
+                          "fontName": {
+                            "family": "Sofia Sans",
+                            "style": "Regular",
+                            "variationSettings": {
+                              "wght": 400
+                            }
+                          },
+                          "textAlignHorizontal": "LEFT",
+                          "textAlignVertical": "TOP",
+                          "lineHeight": {
+                            "value": 18,
+                            "unit": "PIXELS"
+                          },
+                          "letterSpacing": {
+                            "value": 0,
+                            "unit": "PERCENT"
+                          },
+                          "textCase": "ORIGINAL",
+                          "textDecoration": "NONE",
+                          "textAutoResize": "HEIGHT",
+                          "textTruncation": "DISABLED",
+                          "maxLines": null,
+                          "paragraphSpacing": 0,
+                          "paragraphIndent": 0,
+                          "textWrapStyle": "AUTO"
+                        },
+                        {
+                          "id": "247:602",
+                          "name": "Обитател",
+                          "type": "TEXT",
+                          "visible": true,
+                          "locked": false,
+                          "x": 0,
+                          "y": 64,
+                          "width": 222,
+                          "height": 18,
+                          "parentId": "247:599",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.05882352963089943,
+                                "g": 0.2980392277240753,
+                                "b": 0.5058823823928833
+                              }
+                            }
+                          ],
+                          "layoutSizingHorizontal": "FILL",
+                          "layoutSizingVertical": "HUG",
+                          "layoutAlign": "STRETCH",
+                          "characters": "Обитател",
+                          "fontSize": 13,
+                          "fontName": {
+                            "family": "Sofia Sans",
+                            "style": "SemiBold",
+                            "variationSettings": {
+                              "wght": 600
+                            }
+                          },
+                          "textAlignHorizontal": "LEFT",
+                          "textAlignVertical": "TOP",
+                          "lineHeight": {
+                            "value": 18,
+                            "unit": "PIXELS"
+                          },
+                          "letterSpacing": {
+                            "value": 0,
+                            "unit": "PERCENT"
+                          },
+                          "textCase": "ORIGINAL",
+                          "textDecoration": "NONE",
+                          "textAutoResize": "HEIGHT",
+                          "textTruncation": "DISABLED",
+                          "maxLines": null,
+                          "paragraphSpacing": 0,
+                          "paragraphIndent": 0,
+                          "textWrapStyle": "AUTO"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "247:603",
+                      "name": "Отвори сградата",
+                      "type": "INSTANCE",
+                      "visible": true,
+                      "locked": false,
+                      "x": 332,
+                      "y": 47,
+                      "width": 18,
+                      "height": 18,
+                      "parentId": "247:597",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": false,
+                          "opacity": 1,
+                          "color": {
+                            "r": 1,
+                            "g": 1,
+                            "b": 1
+                          }
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FIXED",
+                      "layoutSizingVertical": "FIXED",
+                      "clipsContent": false,
+                      "targetAspectRatio": {
+                        "x": 18,
+                        "y": 18
+                      },
+                      "mainComponent": {
+                        "id": "113:218",
+                        "name": "akar-icons:chevron-right-small",
+                        "key": "397755c14772dad5d41715d38264e985bdbd4d2f"
+                      },
+                      "children": [
+                        {
+                          "id": "I247:603;113:217",
+                          "name": "Vector",
+                          "type": "VECTOR",
+                          "visible": true,
+                          "locked": false,
+                          "x": 6.75,
+                          "y": 4.5,
+                          "width": 4.5,
+                          "height": 9,
+                          "parentId": "247:603",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "strokes": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0,
+                                "g": 0,
+                                "b": 0
+                              }
+                            }
+                          ],
+                          "strokeWeight": 3,
+                          "strokeAlign": "CENTER",
+                          "strokeCap": "ROUND",
+                          "strokeJoin": "ROUND",
+                          "constraints": {
+                            "horizontal": "SCALE",
+                            "vertical": "SCALE"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "247:647",
+                  "name": "За внимание",
+                  "type": "FRAME",
+                  "visible": true,
+                  "locked": false,
+                  "x": 0,
+                  "y": 234,
+                  "width": 364,
+                  "height": 52,
+                  "parentId": "247:589",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [],
+                  "constraints": {
+                    "horizontal": "MIN",
+                    "vertical": "MIN"
+                  },
+                  "clipsContent": false,
+                  "children": [
+                    {
+                      "id": "247:648",
+                      "name": "Заявки",
+                      "type": "TEXT",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 13,
+                      "width": 140,
+                      "height": 26,
+                      "parentId": "247:647",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 1,
+                            "g": 1,
+                            "b": 1
+                          }
+                        }
+                      ],
+                      "constraints": {
+                        "horizontal": "MIN",
+                        "vertical": "MIN"
+                      },
+                      "characters": "Заявки",
+                      "fontSize": 24,
+                      "fontName": {
+                        "family": "Sofia Sans",
+                        "style": "SemiBold",
+                        "variationSettings": {
+                          "wght": 600
+                        }
+                      },
+                      "textAlignHorizontal": "LEFT",
+                      "textAlignVertical": "TOP",
+                      "lineHeight": {
+                        "value": 26,
+                        "unit": "PIXELS"
+                      },
+                      "letterSpacing": {
+                        "value": 0,
+                        "unit": "PERCENT"
+                      },
+                      "textCase": "ORIGINAL",
+                      "textDecoration": "NONE",
+                      "textAutoResize": "HEIGHT",
+                      "textTruncation": "DISABLED",
+                      "maxLines": null,
+                      "paragraphSpacing": 0,
+                      "paragraphIndent": 0,
+                      "textWrapStyle": "AUTO"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "247:650",
+              "name": "Моите Сгради",
+              "type": "FRAME",
+              "visible": true,
+              "locked": false,
+              "x": 0,
+              "y": -19,
+              "width": 364,
+              "height": 214,
+              "parentId": "247:587",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 10,
+              "fills": [],
+              "layout": {
+                "mode": "VERTICAL",
+                "paddingTop": 0,
+                "paddingRight": 0,
+                "paddingBottom": 0,
+                "paddingLeft": 0,
+                "itemSpacing": 0,
+                "primaryAxisAlignItems": "MIN",
+                "counterAxisAlignItems": "MIN",
+                "layoutWrap": "NO_WRAP",
+                "strokesIncludedInLayout": true
+              },
+              "constraints": {
+                "horizontal": "MIN",
+                "vertical": "MIN"
+              },
+              "clipsContent": true,
+              "children": [
+                {
+                  "id": "247:590",
+                  "name": "Александрия Резидънс",
+                  "type": "FRAME",
+                  "visible": true,
+                  "locked": false,
+                  "x": 0,
+                  "y": 0,
+                  "width": 364,
+                  "height": 102,
+                  "parentId": "247:650",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [
+                    {
+                      "type": "SOLID",
+                      "visible": true,
+                      "opacity": 1,
+                      "color": {
+                        "r": 1,
+                        "g": 1,
+                        "b": 1
+                      }
+                    }
+                  ],
+                  "effects": [
+                    {
+                      "type": "DROP_SHADOW",
+                      "visible": true,
+                      "radius": 12,
+                      "color": {
+                        "r": 0.0941176488995552,
+                        "g": 0.14901961386203766,
+                        "b": 0.1725490242242813,
+                        "a": 0.04500000178813934
+                      },
+                      "offset": {
+                        "x": 0,
+                        "y": 3
+                      },
+                      "spread": 0
+                    }
+                  ],
+                  "layout": {
+                    "mode": "HORIZONTAL",
+                    "paddingTop": 14,
+                    "paddingRight": 14,
+                    "paddingBottom": 14,
+                    "paddingLeft": 14,
+                    "itemSpacing": 12,
+                    "primaryAxisAlignItems": "MIN",
+                    "counterAxisAlignItems": "CENTER",
+                    "layoutWrap": "NO_WRAP",
+                    "strokesIncludedInLayout": true
+                  },
+                  "layoutSizingHorizontal": "FILL",
+                  "layoutSizingVertical": "FIXED",
+                  "layoutAlign": "STRETCH",
+                  "clipsContent": true,
+                  "children": [
+                    {
+                      "id": "247:591",
+                      "name": "Снимка на сградата",
+                      "type": "RECTANGLE",
+                      "visible": true,
+                      "locked": false,
+                      "x": 14,
+                      "y": 11,
+                      "width": 72,
+                      "height": 80,
+                      "parentId": "247:590",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 10,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.9058823585510254,
+                            "g": 0.9372549057006836,
+                            "b": 0.95686274766922
+                          }
+                        },
+                        {
+                          "type": "IMAGE",
+                          "visible": true,
+                          "opacity": 1,
+                          "scaleMode": "FILL"
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FIXED",
+                      "layoutSizingVertical": "FIXED"
+                    },
+                    {
+                      "id": "247:592",
+                      "name": "Име / адрес / роля",
+                      "type": "FRAME",
+                      "visible": true,
+                      "locked": false,
+                      "x": 98,
+                      "y": 10,
+                      "width": 252,
+                      "height": 82,
+                      "parentId": "247:590",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [],
+                      "layout": {
+                        "mode": "VERTICAL",
+                        "paddingTop": 0,
+                        "paddingRight": 0,
+                        "paddingBottom": 0,
+                        "paddingLeft": 0,
+                        "itemSpacing": 3,
+                        "primaryAxisAlignItems": "MIN",
+                        "counterAxisAlignItems": "MIN",
+                        "layoutWrap": "NO_WRAP",
+                        "strokesIncludedInLayout": true
+                      },
+                      "layoutSizingHorizontal": "FILL",
+                      "layoutSizingVertical": "HUG",
+                      "layoutGrow": 1,
+                      "clipsContent": false,
+                      "children": [
+                        {
+                          "id": "247:593",
+                          "name": "Александрия Резидънс",
+                          "type": "TEXT",
+                          "visible": true,
+                          "locked": false,
+                          "x": 0,
+                          "y": 0,
+                          "width": 252,
+                          "height": 22,
+                          "parentId": "247:592",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.0941176488995552,
+                                "g": 0.14901961386203766,
+                                "b": 0.1725490242242813
+                              }
+                            }
+                          ],
+                          "layoutSizingHorizontal": "FILL",
+                          "layoutSizingVertical": "HUG",
+                          "layoutAlign": "STRETCH",
+                          "characters": "Александрия Резидънс",
+                          "fontSize": 17,
+                          "fontName": {
+                            "family": "Sofia Sans",
+                            "style": "SemiBold",
+                            "variationSettings": {
+                              "wght": 600
+                            }
+                          },
+                          "textAlignHorizontal": "LEFT",
+                          "textAlignVertical": "TOP",
+                          "lineHeight": {
+                            "value": 22,
+                            "unit": "PIXELS"
+                          },
+                          "letterSpacing": {
+                            "value": 0,
+                            "unit": "PERCENT"
+                          },
+                          "textCase": "ORIGINAL",
+                          "textDecoration": "NONE",
+                          "textAutoResize": "HEIGHT",
+                          "textTruncation": "DISABLED",
+                          "maxLines": null,
+                          "paragraphSpacing": 0,
+                          "paragraphIndent": 0,
+                          "textWrapStyle": "AUTO"
+                        },
+                        {
+                          "id": "247:673",
+                          "name": "location",
+                          "type": "FRAME",
+                          "visible": true,
+                          "locked": false,
+                          "x": 0,
+                          "y": 25,
+                          "width": 254,
+                          "height": 36,
+                          "parentId": "247:592",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "layout": {
+                            "mode": "HORIZONTAL",
+                            "paddingTop": 0,
+                            "paddingRight": 0,
+                            "paddingBottom": 0,
+                            "paddingLeft": 0,
+                            "itemSpacing": 1,
+                            "primaryAxisAlignItems": "MIN",
+                            "counterAxisAlignItems": "MIN",
+                            "layoutWrap": "NO_WRAP",
+                            "strokesIncludedInLayout": true
+                          },
+                          "layoutSizingHorizontal": "FIXED",
+                          "layoutSizingVertical": "HUG",
+                          "clipsContent": false,
+                          "children": [
+                            {
+                              "id": "247:674",
+                              "name": "Ellipse 2333",
+                              "type": "ELLIPSE",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 0,
+                              "width": 1,
+                              "height": 1,
+                              "parentId": "247:673",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "cornerRadius": 0,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.8509804010391235,
+                                    "g": 0.8509804010391235,
+                                    "b": 0.8509804010391235
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FIXED",
+                              "layoutSizingVertical": "FIXED"
+                            },
+                            {
+                              "id": "247:594",
+                              "name": "бул. Пещерско шосе 100 Пловдив",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 2,
+                              "y": 0,
+                              "width": 240.65931701660156,
+                              "height": 36,
+                              "parentId": "247:673",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.3921568691730499,
+                                    "g": 0.4470588266849518,
+                                    "b": 0.47843137383461
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FIXED",
+                              "layoutSizingVertical": "HUG",
+                              "characters": "     бул. Пещерско шосе 100\nПловдив",
+                              "fontSize": 14,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "Regular",
+                                "variationSettings": {
+                                  "wght": 400
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 18,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            },
+                            {
+                              "id": "247:669",
+                              "name": "Group",
+                              "type": "GROUP",
+                              "visible": true,
+                              "locked": false,
+                              "x": 2,
+                              "y": 3,
+                              "width": 8.340682983398438,
+                              "height": 13.125,
+                              "parentId": "247:673",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "layoutSizingHorizontal": "FIXED",
+                              "layoutSizingVertical": "FIXED",
+                              "layoutPositioning": "ABSOLUTE",
+                              "children": [
+                                {
+                                  "id": "247:670",
+                                  "name": "Vector",
+                                  "type": "VECTOR",
+                                  "visible": true,
+                                  "locked": false,
+                                  "x": 4.295341730117798,
+                                  "y": 5.21875,
+                                  "width": 3.75,
+                                  "height": 3.75,
+                                  "parentId": "247:669",
+                                  "rotation": 0,
+                                  "opacity": 1,
+                                  "cornerRadius": 0,
+                                  "fills": [],
+                                  "strokes": [
+                                    {
+                                      "type": "SOLID",
+                                      "visible": true,
+                                      "opacity": 1,
+                                      "color": {
+                                        "r": 0.3921568691730499,
+                                        "g": 0.4470588266849518,
+                                        "b": 0.47843137383461
+                                      }
+                                    }
+                                  ],
+                                  "strokeWeight": 0.9375,
+                                  "strokeAlign": "CENTER",
+                                  "strokeCap": "ROUND",
+                                  "strokeJoin": "ROUND",
+                                  "constraints": {
+                                    "horizontal": "SCALE",
+                                    "vertical": "SCALE"
+                                  }
+                                },
+                                {
+                                  "id": "247:671",
+                                  "name": "Vector",
+                                  "type": "VECTOR",
+                                  "visible": true,
+                                  "locked": false,
+                                  "x": 2,
+                                  "y": 3,
+                                  "width": 8.340682983398438,
+                                  "height": 13.125,
+                                  "parentId": "247:669",
+                                  "rotation": 0,
+                                  "opacity": 1,
+                                  "cornerRadius": 0,
+                                  "fills": [],
+                                  "strokes": [
+                                    {
+                                      "type": "SOLID",
+                                      "visible": true,
+                                      "opacity": 1,
+                                      "color": {
+                                        "r": 0.3921568691730499,
+                                        "g": 0.4470588266849518,
+                                        "b": 0.47843137383461
+                                      }
+                                    }
+                                  ],
+                                  "strokeWeight": 0.9375,
+                                  "strokeAlign": "CENTER",
+                                  "strokeCap": "ROUND",
+                                  "strokeJoin": "ROUND",
+                                  "constraints": {
+                                    "horizontal": "MIN",
+                                    "vertical": "MAX"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "247:595",
+                          "name": "Управител",
+                          "type": "TEXT",
+                          "visible": true,
+                          "locked": false,
+                          "x": 0,
+                          "y": 64,
+                          "width": 252,
+                          "height": 18,
+                          "parentId": "247:592",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.05882352963089943,
+                                "g": 0.2980392277240753,
+                                "b": 0.5058823823928833
+                              }
+                            }
+                          ],
+                          "layoutSizingHorizontal": "FILL",
+                          "layoutSizingVertical": "HUG",
+                          "layoutAlign": "STRETCH",
+                          "characters": "Управител",
+                          "fontSize": 13,
+                          "fontName": {
+                            "family": "Sofia Sans",
+                            "style": "SemiBold",
+                            "variationSettings": {
+                              "wght": 600
+                            }
+                          },
+                          "textAlignHorizontal": "LEFT",
+                          "textAlignVertical": "TOP",
+                          "lineHeight": {
+                            "value": 18,
+                            "unit": "PIXELS"
+                          },
+                          "letterSpacing": {
+                            "value": 0,
+                            "unit": "PERCENT"
+                          },
+                          "textCase": "ORIGINAL",
+                          "textDecoration": "NONE",
+                          "textAutoResize": "HEIGHT",
+                          "textTruncation": "DISABLED",
+                          "maxLines": null,
+                          "paragraphSpacing": 0,
+                          "paragraphIndent": 0,
+                          "textWrapStyle": "AUTO"
+                        },
+                        {
+                          "id": "247:1382",
+                          "name": "Vector",
+                          "type": "VECTOR",
+                          "visible": true,
+                          "locked": false,
+                          "x": 235,
+                          "y": 34,
+                          "width": 8,
+                          "height": 18,
+                          "parentId": "247:592",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "strokes": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 0.5,
+                              "color": {
+                                "r": 0,
+                                "g": 0,
+                                "b": 0
+                              }
+                            }
+                          ],
+                          "strokeWeight": 0.9375,
+                          "strokeAlign": "CENTER",
+                          "strokeCap": "ROUND",
+                          "strokeJoin": "ROUND",
+                          "layoutSizingHorizontal": "FIXED",
+                          "layoutSizingVertical": "FIXED",
+                          "layoutPositioning": "ABSOLUTE"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "247:665",
+                      "name": "bytesize:location",
+                      "type": "FRAME",
+                      "visible": true,
+                      "locked": false,
+                      "x": 83,
+                      "y": 36,
+                      "width": 15,
+                      "height": 15,
+                      "parentId": "247:590",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": false,
+                          "opacity": 1,
+                          "color": {
+                            "r": 1,
+                            "g": 1,
+                            "b": 1
+                          }
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FIXED",
+                      "layoutSizingVertical": "FIXED",
+                      "layoutPositioning": "ABSOLUTE",
+                      "clipsContent": true,
+                      "targetAspectRatio": {
+                        "x": 15,
+                        "y": 15
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "247:604",
+                  "name": "Сгради",
+                  "type": "FRAME",
+                  "visible": true,
+                  "locked": false,
+                  "x": 0,
+                  "y": 102,
+                  "width": 364,
+                  "height": 112,
+                  "parentId": "247:650",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [],
+                  "layout": {
+                    "mode": "VERTICAL",
+                    "paddingTop": 0,
+                    "paddingRight": 0,
+                    "paddingBottom": 0,
+                    "paddingLeft": 0,
+                    "itemSpacing": 12,
+                    "primaryAxisAlignItems": "MIN",
+                    "counterAxisAlignItems": "MIN",
+                    "layoutWrap": "NO_WRAP",
+                    "strokesIncludedInLayout": true
+                  },
+                  "layoutSizingHorizontal": "FILL",
+                  "layoutSizingVertical": "HUG",
+                  "layoutAlign": "STRETCH",
+                  "clipsContent": false,
+                  "children": [
+                    {
+                      "id": "247:605",
+                      "name": "Александрия Резидънс",
+                      "type": "FRAME",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 0,
+                      "width": 364,
+                      "height": 112,
+                      "parentId": "247:604",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 1,
+                            "g": 1,
+                            "b": 1
+                          }
+                        }
+                      ],
+                      "effects": [
+                        {
+                          "type": "DROP_SHADOW",
+                          "visible": true,
+                          "radius": 12,
+                          "color": {
+                            "r": 0.0941176488995552,
+                            "g": 0.14901961386203766,
+                            "b": 0.1725490242242813,
+                            "a": 0.04500000178813934
+                          },
+                          "offset": {
+                            "x": 0,
+                            "y": 3
+                          },
+                          "spread": 0
+                        }
+                      ],
+                      "layout": {
+                        "mode": "HORIZONTAL",
+                        "paddingTop": 14,
+                        "paddingRight": 14,
+                        "paddingBottom": 14,
+                        "paddingLeft": 14,
+                        "itemSpacing": 12,
+                        "primaryAxisAlignItems": "MIN",
+                        "counterAxisAlignItems": "CENTER",
+                        "layoutWrap": "NO_WRAP",
+                        "strokesIncludedInLayout": true
+                      },
+                      "layoutSizingHorizontal": "FILL",
+                      "layoutSizingVertical": "FIXED",
+                      "layoutAlign": "STRETCH",
+                      "clipsContent": true,
+                      "children": [
+                        {
+                          "id": "247:606",
+                          "name": "image 3",
+                          "type": "RECTANGLE",
+                          "visible": true,
+                          "locked": false,
+                          "x": 14,
+                          "y": 26,
+                          "width": 79,
+                          "height": 60,
+                          "parentId": "247:605",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 10,
+                          "fills": [
+                            {
+                              "type": "IMAGE",
+                              "visible": true,
+                              "opacity": 1,
+                              "scaleMode": "FILL"
+                            }
+                          ],
+                          "layoutSizingHorizontal": "FIXED",
+                          "layoutSizingVertical": "FIXED",
+                          "targetAspectRatio": {
+                            "x": 730,
+                            "y": 548
+                          }
+                        },
+                        {
+                          "id": "247:607",
+                          "name": "Име / адрес / роля",
+                          "type": "FRAME",
+                          "visible": true,
+                          "locked": false,
+                          "x": 105,
+                          "y": 15,
+                          "width": 245,
+                          "height": 82,
+                          "parentId": "247:605",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "layout": {
+                            "mode": "VERTICAL",
+                            "paddingTop": 0,
+                            "paddingRight": 0,
+                            "paddingBottom": 0,
+                            "paddingLeft": 0,
+                            "itemSpacing": 3,
+                            "primaryAxisAlignItems": "MIN",
+                            "counterAxisAlignItems": "MIN",
+                            "layoutWrap": "NO_WRAP",
+                            "strokesIncludedInLayout": true
+                          },
+                          "layoutSizingHorizontal": "FILL",
+                          "layoutSizingVertical": "HUG",
+                          "layoutGrow": 1,
+                          "clipsContent": true,
+                          "children": [
+                            {
+                              "id": "247:608",
+                              "name": "АМАЯ Резидънс",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 0,
+                              "width": 245,
+                              "height": 22,
+                              "parentId": "247:607",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.0941176488995552,
+                                    "g": 0.14901961386203766,
+                                    "b": 0.1725490242242813
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FILL",
+                              "layoutSizingVertical": "HUG",
+                              "layoutAlign": "STRETCH",
+                              "characters": "АМАЯ Резидънс",
+                              "fontSize": 17,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "SemiBold",
+                                "variationSettings": {
+                                  "wght": 600
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 22,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            },
+                            {
+                              "id": "247:609",
+                              "name": "ул. Борис Руменов, кв. Кръстова Вада, гр. София",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 25,
+                              "width": 245,
+                              "height": 36,
+                              "parentId": "247:607",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.3921568691730499,
+                                    "g": 0.4470588266849518,
+                                    "b": 0.47843137383461
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FILL",
+                              "layoutSizingVertical": "HUG",
+                              "layoutAlign": "STRETCH",
+                              "characters": "     ул. Борис Руменов, \nкв. Кръстова Вада, гр. София",
+                              "fontSize": 14,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "Regular",
+                                "variationSettings": {
+                                  "wght": 400
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 18,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            },
+                            {
+                              "id": "247:610",
+                              "name": "Жител",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 64,
+                              "width": 245,
+                              "height": 18,
+                              "parentId": "247:607",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.05882352963089943,
+                                    "g": 0.2980392277240753,
+                                    "b": 0.5058823823928833
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FILL",
+                              "layoutSizingVertical": "HUG",
+                              "layoutAlign": "STRETCH",
+                              "characters": "Жител",
+                              "fontSize": 13,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "SemiBold",
+                                "variationSettings": {
+                                  "wght": 600
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 18,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "247:660",
+                          "name": "Vector",
+                          "type": "VECTOR",
+                          "visible": true,
+                          "locked": false,
+                          "x": 334,
+                          "y": 49,
+                          "width": 8,
+                          "height": 18,
+                          "parentId": "247:605",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "strokes": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 0.5,
+                              "color": {
+                                "r": 0,
+                                "g": 0,
+                                "b": 0
+                              }
+                            }
+                          ],
+                          "strokeWeight": 0.9375,
+                          "strokeAlign": "CENTER",
+                          "strokeCap": "ROUND",
+                          "strokeJoin": "ROUND",
+                          "layoutSizingHorizontal": "FIXED",
+                          "layoutSizingVertical": "FIXED",
+                          "layoutPositioning": "ABSOLUTE"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "247:612",
+                      "name": "Магнолия Резидънс",
+                      "type": "FRAME",
+                      "visible": false,
+                      "locked": false,
+                      "x": 0,
+                      "y": 124,
+                      "width": 364,
+                      "height": 112,
+                      "parentId": "247:604",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 16,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 1,
+                            "g": 1,
+                            "b": 1
+                          }
+                        }
+                      ],
+                      "effects": [
+                        {
+                          "type": "DROP_SHADOW",
+                          "visible": true,
+                          "radius": 12,
+                          "color": {
+                            "r": 0.0941176488995552,
+                            "g": 0.14901961386203766,
+                            "b": 0.1725490242242813,
+                            "a": 0.04500000178813934
+                          },
+                          "offset": {
+                            "x": 0,
+                            "y": 3
+                          },
+                          "spread": 0
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FIXED",
+                      "layoutSizingVertical": "FIXED",
+                      "layoutAlign": "STRETCH",
+                      "clipsContent": true,
+                      "children": [
+                        {
+                          "id": "247:613",
+                          "name": "Снимка на сградата",
+                          "type": "RECTANGLE",
+                          "visible": true,
+                          "locked": false,
+                          "x": 14,
+                          "y": 16,
+                          "width": 72,
+                          "height": 80,
+                          "parentId": "247:612",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 10,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.9058823585510254,
+                                "g": 0.9372549057006836,
+                                "b": 0.95686274766922
+                              }
+                            },
+                            {
+                              "type": "IMAGE",
+                              "visible": true,
+                              "opacity": 1,
+                              "scaleMode": "FILL"
+                            }
+                          ],
+                          "constraints": {
+                            "horizontal": "MIN",
+                            "vertical": "MIN"
+                          }
+                        },
+                        {
+                          "id": "247:614",
+                          "name": "Име / адрес / роля",
+                          "type": "FRAME",
+                          "visible": true,
+                          "locked": false,
+                          "x": 98,
+                          "y": 15,
+                          "width": 222,
+                          "height": 82,
+                          "parentId": "247:612",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "layout": {
+                            "mode": "VERTICAL",
+                            "paddingTop": 0,
+                            "paddingRight": 0,
+                            "paddingBottom": 0,
+                            "paddingLeft": 0,
+                            "itemSpacing": 3,
+                            "primaryAxisAlignItems": "MIN",
+                            "counterAxisAlignItems": "MIN",
+                            "layoutWrap": "NO_WRAP",
+                            "strokesIncludedInLayout": true
+                          },
+                          "constraints": {
+                            "horizontal": "MIN",
+                            "vertical": "MIN"
+                          },
+                          "clipsContent": true,
+                          "children": [
+                            {
+                              "id": "247:615",
+                              "name": "Магнолия Резидънс",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 0,
+                              "width": 222,
+                              "height": 22,
+                              "parentId": "247:614",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.0941176488995552,
+                                    "g": 0.14901961386203766,
+                                    "b": 0.1725490242242813
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FILL",
+                              "layoutSizingVertical": "HUG",
+                              "layoutAlign": "STRETCH",
+                              "characters": "Магнолия Резидънс",
+                              "fontSize": 17,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "SemiBold",
+                                "variationSettings": {
+                                  "wght": 600
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 22,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            },
+                            {
+                              "id": "247:616",
+                              "name": "ул. Рая 17 Пловдив",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 25,
+                              "width": 222,
+                              "height": 36,
+                              "parentId": "247:614",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.3921568691730499,
+                                    "g": 0.4470588266849518,
+                                    "b": 0.47843137383461
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FILL",
+                              "layoutSizingVertical": "HUG",
+                              "layoutAlign": "STRETCH",
+                              "characters": "ул. Рая 17\nПловдив",
+                              "fontSize": 14,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "Regular",
+                                "variationSettings": {
+                                  "wght": 400
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 18,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            },
+                            {
+                              "id": "247:617",
+                              "name": "Обитател",
+                              "type": "TEXT",
+                              "visible": true,
+                              "locked": false,
+                              "x": 0,
+                              "y": 64,
+                              "width": 222,
+                              "height": 18,
+                              "parentId": "247:614",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "fills": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0.05882352963089943,
+                                    "g": 0.2980392277240753,
+                                    "b": 0.5058823823928833
+                                  }
+                                }
+                              ],
+                              "layoutSizingHorizontal": "FILL",
+                              "layoutSizingVertical": "HUG",
+                              "layoutAlign": "STRETCH",
+                              "characters": "Обитател",
+                              "fontSize": 13,
+                              "fontName": {
+                                "family": "Sofia Sans",
+                                "style": "SemiBold",
+                                "variationSettings": {
+                                  "wght": 600
+                                }
+                              },
+                              "textAlignHorizontal": "LEFT",
+                              "textAlignVertical": "TOP",
+                              "lineHeight": {
+                                "value": 18,
+                                "unit": "PIXELS"
+                              },
+                              "letterSpacing": {
+                                "value": 0,
+                                "unit": "PERCENT"
+                              },
+                              "textCase": "ORIGINAL",
+                              "textDecoration": "NONE",
+                              "textAutoResize": "HEIGHT",
+                              "textTruncation": "DISABLED",
+                              "maxLines": null,
+                              "paragraphSpacing": 0,
+                              "paragraphIndent": 0,
+                              "textWrapStyle": "AUTO"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "247:618",
+                          "name": "Отвори сградата",
+                          "type": "INSTANCE",
+                          "visible": true,
+                          "locked": false,
+                          "x": 332,
+                          "y": 47,
+                          "width": 18,
+                          "height": 18,
+                          "parentId": "247:612",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [
+                            {
+                              "type": "SOLID",
+                              "visible": false,
+                              "opacity": 1,
+                              "color": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1
+                              }
+                            }
+                          ],
+                          "constraints": {
+                            "horizontal": "MIN",
+                            "vertical": "MIN"
+                          },
+                          "clipsContent": false,
+                          "targetAspectRatio": {
+                            "x": 18,
+                            "y": 18
+                          },
+                          "mainComponent": {
+                            "id": "113:218",
+                            "name": "akar-icons:chevron-right-small",
+                            "key": "397755c14772dad5d41715d38264e985bdbd4d2f"
+                          },
+                          "children": [
+                            {
+                              "id": "I247:618;113:217",
+                              "name": "Vector",
+                              "type": "VECTOR",
+                              "visible": true,
+                              "locked": false,
+                              "x": 6.75,
+                              "y": 4.5,
+                              "width": 4.5,
+                              "height": 9,
+                              "parentId": "247:618",
+                              "rotation": 0,
+                              "opacity": 1,
+                              "cornerRadius": 0,
+                              "fills": [],
+                              "strokes": [
+                                {
+                                  "type": "SOLID",
+                                  "visible": true,
+                                  "opacity": 1,
+                                  "color": {
+                                    "r": 0,
+                                    "g": 0,
+                                    "b": 0
+                                  }
+                                }
+                              ],
+                              "strokeWeight": 3,
+                              "strokeAlign": "CENTER",
+                              "strokeCap": "ROUND",
+                              "strokeJoin": "ROUND",
+                              "constraints": {
+                                "horizontal": "SCALE",
+                                "vertical": "SCALE"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "247:1022",
+                      "name": "Group",
+                      "type": "GROUP",
+                      "visible": true,
+                      "locked": false,
+                      "x": 105,
+                      "y": 42,
+                      "width": 8.340682983398438,
+                      "height": 13.125,
+                      "parentId": "247:604",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "layoutSizingHorizontal": "FIXED",
+                      "layoutSizingVertical": "FIXED",
+                      "layoutPositioning": "ABSOLUTE",
+                      "children": [
+                        {
+                          "id": "247:1023",
+                          "name": "Vector",
+                          "type": "VECTOR",
+                          "visible": true,
+                          "locked": false,
+                          "x": 107.2953417301178,
+                          "y": 44.21875,
+                          "width": 3.75,
+                          "height": 3.75,
+                          "parentId": "247:1022",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "strokes": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.3921568691730499,
+                                "g": 0.4470588266849518,
+                                "b": 0.47843137383461
+                              }
+                            }
+                          ],
+                          "strokeWeight": 0.9375,
+                          "strokeAlign": "CENTER",
+                          "strokeCap": "ROUND",
+                          "strokeJoin": "ROUND",
+                          "constraints": {
+                            "horizontal": "SCALE",
+                            "vertical": "SCALE"
+                          }
+                        },
+                        {
+                          "id": "247:1024",
+                          "name": "Vector",
+                          "type": "VECTOR",
+                          "visible": true,
+                          "locked": false,
+                          "x": 105,
+                          "y": 42,
+                          "width": 8.340682983398438,
+                          "height": 13.125,
+                          "parentId": "247:1022",
+                          "rotation": 0,
+                          "opacity": 1,
+                          "cornerRadius": 0,
+                          "fills": [],
+                          "strokes": [
+                            {
+                              "type": "SOLID",
+                              "visible": true,
+                              "opacity": 1,
+                              "color": {
+                                "r": 0.3921568691730499,
+                                "g": 0.4470588266849518,
+                                "b": 0.47843137383461
+                              }
+                            }
+                          ],
+                          "strokeWeight": 0.9375,
+                          "strokeAlign": "CENTER",
+                          "strokeCap": "ROUND",
+                          "strokeJoin": "ROUND",
+                          "constraints": {
+                            "horizontal": "MIN",
+                            "vertical": "MAX"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "247:1666",
+                  "name": "Line 4",
+                  "type": "VECTOR",
+                  "visible": true,
+                  "locked": false,
+                  "x": 10,
+                  "y": 102,
+                  "width": 344,
+                  "height": 0,
+                  "parentId": "247:650",
+                  "rotation": 1.4033419209422001e-14,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [],
+                  "strokes": [
+                    {
+                      "type": "SOLID",
+                      "visible": true,
+                      "opacity": 0.20000000298023224,
+                      "color": {
+                        "r": 0.03921568766236305,
+                        "g": 0.30588236451148987,
+                        "b": 0.5058823823928833
+                      }
+                    }
+                  ],
+                  "strokeWeight": 1,
+                  "strokeAlign": "CENTER",
+                  "layoutSizingHorizontal": "FIXED",
+                  "layoutSizingVertical": "FIXED",
+                  "layoutPositioning": "ABSOLUTE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "247:627",
+          "name": "За внимание",
+          "type": "FRAME",
+          "visible": true,
+          "locked": false,
+          "x": 27,
+          "y": 392,
+          "width": 364,
+          "height": 52,
+          "parentId": "247:586",
+          "rotation": 0,
+          "opacity": 1,
+          "cornerRadius": 0,
+          "fills": [],
+          "constraints": {
+            "horizontal": "MIN",
+            "vertical": "MIN"
+          },
+          "clipsContent": false,
+          "children": [
+            {
+              "id": "247:628",
+              "name": "Актуално",
+              "type": "TEXT",
+              "visible": true,
+              "locked": false,
+              "x": 0,
+              "y": 13,
+              "width": 140,
+              "height": 26,
+              "parentId": "247:627",
+              "rotation": 0,
+              "opacity": 1,
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "visible": true,
+                  "opacity": 1,
+                  "color": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1
+                  }
+                }
+              ],
+              "constraints": {
+                "horizontal": "MIN",
+                "vertical": "MIN"
+              },
+              "characters": "Актуално",
+              "fontSize": 24,
+              "fontName": {
+                "family": "Sofia Sans",
+                "style": "SemiBold",
+                "variationSettings": {
+                  "wght": 600
+                }
+              },
+              "textAlignHorizontal": "LEFT",
+              "textAlignVertical": "TOP",
+              "lineHeight": {
+                "value": 26,
+                "unit": "PIXELS"
+              },
+              "letterSpacing": {
+                "value": 0,
+                "unit": "PERCENT"
+              },
+              "textCase": "ORIGINAL",
+              "textDecoration": "NONE",
+              "textAutoResize": "HEIGHT",
+              "textTruncation": "DISABLED",
+              "maxLines": null,
+              "paragraphSpacing": 0,
+              "paragraphIndent": 0,
+              "textWrapStyle": "AUTO"
+            }
+          ]
+        },
+        {
+          "id": "247:1775",
+          "name": "aktualno",
+          "type": "FRAME",
+          "visible": true,
+          "locked": false,
+          "x": 24,
+          "y": 444,
+          "width": 364,
+          "height": 139,
+          "parentId": "247:586",
+          "rotation": 0,
+          "opacity": 1,
+          "cornerRadius": 10,
+          "fills": [],
+          "layout": {
+            "mode": "VERTICAL",
+            "paddingTop": 0,
+            "paddingRight": 0,
+            "paddingBottom": 0,
+            "paddingLeft": 0,
+            "itemSpacing": 0,
+            "primaryAxisAlignItems": "MIN",
+            "counterAxisAlignItems": "MIN",
+            "layoutWrap": "NO_WRAP",
+            "strokesIncludedInLayout": true
+          },
+          "constraints": {
+            "horizontal": "MIN",
+            "vertical": "MIN"
+          },
+          "clipsContent": true,
+          "children": [
+            {
+              "id": "247:619",
+              "name": "Ново съобщение · пример",
+              "type": "FRAME",
+              "visible": true,
+              "locked": false,
+              "x": 0,
+              "y": 0,
+              "width": 364,
+              "height": 64,
+              "parentId": "247:1775",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "visible": true,
+                  "opacity": 1,
+                  "color": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "type": "DROP_SHADOW",
+                  "visible": true,
+                  "radius": 12,
+                  "color": {
+                    "r": 0.0941176488995552,
+                    "g": 0.14901961386203766,
+                    "b": 0.1725490242242813,
+                    "a": 0.04500000178813934
+                  },
+                  "offset": {
+                    "x": 0,
+                    "y": 3
+                  },
+                  "spread": 0
+                }
+              ],
+              "layoutSizingHorizontal": "FILL",
+              "layoutSizingVertical": "FIXED",
+              "layoutAlign": "STRETCH",
+              "clipsContent": true,
+              "children": [
+                {
+                  "id": "247:620",
+                  "name": "Съобщение",
+                  "type": "FRAME",
+                  "visible": true,
+                  "locked": false,
+                  "x": 16,
+                  "y": 21,
+                  "width": 22,
+                  "height": 22,
+                  "parentId": "247:619",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [
+                    {
+                      "type": "SOLID",
+                      "visible": false,
+                      "opacity": 1,
+                      "color": {
+                        "r": 1,
+                        "g": 1,
+                        "b": 1
+                      }
+                    }
+                  ],
+                  "constraints": {
+                    "horizontal": "MIN",
+                    "vertical": "MIN"
+                  },
+                  "clipsContent": true,
+                  "children": [
+                    {
+                      "id": "247:621",
+                      "name": "Vector",
+                      "type": "VECTOR",
+                      "visible": true,
+                      "locked": false,
+                      "x": 3.6666667461395264,
+                      "y": 4.583333492279053,
+                      "width": 14.666666984558105,
+                      "height": 14.666666984558105,
+                      "parentId": "247:620",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [],
+                      "strokes": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.05882352963089943,
+                            "g": 0.2980392277240753,
+                            "b": 0.5058823823928833
+                          }
+                        }
+                      ],
+                      "strokeWeight": 1.600000023841858,
+                      "strokeAlign": "CENTER",
+                      "strokeCap": "ROUND",
+                      "strokeJoin": "ROUND",
+                      "constraints": {
+                        "horizontal": "SCALE",
+                        "vertical": "SCALE"
+                      }
+                    },
+                    {
+                      "id": "247:622",
+                      "name": "Vector",
+                      "type": "VECTOR",
+                      "visible": true,
+                      "locked": false,
+                      "x": 7.333333492279053,
+                      "y": 8.25,
+                      "width": 7.333333492279053,
+                      "height": 3.6666667461395264,
+                      "parentId": "247:620",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [],
+                      "strokes": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.05882352963089943,
+                            "g": 0.2980392277240753,
+                            "b": 0.5058823823928833
+                          }
+                        }
+                      ],
+                      "strokeWeight": 1.600000023841858,
+                      "strokeAlign": "CENTER",
+                      "strokeCap": "ROUND",
+                      "strokeJoin": "ROUND",
+                      "constraints": {
+                        "horizontal": "SCALE",
+                        "vertical": "SCALE"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "247:623",
+                  "name": "Описание",
+                  "type": "FRAME",
+                  "visible": true,
+                  "locked": false,
+                  "x": 50,
+                  "y": 12,
+                  "width": 268,
+                  "height": 40,
+                  "parentId": "247:619",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [],
+                  "layout": {
+                    "mode": "VERTICAL",
+                    "paddingTop": 0,
+                    "paddingRight": 0,
+                    "paddingBottom": 0,
+                    "paddingLeft": 0,
+                    "itemSpacing": 0,
+                    "primaryAxisAlignItems": "MIN",
+                    "counterAxisAlignItems": "MIN",
+                    "layoutWrap": "NO_WRAP",
+                    "strokesIncludedInLayout": true
+                  },
+                  "constraints": {
+                    "horizontal": "MIN",
+                    "vertical": "MIN"
+                  },
+                  "clipsContent": true,
+                  "children": [
+                    {
+                      "id": "247:624",
+                      "name": "Неплатена сметка",
+                      "type": "TEXT",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 0,
+                      "width": 268,
+                      "height": 20,
+                      "parentId": "247:623",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.2078431397676468,
+                            "g": 0.2549019753932953,
+                            "b": 0.27843138575553894
+                          }
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FILL",
+                      "layoutSizingVertical": "HUG",
+                      "layoutAlign": "STRETCH",
+                      "characters": "Неплатена сметка",
+                      "fontSize": 16,
+                      "fontName": {
+                        "family": "Sofia Sans",
+                        "style": "SemiBold",
+                        "variationSettings": {
+                          "wght": 600
+                        }
+                      },
+                      "textAlignHorizontal": "LEFT",
+                      "textAlignVertical": "TOP",
+                      "lineHeight": {
+                        "value": 20,
+                        "unit": "PIXELS"
+                      },
+                      "letterSpacing": {
+                        "value": 0,
+                        "unit": "PERCENT"
+                      },
+                      "textCase": "ORIGINAL",
+                      "textDecoration": "NONE",
+                      "textAutoResize": "HEIGHT",
+                      "textTruncation": "DISABLED",
+                      "maxLines": null,
+                      "paragraphSpacing": 0,
+                      "paragraphIndent": 0,
+                      "textWrapStyle": "AUTO"
+                    },
+                    {
+                      "id": "247:625",
+                      "name": "Александрия Резидънс",
+                      "type": "TEXT",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 20,
+                      "width": 268,
+                      "height": 20,
+                      "parentId": "247:623",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.3921568691730499,
+                            "g": 0.4470588266849518,
+                            "b": 0.47843137383461
+                          }
+                        }
+                      ],
+                      "layoutSizingHorizontal": "FILL",
+                      "layoutSizingVertical": "HUG",
+                      "layoutAlign": "STRETCH",
+                      "characters": "Александрия Резидънс",
+                      "fontSize": 14,
+                      "fontName": {
+                        "family": "Sofia Sans",
+                        "style": "Regular",
+                        "variationSettings": {
+                          "wght": 400
+                        }
+                      },
+                      "textAlignHorizontal": "LEFT",
+                      "textAlignVertical": "TOP",
+                      "lineHeight": {
+                        "value": 20,
+                        "unit": "PIXELS"
+                      },
+                      "letterSpacing": {
+                        "value": 0,
+                        "unit": "PERCENT"
+                      },
+                      "textCase": "ORIGINAL",
+                      "textDecoration": "NONE",
+                      "textAutoResize": "HEIGHT",
+                      "textTruncation": "DISABLED",
+                      "maxLines": null,
+                      "paragraphSpacing": 0,
+                      "paragraphIndent": 0,
+                      "textWrapStyle": "AUTO"
+                    }
+                  ]
+                },
+                {
+                  "id": "247:626",
+                  "name": "Отвори съобщението",
+                  "type": "INSTANCE",
+                  "visible": true,
+                  "locked": false,
+                  "x": 330,
+                  "y": 23,
+                  "width": 18,
+                  "height": 18,
+                  "parentId": "247:619",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [
+                    {
+                      "type": "SOLID",
+                      "visible": false,
+                      "opacity": 1,
+                      "color": {
+                        "r": 1,
+                        "g": 1,
+                        "b": 1
+                      }
+                    }
+                  ],
+                  "constraints": {
+                    "horizontal": "MIN",
+                    "vertical": "MIN"
+                  },
+                  "clipsContent": false,
+                  "targetAspectRatio": {
+                    "x": 18,
+                    "y": 18
+                  },
+                  "mainComponent": {
+                    "id": "113:218",
+                    "name": "akar-icons:chevron-right-small",
+                    "key": "397755c14772dad5d41715d38264e985bdbd4d2f"
+                  },
+                  "children": [
+                    {
+                      "id": "I247:626;113:217",
+                      "name": "Vector",
+                      "type": "VECTOR",
+                      "visible": true,
+                      "locked": false,
+                      "x": 6.75,
+                      "y": 4.5,
+                      "width": 4.5,
+                      "height": 9,
+                      "parentId": "247:626",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [],
+                      "strokes": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0,
+                            "g": 0,
+                            "b": 0
+                          }
+                        }
+                      ],
+                      "strokeWeight": 3,
+                      "strokeAlign": "CENTER",
+                      "strokeCap": "ROUND",
+                      "strokeJoin": "ROUND",
+                      "constraints": {
+                        "horizontal": "SCALE",
+                        "vertical": "SCALE"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "247:629",
+              "name": "Събитие · Саут Резидънс",
+              "type": "FRAME",
+              "visible": true,
+              "locked": false,
+              "x": 0,
+              "y": 64,
+              "width": 364,
+              "height": 75,
+              "parentId": "247:1775",
+              "rotation": 0,
+              "opacity": 1,
+              "cornerRadius": 0,
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "visible": true,
+                  "opacity": 1,
+                  "color": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "type": "DROP_SHADOW",
+                  "visible": true,
+                  "radius": 12,
+                  "color": {
+                    "r": 0.0941176488995552,
+                    "g": 0.14901961386203766,
+                    "b": 0.1725490242242813,
+                    "a": 0.04500000178813934
+                  },
+                  "offset": {
+                    "x": 0,
+                    "y": 3
+                  },
+                  "spread": 0
+                }
+              ],
+              "layout": {
+                "mode": "HORIZONTAL",
+                "paddingTop": 16,
+                "paddingRight": 16,
+                "paddingBottom": 16,
+                "paddingLeft": 16,
+                "itemSpacing": 10,
+                "primaryAxisAlignItems": "MIN",
+                "counterAxisAlignItems": "CENTER",
+                "layoutWrap": "NO_WRAP",
+                "strokesIncludedInLayout": true
+              },
+              "layoutSizingHorizontal": "FILL",
+              "layoutSizingVertical": "FIXED",
+              "layoutAlign": "STRETCH",
+              "clipsContent": true,
+              "children": [
+                {
+                  "id": "247:1787",
+                  "name": "codicon:device-camera-video",
+                  "type": "COMPONENT",
+                  "visible": true,
+                  "locked": false,
+                  "x": 16,
+                  "y": 25,
+                  "width": 25,
+                  "height": 25,
+                  "parentId": "247:629",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [
+                    {
+                      "type": "SOLID",
+                      "visible": false,
+                      "opacity": 1,
+                      "color": {
+                        "r": 1,
+                        "g": 1,
+                        "b": 1
+                      }
+                    }
+                  ],
+                  "layoutSizingHorizontal": "FIXED",
+                  "layoutSizingVertical": "FIXED",
+                  "clipsContent": false,
+                  "targetAspectRatio": {
+                    "x": 15,
+                    "y": 15
+                  },
+                  "children": [
+                    {
+                      "id": "247:1786",
+                      "name": "Vector",
+                      "type": "VECTOR",
+                      "visible": true,
+                      "locked": false,
+                      "x": 1.5625,
+                      "y": 4.6875,
+                      "width": 21.8671875,
+                      "height": 15.625,
+                      "parentId": "247:1787",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.03921568766236305,
+                            "g": 0.30588236451148987,
+                            "b": 0.5058823823928833
+                          }
+                        }
+                      ],
+                      "constraints": {
+                        "horizontal": "SCALE",
+                        "vertical": "SCALE"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "247:633",
+                  "name": "Събитие",
+                  "type": "FRAME",
+                  "visible": true,
+                  "locked": false,
+                  "x": 51,
+                  "y": 0,
+                  "width": 269,
+                  "height": 75,
+                  "parentId": "247:629",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [],
+                  "layoutSizingHorizontal": "FILL",
+                  "layoutSizingVertical": "FIXED",
+                  "layoutGrow": 1,
+                  "clipsContent": true,
+                  "children": [
+                    {
+                      "id": "247:634",
+                      "name": "Обсъждане на ремонт",
+                      "type": "TEXT",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 0,
+                      "width": 269,
+                      "height": 32,
+                      "parentId": "247:633",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.0941176488995552,
+                            "g": 0.14901961386203766,
+                            "b": 0.1725490242242813
+                          }
+                        }
+                      ],
+                      "constraints": {
+                        "horizontal": "STRETCH",
+                        "vertical": "MIN"
+                      },
+                      "characters": "Обсъждане на ремонт",
+                      "fontSize": 16,
+                      "fontName": {
+                        "family": "Sofia Sans",
+                        "style": "Regular",
+                        "variationSettings": {
+                          "wght": 400
+                        }
+                      },
+                      "textAlignHorizontal": "LEFT",
+                      "textAlignVertical": "TOP",
+                      "lineHeight": {
+                        "value": 31.68898582458496,
+                        "unit": "PIXELS"
+                      },
+                      "letterSpacing": {
+                        "value": -3,
+                        "unit": "PERCENT"
+                      },
+                      "textCase": "ORIGINAL",
+                      "textDecoration": "NONE",
+                      "textAutoResize": "HEIGHT",
+                      "textTruncation": "DISABLED",
+                      "maxLines": null,
+                      "paragraphSpacing": 0,
+                      "paragraphIndent": 0,
+                      "textWrapStyle": "AUTO"
+                    },
+                    {
+                      "id": "247:1782",
+                      "name": "Александрия Резидънс",
+                      "type": "TEXT",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 27,
+                      "width": 269,
+                      "height": 20,
+                      "parentId": "247:633",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.3921568691730499,
+                            "g": 0.4470588266849518,
+                            "b": 0.47843137383461
+                          }
+                        }
+                      ],
+                      "constraints": {
+                        "horizontal": "STRETCH",
+                        "vertical": "MIN"
+                      },
+                      "characters": "Александрия Резидънс",
+                      "fontSize": 14,
+                      "fontName": {
+                        "family": "Sofia Sans",
+                        "style": "Regular",
+                        "variationSettings": {
+                          "wght": 400
+                        }
+                      },
+                      "textAlignHorizontal": "LEFT",
+                      "textAlignVertical": "TOP",
+                      "lineHeight": {
+                        "value": 20,
+                        "unit": "PIXELS"
+                      },
+                      "letterSpacing": {
+                        "value": 0,
+                        "unit": "PERCENT"
+                      },
+                      "textCase": "ORIGINAL",
+                      "textDecoration": "NONE",
+                      "textAutoResize": "HEIGHT",
+                      "textTruncation": "DISABLED",
+                      "maxLines": null,
+                      "paragraphSpacing": 0,
+                      "paragraphIndent": 0,
+                      "textWrapStyle": "AUTO"
+                    },
+                    {
+                      "id": "247:636",
+                      "name": "12 ноември, 18:00",
+                      "type": "TEXT",
+                      "visible": true,
+                      "locked": false,
+                      "x": 0,
+                      "y": 47,
+                      "width": 269,
+                      "height": 20,
+                      "parentId": "247:633",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "fills": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0.3921568691730499,
+                            "g": 0.4470588266849518,
+                            "b": 0.47843137383461
+                          }
+                        }
+                      ],
+                      "constraints": {
+                        "horizontal": "STRETCH",
+                        "vertical": "MIN"
+                      },
+                      "characters": "12 ноември, 18:00",
+                      "fontSize": 14,
+                      "fontName": {
+                        "family": "Sofia Sans",
+                        "style": "Regular",
+                        "variationSettings": {
+                          "wght": 400
+                        }
+                      },
+                      "textAlignHorizontal": "LEFT",
+                      "textAlignVertical": "TOP",
+                      "lineHeight": {
+                        "value": 20,
+                        "unit": "PIXELS"
+                      },
+                      "letterSpacing": {
+                        "value": 0,
+                        "unit": "PERCENT"
+                      },
+                      "textCase": "ORIGINAL",
+                      "textDecoration": "NONE",
+                      "textAutoResize": "HEIGHT",
+                      "textTruncation": "DISABLED",
+                      "maxLines": null,
+                      "paragraphSpacing": 0,
+                      "paragraphIndent": 0,
+                      "textWrapStyle": "AUTO"
+                    }
+                  ]
+                },
+                {
+                  "id": "247:637",
+                  "name": "Отвори събитието",
+                  "type": "INSTANCE",
+                  "visible": true,
+                  "locked": false,
+                  "x": 330,
+                  "y": 28.5,
+                  "width": 18,
+                  "height": 18,
+                  "parentId": "247:629",
+                  "rotation": 0,
+                  "opacity": 1,
+                  "cornerRadius": 0,
+                  "fills": [
+                    {
+                      "type": "SOLID",
+                      "visible": false,
+                      "opacity": 1,
+                      "color": {
+                        "r": 1,
+                        "g": 1,
+                        "b": 1
+                      }
+                    }
+                  ],
+                  "layoutSizingHorizontal": "FIXED",
+                  "layoutSizingVertical": "FIXED",
+                  "clipsContent": false,
+                  "targetAspectRatio": {
+                    "x": 18,
+                    "y": 18
+                  },
+                  "mainComponent": {
+                    "id": "113:218",
+                    "name": "akar-icons:chevron-right-small",
+                    "key": "397755c14772dad5d41715d38264e985bdbd4d2f"
+                  },
+                  "children": [
+                    {
+                      "id": "I247:637;113:217",
+                      "name": "Vector",
+                      "type": "VECTOR",
+                      "visible": true,
+                      "locked": false,
+                      "x": 6.75,
+                      "y": 4.5,
+                      "width": 4.5,
+                      "height": 9,
+                      "parentId": "247:637",
+                      "rotation": 0,
+                      "opacity": 1,
+                      "cornerRadius": 0,
+                      "fills": [],
+                      "strokes": [
+                        {
+                          "type": "SOLID",
+                          "visible": true,
+                          "opacity": 1,
+                          "color": {
+                            "r": 0,
+                            "g": 0,
+                            "b": 0
+                          }
+                        }
+                      ],
+                      "strokeWeight": 3,
+                      "strokeAlign": "CENTER",
+                      "strokeCap": "ROUND",
+                      "strokeJoin": "ROUND",
+                      "constraints": {
+                        "horizontal": "SCALE",
+                        "vertical": "SCALE"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

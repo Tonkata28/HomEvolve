@@ -1,0 +1,75 @@
+# Runs on every push and pull request: type-check, lint, unit and API tests, builds, browser tests.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: homevolve
+          POSTGRES_PASSWORD: homevolve
+          POSTGRES_DB: homevolve
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U homevolve"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://homevolve:homevolve@localhost:5432/homevolve
+      TEST_DATABASE_URL: postgresql://homevolve:homevolve@localhost:5432/homevolve_test
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+      APP_WEB_URL: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Create the test database
+        run: PGPASSWORD=homevolve psql -h localhost -U homevolve -d homevolve -c "CREATE DATABASE homevolve_test OWNER homevolve;"
+
+      - name: Build shared package and generate the database client
+        run: |
+          pnpm --filter @homevolve/shared build
+          pnpm --filter @homevolve/api prisma:generate
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+      - name: Build API and app
+        run: pnpm build
+
+      - name: Browser tests (360 px, 412 px, desktop)
+        run: |
+          pnpm --filter @homevolve/api prisma:deploy
+          pnpm --filter @homevolve/mobile exec playwright install --with-deps chromium
+          pnpm --filter @homevolve/mobile e2e
+
+      - name: Keep the browser test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/mobile/playwright-report
+          retention-days: 14

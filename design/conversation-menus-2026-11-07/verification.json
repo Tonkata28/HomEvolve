@@ -1,0 +1,400 @@
+{
+  "date": "2026-11-07",
+  "frames": [
+    {
+      "id": "536:2050",
+      "name": "Личен чат / Контекстно меню",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2200",
+      "name": "Група / Контекстно меню",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2350",
+      "name": "Общ чат / Контекстно меню",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2500",
+      "name": "Отворен чат / Меню",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2553",
+      "name": "Отворен чат / Заглуши за",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2606",
+      "name": "Личен чат / Потвърждение за изтриване",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2756",
+      "name": "Група / Потвърждение за напускане",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2906",
+      "name": "Чат / Известията са заглушени",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:2959",
+      "name": "Чат / Меню при заглушаване",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:3012",
+      "name": "Чат / Известията са включени",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:3065",
+      "name": "Чат / Търсене в съобщенията",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:3118",
+      "name": "Чат / Информация",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "536:3299",
+      "name": "Разговори / Закачен и непрочетен",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "555:880",
+      "name": "Разговори / deleted",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "555:1057",
+      "name": "Разговори / left",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    },
+    {
+      "id": "555:1234",
+      "name": "Разговори / hidden",
+      "width": 412,
+      "height": 917,
+      "parent": "361:3314"
+    }
+  ],
+  "issues": [],
+  "sources": [
+    {
+      "id": "421:590",
+      "unchangedSerialization": true
+    },
+    {
+      "id": "503:4251",
+      "unchangedSerialization": true
+    }
+  ],
+  "links": {
+    "links": [
+      {
+        "nodeId": "555:846",
+        "destinationId": "421:590",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:847",
+        "destinationId": "421:590",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:848",
+        "destinationId": "421:590",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:849",
+        "destinationId": "503:4251",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:850",
+        "destinationId": "503:4251",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:851",
+        "destinationId": "536:2906",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:681",
+        "destinationId": "536:3299",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:683",
+        "destinationId": "536:2606",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:687",
+        "destinationId": "536:2756",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:689",
+        "destinationId": "536:3299",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:690",
+        "destinationId": "536:2553",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:691",
+        "destinationId": "536:3065",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:692",
+        "destinationId": "536:3118",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:693",
+        "destinationId": "536:2500",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:694",
+        "destinationId": "536:2906",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:695",
+        "destinationId": "536:2906",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:696",
+        "destinationId": "536:2906",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:697",
+        "destinationId": "536:3012",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:698",
+        "destinationId": "536:3065",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:699",
+        "destinationId": "536:3118",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:718",
+        "destinationId": "536:2050",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:737",
+        "destinationId": "536:2200",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:769",
+        "destinationId": "503:4251",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "536:2918",
+        "destinationId": "536:2959",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "536:3024",
+        "destinationId": "536:2500",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "536:3130",
+        "destinationId": "536:2500",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "536:3121",
+        "destinationId": "503:4251",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "503:4261",
+        "destinationId": "536:2500",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:719",
+        "destinationId": "555:880",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:738",
+        "destinationId": "555:1057",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:686",
+        "destinationId": "555:1234",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "555:1409",
+        "destinationId": "421:590",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "432:3178",
+        "destinationId": "503:4519",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "432:3178",
+        "destinationId": "536:2050",
+        "trigger": "ON_PRESS"
+      },
+      {
+        "nodeId": "452:703",
+        "destinationId": "503:4251",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "452:703",
+        "destinationId": "536:2200",
+        "trigger": "ON_PRESS"
+      },
+      {
+        "nodeId": "486:2832",
+        "destinationId": "503:4251",
+        "trigger": "ON_CLICK"
+      },
+      {
+        "nodeId": "486:2832",
+        "destinationId": "536:2350",
+        "trigger": "ON_PRESS"
+      }
+    ],
+    "destinations": [
+      {
+        "id": "421:590",
+        "parent": "361:3314"
+      },
+      {
+        "id": "503:4251",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2906",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:3299",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2606",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2756",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2553",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:3065",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:3118",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2500",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:3012",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2050",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2200",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2959",
+        "parent": "361:3314"
+      },
+      {
+        "id": "555:880",
+        "parent": "361:3314"
+      },
+      {
+        "id": "555:1057",
+        "parent": "361:3314"
+      },
+      {
+        "id": "555:1234",
+        "parent": "361:3314"
+      },
+      {
+        "id": "503:4519",
+        "parent": "361:3314"
+      },
+      {
+        "id": "536:2350",
+        "parent": "361:3314"
+      }
+    ]
+  }
+}

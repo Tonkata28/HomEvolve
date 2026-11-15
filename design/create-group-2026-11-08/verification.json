@@ -1,0 +1,651 @@
+{
+  "date": "2026-11-08",
+  "scope": "Representative Figma design and navigation; not live application behavior",
+  "roots": [
+    {
+      "id": "591:1503",
+      "name": "Създай група / two",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:1634",
+      "name": "Създай група / none",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:1765",
+      "name": "Създай група / one",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:1896",
+      "name": "Създай група / filters",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2027",
+      "name": "Създай група / entrance",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2158",
+      "name": "Създай група / all",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2289",
+      "name": "Създай група / details",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2420",
+      "name": "Създай група / blank",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2551",
+      "name": "Създай група / error",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2874",
+      "name": "Създай група / Информация · 13 участници",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3170",
+      "name": "Създай група / oneIvan",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3301",
+      "name": "Създай група / all58",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3433",
+      "name": "Създай група / details59",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3564",
+      "name": "Създай група / floor",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3703",
+      "name": "Създай група / apartment",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3878",
+      "name": "Създай група / 10 резултата · 2 запазени избора",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:5006",
+      "name": "Създай група / entrance · Запазени 12 избора",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:5148",
+      "name": "Създай група / floor",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:5290",
+      "name": "Създай група / apartment",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:4304",
+      "name": "Създай група / Търсене · Иванова",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:4822",
+      "name": "Създай група / Създаване",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:2821",
+      "name": "Създай група / Нов разговор",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3019",
+      "name": "Създай група / Нов разговор · 13 участници",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:4249",
+      "name": "Създай група / Нов разговор · 59 участници",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:4463",
+      "name": "Създай група / Разговорът е добавен",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:4638",
+      "name": "Създай група / Списък · Групи",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:3012",
+      "name": "Създай група / Потвърждение · Изчисти",
+      "parentId": "361:3314",
+      "width": 340,
+      "height": 210,
+      "badTextBounds": []
+    },
+    {
+      "id": "591:4448",
+      "name": "Създай група / Снимка по избор",
+      "parentId": "361:3314",
+      "width": 340,
+      "height": 210,
+      "badTextBounds": []
+    }
+  ],
+  "retainedSelectionRoots": [
+    {
+      "id": "591:5006",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "overflow": []
+    },
+    {
+      "id": "591:5148",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "overflow": []
+    },
+    {
+      "id": "591:5290",
+      "parentId": "361:3314",
+      "width": 412,
+      "height": 917,
+      "overflow": []
+    }
+  ],
+  "critical": [
+    {
+      "nodeId": "526:1474",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:1634",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:1620",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:2420",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:2406",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:4822",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:4822",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "AFTER_TIMEOUT",
+            "timeout": 900
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:2821",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:2991",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:3019",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:3550",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:4249",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:3905",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:2158",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:2185",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:3878",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:3017",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "CLOSE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:3018",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:1634",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "disabled": [
+    {
+      "key": "none",
+      "nodeId": "591:1751",
+      "reactions": []
+    },
+    {
+      "key": "one",
+      "nodeId": "591:1882",
+      "reactions": []
+    },
+    {
+      "key": "blank",
+      "nodeId": "591:2537",
+      "reactions": []
+    }
+  ],
+  "retainedSelectionAndCamera": [
+    {
+      "nodeId": "591:3168",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:5006",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:3842",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:5148",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:3844",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:5290",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5123",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:2874",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5265",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:2874",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5407",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:2874",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5033",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:3878",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5175",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:3878",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5317",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:3878",
+              "navigation": "NAVIGATE",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nodeId": "591:5471",
+      "reactions": [
+        {
+          "trigger": {
+            "type": "ON_CLICK"
+          },
+          "actions": [
+            {
+              "type": "NODE",
+              "destinationId": "591:4448",
+              "navigation": "OVERLAY",
+              "transition": null,
+              "resetVideoPosition": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

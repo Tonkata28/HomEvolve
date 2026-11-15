@@ -1,0 +1,27 @@
+/**
+ * Machine-readable error codes returned by the API.
+ * The app maps each code to a Bulgarian message; the API never sends UI text.
+ */
+export const ErrorCode = {
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
+  TOKEN_INVALID: 'TOKEN_INVALID',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  RATE_LIMITED: 'RATE_LIMITED',
+  INTERNAL: 'INTERNAL',
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/** The single error shape every API endpoint uses. */
+export interface ApiErrorBody {
+  code: ErrorCode;
+  /** Short English description for developers and logs, not for the UI. */
+  message: string;
+  /** Field name -> validation message, present only for VALIDATION_FAILED. */
+  fields?: Record<string, string>;
+}

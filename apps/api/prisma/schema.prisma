@@ -1,0 +1,75 @@
+// HomEvolve database schema.
+// Each module owns its tables; this file grows module by module (see specifications/architecture_spec.md §7).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── auth ─────────────────────────────
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  fullName        String    @map("full_name")
+  passwordHash    String    @map("password_hash")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  termsAcceptedAt DateTime  @map("terms_accepted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  sessions    Session[]
+  emailTokens EmailToken[]
+
+  @@map("users")
+}
+
+/// One signed-in device. Revoking the row signs that device out immediately.
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  /// SHA-256 of the current refresh token secret; the token itself is never stored.
+  refreshTokenHash String    @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  lastUsedAt       DateTime  @default(now()) @map("last_used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum EmailTokenType {
+  /// Link in the "confirm your e-mail" message.
+  VERIFY_EMAIL
+  /// Lets the device that registered sign in automatically once the e-mail is confirmed.
+  REGISTRATION_WAIT
+  /// Six-digit code for a forgotten password.
+  RESET_PASSWORD
+}
+
+/// Short-lived, single-use secrets sent by e-mail (or held by the registering device).
+model EmailToken {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  type      EmailTokenType
+  tokenHash String         @map("token_hash")
+  expiresAt DateTime       @map("expires_at")
+  usedAt    DateTime?      @map("used_at")
+  /// Wrong guesses so far; the token is dead after too many.
+  attempts  Int            @default(0)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([tokenHash])
+  @@map("email_tokens")
+}

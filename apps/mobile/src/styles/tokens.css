@@ -1,0 +1,128 @@
+/*
+ * HomEvolve design tokens as implemented in the app.
+ * Source of the values: specifications/design_tokens.css (Figma section 722:6414).
+ *
+ * Rule: components use these semantic names only, never a raw colour.
+ * That is what makes the dark theme a second set of values instead of a rewrite.
+ */
+
+@theme {
+  /* Drop Tailwind's default palette so only project colours can be used. */
+  --color-*: initial;
+
+  /* Colour: action */
+  --color-action: #0a4e81;
+  --color-action-text: #ffffff;
+  --color-action-soft: #e7f2fa;
+
+  /* Colour: surfaces */
+  --color-bg: #f0f5fa;
+  --color-surface: #ffffff;
+  --color-border: #e8eef3;
+  --color-border-strong: #d8e2ea;
+  --color-toggle-off: #c5d2dc;
+
+  /* Colour: text */
+  --color-text: #182b36;
+  --color-text-muted: #5b6e7c;
+
+  /* Colour: status */
+  --color-danger: #b45454;
+  --color-danger-bg: #fbeded;
+  --color-warning: #9a6200;
+  --color-warning-bg: #fff2d9;
+  --color-success: #2a7454;
+  --color-success-bg: #e6f4ec;
+  --color-pay-button: #000000;
+
+  /* Typography: Sofia Sans only (bundled with the app, Cyrillic included). */
+  --font-sans: 'Sofia Sans Variable', 'Sofia Sans', sans-serif;
+
+  /* Radius */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  /* Elevation: cards have none. */
+  --shadow-fab: 0 6px 14px rgb(10 78 129 / 0.28);
+  --shadow-speed-dial: 0 6px 17px rgb(11 46 77 / 0.16);
+  --shadow-bottom-bar: 0 -6px 20px rgb(11 46 77 / 0.08);
+}
+
+:root {
+  /* Photo band at the top of most screens. The fade sits ABOVE the photo, never below it. */
+  --photo-band-height: 300px;
+  --photo-band-fade-height: 310px;
+  --photo-band-opacity: 0.22;
+  --photo-band-opacity-auth: 0.5;
+  --photo-band-fade: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-bg) 25%, transparent) 0%,
+    color-mix(in srgb, var(--color-bg) 70%, transparent) 55%,
+    var(--color-bg) 88%
+  );
+
+  /* Sizes */
+  --control-height: 52px;
+  --control-height-auth: 56px; /* the sign-in screens use taller controls (Figma 714:3508) */
+  --screen-gutter: 20px;
+  --screen-gutter-auth: 24px;
+  --app-max-width: 480px;
+}
+
+/*
+ * Type roles. Use these utilities instead of ad-hoc font sizes.
+ * The first group is the shared scale from code_handoff.md §3;
+ * the "auth" group holds the sizes the sign-in screens use in Figma.
+ */
+@utility type-display {
+  font: 600 32px/38px var(--font-sans);
+}
+@utility type-title-1 {
+  font: 600 28px/34px var(--font-sans);
+}
+@utility type-title-2 {
+  font: 600 21px/26px var(--font-sans);
+}
+@utility type-title-3 {
+  font: 600 17px/21px var(--font-sans);
+}
+@utility type-body-strong {
+  font: 600 15px/20px var(--font-sans);
+}
+@utility type-body {
+  font: 400 15px/20px var(--font-sans);
+}
+@utility type-caption {
+  font: 400 13px/16px var(--font-sans);
+}
+@utility type-caption-strong {
+  font: 600 13px/16px var(--font-sans);
+}
+@utility type-micro {
+  font: 400 12px/15px var(--font-sans);
+}
+@utility type-brand {
+  font: 600 24px/28px var(--font-sans);
+}
+@utility type-label {
+  font: 600 15px/18px var(--font-sans);
+  letter-spacing: 0.02em;
+}
+@utility type-input {
+  font: 400 17px/22px var(--font-sans);
+  letter-spacing: 0.02em;
+}
+@utility type-button {
+  font: 600 19px/23px var(--font-sans);
+}
+@utility type-button-secondary {
+  font: 600 16.5px/20px var(--font-sans);
+  letter-spacing: 0.02em;
+}
+@utility type-link {
+  font: 600 14px/18px var(--font-sans);
+}

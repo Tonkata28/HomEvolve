@@ -1,0 +1,59 @@
+{
+  "screens": {
+    "main": "361:4150",
+    "emptyUpcoming": "389:4271",
+    "emptyAll": "389:4369",
+    "hybrid": "389:4467",
+    "published": "389:4565",
+    "preparing": "389:4663",
+    "expanded": "389:4761",
+    "long": "389:4859"
+  },
+  "viewers": {
+    "invitation": {
+      "root": "389:5113",
+      "bar": "389:5115",
+      "back": "389:5116",
+      "paper": "389:5117"
+    },
+    "protocol": {
+      "root": "389:5114",
+      "bar": "389:5118",
+      "back": "389:5119",
+      "paper": "389:5120"
+    }
+  },
+  "overlayTargets": {
+    "published": {
+      "root": "389:5150",
+      "sheet": "389:5152",
+      "dim": "389:5151"
+    },
+    "preparing": {
+      "root": "389:5180",
+      "sheet": "389:5182",
+      "dim": "389:5181"
+    },
+    "expanded": {
+      "root": "389:5201",
+      "sheet": "389:5203",
+      "dim": "389:5202"
+    },
+    "long": {
+      "root": "389:5231",
+      "sheet": "389:5233",
+      "dim": "389:5232"
+    }
+  },
+  "textBoundsIssues": [],
+  "scope": "Figma-only resident meetings",
+  "prototypeChecks": [
+    "Main history card opens a true overlay",
+    "Internal sheet scroll visibly moves content while header/footer stay fixed"
+  ],
+  "limitations": [
+    "Synthetic document pages; no protected PDF backend",
+    "Conditional online variant has no fabricated URL",
+    "Drag dismissal simulates a native gesture using swap + timeout; velocity and direction require app implementation"
+  ]
+}

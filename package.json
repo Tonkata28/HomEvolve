@@ -1,0 +1,25 @@
+{
+  "name": "homevolve",
+  "private": true,
+  "version": "0.1.0",
+  "description": "HomEvolve: управление на етажна собственост (турнир „Джон Атанасов“ 2026/2027)",
+  "license": "GPL-3.0-or-later",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @homevolve/api dev",
+    "dev:mobile": "pnpm --filter @homevolve/mobile dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "prettier --write \"**/*.{ts,tsx,css,json,md,yml}\" --ignore-path .gitignore",
+    "db:up": "docker compose up -d postgres mailpit minio",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2"
+  }
+}

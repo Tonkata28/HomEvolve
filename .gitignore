@@ -1,0 +1,43 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Secrets and local configuration (never commit real keys)
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+google-services.json
+firmware/esp32/include/secrets.h
+
+# Android build output
+apps/mobile/android/.gradle/
+apps/mobile/android/app/build/
+apps/mobile/android/build/
+apps/mobile/android/local.properties
+apps/mobile/android/app/release/
+
+# Test output
+apps/mobile/playwright-report/
+apps/mobile/test-results/
+
+# Editors, OS and assistant tooling
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/settings.local.json
+.pio/
+
+# Local PostgreSQL data (when running without Docker)
+apps/api/.pgdata/
+
+# Third-party assistant skills: reinstalled from skills-lock.json, not our code
+.agents/
+
+# Personal scratch file, not part of the project
+instructions.md
