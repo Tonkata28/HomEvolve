@@ -1,3 +1,5 @@
+import type { BookEntry } from './house-book-parser';
+
 /**
  * The "create a building" wizard as plain data and pure functions.
  * Screens only display this state; everything here can be tested without a browser.
@@ -28,6 +30,12 @@ export interface WizardState {
   holder: string;
   iban: string;
   bankName: string;
+  /** The recognized house book; null when the owners are typed by hand. */
+  book: { fileName: string; fileSize: number; processedAt: string } | null;
+  /** Apartments whose owner the recognition was not sure about, by entrance. */
+  flagged: Record<string, string[]>;
+  /** Rows of the house book that match no apartment of the building. */
+  unmatched: string[];
 }
 
 export interface UnitDraft {
@@ -56,6 +64,9 @@ export function emptyWizard(): WizardState {
     holder: '',
     iban: '',
     bankName: '',
+    book: null,
+    flagged: {},
+    unmatched: [],
   };
 }
 
@@ -85,12 +96,69 @@ export function totalUnits(entrances: EntranceDraft[]): number {
   return entrances.reduce((sum, entrance) => sum + generateUnits(entrance).length, 0);
 }
 
+/** "Калоян Киков, Мария Кикова" → two owners. */
+export function splitOwners(text: string | undefined): string[] {
+  return (text ?? '')
+    .split(/[,;]/)
+    .map((name) => name.trim())
+    .filter((name) => name.length >= 2);
+}
+
+/** Number of owners (people), as the design counts them: co-owners count separately. */
 export function ownerCount(entrances: EntranceDraft[]): number {
   return entrances.reduce(
     (sum, entrance) =>
-      sum + generateUnits(entrance).filter((unit) => (entrance.owners[unit.number] ?? '').trim() !== '').length,
+      sum + generateUnits(entrance).reduce((n, unit) => n + splitOwners(entrance.owners[unit.number]).length, 0),
     0,
   );
+}
+
+export function unitsWithOwner(state: WizardState): number {
+  return state.entrances.reduce(
+    (sum, entrance) => sum + generateUnits(entrance).filter((unit) => splitOwners(entrance.owners[unit.number]).length > 0).length,
+    0,
+  );
+}
+
+/** Apartments the person should look at: unsure rows, and with a house book every empty one. */
+export function needsReview(state: WizardState, entrance: EntranceDraft, number: string): boolean {
+  if (state.flagged[entrance.name]?.includes(number)) return true;
+  return state.book !== null && splitOwners(entrance.owners[number]).length === 0;
+}
+
+export function reviewCount(state: WizardState): number {
+  return state.entrances.reduce(
+    (sum, entrance) => sum + generateUnits(entrance).filter((unit) => needsReview(state, entrance, unit.number)).length,
+    0,
+  );
+}
+
+/** Puts the recognized rows into the apartments of the building. */
+export function applyBook(state: WizardState, entries: BookEntry[], book: NonNullable<WizardState['book']>): WizardState {
+  const owners: Record<string, Record<string, string>> = {};
+  const flagged: Record<string, string[]> = {};
+  const unmatched: string[] = [];
+
+  for (const entry of entries) {
+    const entrance = state.entrances.find((e) => e.name === entry.entrance);
+    const exists = entrance && generateUnits(entrance).some((unit) => unit.number === entry.number);
+    if (!entrance || !exists) {
+      const where = entry.entrance ? `, вх. ${entry.entrance}` : '';
+      unmatched.push(`Ап. ${entry.number}${where}${entry.owners.length ? ` — ${entry.owners.join(', ')}` : ''}`);
+      continue;
+    }
+    (owners[entrance.name] ??= {})[entry.number] = entry.owners.join(', ');
+    if (!entry.certain || entry.owners.length === 0) (flagged[entrance.name] ??= []).push(entry.number);
+  }
+
+  return {
+    ...state,
+    // A new file replaces what an earlier file recognized.
+    entrances: state.entrances.map((e) => ({ ...e, owners: owners[e.name] ?? {} })),
+    book,
+    flagged,
+    unmatched,
+  };
 }
 
 /** The entrances I manage: all of them when the building is managed together. */
@@ -140,7 +208,7 @@ export interface CreateBuildingPayload {
   address: string;
   postalCode: string | null;
   managementMode: ManagementMode;
-  entrances: { name: string; floors: number; units: { number: string; floor: number; ownerName: string | null }[] }[];
+  entrances: { name: string; floors: number; units: { number: string; floor: number; owners: string[] }[] }[];
   managedEntrances: string[];
   myUnit: { entrance: string; number: string } | null;
   bankAccount: { holder: string; iban: string; bankName: string };
@@ -156,10 +224,7 @@ export function toPayload(state: WizardState): CreateBuildingPayload {
     entrances: state.entrances.map((entrance) => ({
       name: entrance.name,
       floors: parseCount(entrance.floors, 100) ?? 1,
-      units: generateUnits(entrance).map((unit) => ({
-        ...unit,
-        ownerName: entrance.owners[unit.number]?.trim() || null,
-      })),
+      units: generateUnits(entrance).map((unit) => ({ ...unit, owners: splitOwners(entrance.owners[unit.number]) })),
     })),
     managedEntrances: state.mode === 'SEPARATE' ? state.managed : [],
     myUnit: state.myEntrance && state.myNumber ? { entrance: state.myEntrance, number: state.myNumber } : null,

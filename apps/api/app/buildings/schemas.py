@@ -163,8 +163,10 @@ def _check_iban(value: str) -> str:
 class UnitIn(CamelModel):
     number: Annotated[str, _text(1, 10, "Въведи номер", "Номерът е твърде дълъг")]
     floor: Annotated[int, Field(ge=-5, le=200)]
-    # From the house book; the owner may never register.
-    owner_name: Annotated[str, _text(0, 120, "", "Името е твърде дълго")] | None = None
+    # From the house book; owners may never register. Co-owners are separate people.
+    owners: Annotated[
+        list[Annotated[str, _text(2, 120, "Въведи име", "Името е твърде дълго")]], Field(max_length=10)
+    ] = []
 
 
 class EntranceIn(CamelModel):

@@ -1,4 +1,4 @@
-import { APIRequestContext, BrowserContext, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, Browser, BrowserContext, expect, Page, test } from '@playwright/test';
 import { MailCatcher } from './mail-catcher';
 
 /** Creating a building (Figma row 3) and handing an entrance to a second manager. */
@@ -37,6 +37,25 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByLabel('Имейл').fill(email);
   await page.getByLabel('Парола', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Влез' }).click();
+}
+
+/** A house book as a real PDF with a text layer, printed by the browser itself. */
+async function houseBookPdf(browser: Browser): Promise<string> {
+  const path = test.info().outputPath('domova-kniga.pdf');
+  const page = await browser.newPage();
+  await page.setContent(`
+    <h1>Домова книга на етажната собственост</h1>
+    <h2>Вход А</h2>
+    <p>Ап. 1, ет. 1 — Здравко Айвазов, 4,120%</p>
+    <p>Ап. 2, ет. 1 — Калоян Киков, Мария Кикова</p>
+    <p>Ап. 3 ет. 2 Иванов</p>
+    <table><tr><td>Ап. 4</td><td>ет. 2</td><td>Ангел Ангелов</td><td>3,905%</td></tr></table>
+    <h2>Вход Б</h2>
+    <p>Ап. 1, ет. 1 — Ангел Панайотов</p>
+    <p>Ап. 25, ет. 9 — Петър Петров</p>`);
+  await page.pdf({ path, format: 'A4' });
+  await page.close();
+  return path;
 }
 
 /** The share sheet cannot be driven in a test, so sharing falls back to the clipboard. */
@@ -88,15 +107,26 @@ test('a manager creates a building and invites a manager for the other entrance'
   await shot(page, 'create-2b-role');
   await page.getByRole('button', { name: 'Продължи' }).click();
 
-  // Step 3: the house book, one owner filled in.
+  // Step 3: upload a house book PDF; it is read on the device and the owners are filled in.
   await expect(page.getByRole('heading', { name: 'Домова книга' })).toBeVisible();
-  await page.getByLabel('Ап. 1 · ет. 1 — Собственик (по желание)').first().fill('Здравко Айвазов');
-  await expect(page.getByText('1', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Без собственик 11' }).click();
-  await expect(page.getByText('Здравко Айвазов')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Всички 12' }).click();
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await expect(page.getByText('Качи файл или избери „попълни ръчно“')).toBeVisible();
+  await page.getByLabel('Качи домовата книга').setInputFiles(await houseBookPdf(browser));
+  await expect(page.getByText('разпознат')).toBeVisible({ timeout: 30_000 });
+  await shot(page, 'create-3-upload');
+  await page.getByRole('button', { name: 'Продължи' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Провери домовата книга' })).toBeVisible();
+  await expect(page.getByLabel('Ап. 1 · ет. 1 — Собственик (по желание)').first()).toHaveValue('Здравко Айвазов');
+  await expect(page.getByLabel('Ап. 2 · ет. 1 — Собственик (по желание)').first()).toHaveValue('Калоян Киков, Мария Кикова');
+  await expect(page.getByLabel('Ап. 4 · ет. 2 — Собственик (по желание)').first()).toHaveValue('Ангел Ангелов');
+  await expect(page.getByText('Ап. 25, вх. Б — Петър Петров')).toBeVisible(); // not an apartment of entrance Б
+  await expect(page.getByRole('button', { name: 'За проверка 8' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await shot(page, 'create-3-book');
+  await shot(page, 'create-3-review');
+  // The unclear row (ап. 3) is completed by hand.
+  await page.getByLabel('Ап. 3 · ет. 2 — Собственик (по желание)').first().fill('Георги Иванов');
+  await expect(page.getByRole('button', { name: 'За проверка 7' })).toBeVisible();
   await page.getByRole('button', { name: 'Продължи' }).click();
 
   // Step 4: a personal account gets a warning; a mistyped IBAN is stopped.
@@ -116,7 +146,7 @@ test('a manager creates a building and invites a manager for the other entrance'
   // Step 5: review, then create.
   await expect(page.getByRole('heading', { name: 'Провери данните' })).toBeVisible();
   await expect(page.getByText('BG80 BNBG 9661 1020 3456 78')).toBeVisible();
-  await expect(page.getByText('12 обекта · 1 собственика')).toBeVisible();
+  await expect(page.getByText('12 обекта · 6 собственика')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'create-5-review');
   await page.getByRole('button', { name: 'Създай сградата' }).click();
@@ -151,4 +181,42 @@ test('a manager creates a building and invites a manager for the other entrance'
   await otherPage.getByRole('button', { name: 'Приеми поканата' }).click();
   await expect(otherPage.getByText('Управител на Вход А')).toBeVisible();
   await other.close();
+});
+
+test('a photo of a house book is recognized on the device (OCR)', async ({ page, request, browser }) => {
+  // OCR is slow; one width is enough to prove it works.
+  test.skip(test.info().project.name !== 'desktop', 'checked once, on desktop');
+  test.setTimeout(180_000);
+
+  // A "photo": the house book rendered as a picture, as a phone camera would deliver it.
+  const photoPage = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+  await photoPage.setContent(`
+    <body style="background:#f4f1ea;font:28px/1.6 Arial,sans-serif;padding:40px;color:#222">
+      <p>Ап. 1, ет. 1 — Здравко Айвазов</p>
+      <p>Ап. 2, ет. 1 — Мария Кикова</p>
+      <p>Ап. 3, ет. 2 — Ангел Панайотов</p>
+    </body>`);
+  const photo = test.info().outputPath('domova-kniga-snimka.png');
+  await photoPage.screenshot({ path: photo });
+  await photoPage.close();
+
+  const email = await newConfirmedAccount(request, 'ocr', 'Иван Петров');
+  await page.goto('/login');
+  await signIn(page, email);
+  await page.getByRole('button', { name: 'Създай сграда' }).click();
+  await page.getByLabel('Име на сградата').fill('Сграда „Снимка“');
+  await page.getByLabel('Град или село').fill('София');
+  await page.getByLabel('Улица и номер').fill('ул. Тестова 9');
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await page.getByLabel('Етажи').fill('2');
+  await page.getByLabel('Обекти').fill('4');
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await page.getByRole('button', { name: 'Продължи' }).click(); // no apartment of my own
+
+  await page.getByLabel('Качи домовата книга').setInputFiles(photo);
+  await expect(page.getByText('разпознат')).toBeVisible({ timeout: 150_000 });
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await expect(page.getByLabel('Ап. 1 · ет. 1 — Собственик (по желание)')).toHaveValue('Здравко Айвазов');
+  await expect(page.getByLabel('Ап. 3 · ет. 2 — Собственик (по желание)')).toHaveValue('Ангел Панайотов');
+  await shot(page, 'ocr-photo-review');
 });

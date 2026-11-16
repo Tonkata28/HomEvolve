@@ -24,6 +24,8 @@
 | Tailwind CSS | стилове | MIT |
 | Lucide | икони | ISC |
 | Capacitor (core, android, app, preferences) | Android обвивка | MIT |
+| Tesseract.js (с езиковите данни на Tesseract за български и английски) | разпознаване на текст от снимка на домовата книга (OCR), на устройството | Apache 2.0 |
+| PDF.js (pdfjs-dist) | четене на текста от PDF на домовата книга | Apache 2.0 |
 | FastAPI, Starlette, Uvicorn | сървър | MIT / BSD-3-Clause |
 | Pydantic, pydantic-settings, email-validator | проверка на данни и настройки | MIT / Unlicense |
 | SQLAlchemy, Alembic, psycopg | достъп до базата и миграции | MIT / LGPL-3.0 |

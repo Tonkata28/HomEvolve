@@ -23,10 +23,10 @@ def tokens(db):
     return {key: sessions.create_session(db, user, None).access_token for key, user in users.items()}
 
 
-def units(count: int, per_floor: int = 2, owners: dict[str, str] | None = None) -> list[dict]:
+def units(count: int, per_floor: int = 2, owners: dict[str, list[str]] | None = None) -> list[dict]:
     owners = owners or {}
     return [
-        {"number": str(n), "floor": (n - 1) // per_floor + 1, "ownerName": owners.get(str(n))}
+        {"number": str(n), "floor": (n - 1) // per_floor + 1, "owners": owners.get(str(n), [])}
         for n in range(1, count + 1)
     ]
 
@@ -39,7 +39,11 @@ def payload(**changes) -> dict:
         "postalCode": "4000",
         "managementMode": "SEPARATE",
         "entrances": [
-            {"name": "А", "floors": 3, "units": units(6, owners={"1": "Здравко Айвазов"})},
+            {
+                "name": "А",
+                "floors": 3,
+                "units": units(6, owners={"1": ["Здравко Айвазов"], "2": ["Калоян Киков", "Мария Кикова"]}),
+            },
             {"name": "Б", "floors": 3, "units": units(6)},
         ],
         "managedEntrances": ["Б"],
@@ -155,3 +159,14 @@ def test_a_manager_invite_works_once(client, tokens):
     # The new manager now sees the pending request for apartment А 2.
     incoming = client.get("/api/join-requests/incoming", headers=bearer(tokens["other"])).json()
     assert [(r["entrance"], r["unit"]) for r in incoming] == [("А", "2")]
+
+
+def test_house_book_owners_are_separate_people_without_accounts(client, tokens, db):
+    from sqlalchemy import func, select
+
+    from app.buildings.models import Ownership, Person
+
+    assert client.post("/api/buildings", headers=bearer(tokens["creator"]), json=payload()).status_code == 201
+    # Здравко + the two co-owners of apartment 2; the creator's own apartment is a request, not an owner yet.
+    assert db.scalar(select(func.count()).select_from(Person).where(Person.user_id.is_(None))) == 3
+    assert db.scalar(select(func.count()).select_from(Ownership)) == 3

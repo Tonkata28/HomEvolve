@@ -166,9 +166,10 @@ def create_building(db: DbSession, user: User, data: CreateBuildingIn) -> Create
     # Owners from the house book. Most of them have no account (yet).
     for entrance in data.entrances:
         for unit_in in entrance.units:
-            owner_name = (unit_in.owner_name or "").strip()
-            if owner_name:
-                unit = find_unit(db, condos[entrance.name], entrance.name, unit_in.number)
+            if not unit_in.owners:
+                continue
+            unit = find_unit(db, condos[entrance.name], entrance.name, unit_in.number)
+            for owner_name in dict.fromkeys(unit_in.owners):  # the same name twice counts once
                 person = Person(full_name=owner_name)
                 db.add(person)
                 db.flush()
