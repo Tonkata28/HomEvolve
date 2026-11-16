@@ -9,4 +9,9 @@ allowBuilds:
   prisma: true
   argon2: true
   esbuild: true
+  # embedded-postgres ships one package per operating system; each unpacks its binaries on install.
   "@embedded-postgres/windows-x64": true
+  "@embedded-postgres/linux-x64": true
+  "@embedded-postgres/linux-arm64": true
+  "@embedded-postgres/darwin-x64": true
+  "@embedded-postgres/darwin-arm64": true
