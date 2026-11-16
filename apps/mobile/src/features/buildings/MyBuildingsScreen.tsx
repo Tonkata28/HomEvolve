@@ -18,6 +18,7 @@ export function MyBuildingsScreen() {
   const navigate = useNavigate();
   const overview = useQuery({ queryKey: overviewKey, queryFn: fetchOverview });
   const [menuOpen, setMenuOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const isEmpty = overview.data && overview.data.buildings.length === 0 && overview.data.requests.length === 0;
 
@@ -34,9 +35,26 @@ export function MyBuildingsScreen() {
       title={t.buildings.title}
       trailing={
         overview.data && !isEmpty ? (
-          <RoundButton label={t.buildings.add} size="large" onClick={() => navigate('/join')}>
-            <Plus size={28} strokeWidth={1.6} />
-          </RoundButton>
+          <div className="relative">
+            <RoundButton
+              label={t.buildings.add}
+              size="large"
+              aria-expanded={addOpen}
+              onClick={() => setAddOpen((open) => !open)}
+            >
+              <Plus size={28} strokeWidth={1.6} />
+            </RoundButton>
+            {addOpen && (
+              <div className="absolute top-full right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-lg bg-surface p-3 shadow-speed-dial">
+                <Button size="regular" onClick={() => navigate('/join')}>
+                  {t.buildings.addMenuJoin}
+                </Button>
+                <Button size="regular" variant="secondary" className="bg-action-soft" onClick={() => navigate('/buildings/new')}>
+                  {t.buildings.addMenuCreate}
+                </Button>
+              </div>
+            )}
+          </div>
         ) : undefined
       }
     >
@@ -49,6 +67,14 @@ export function MyBuildingsScreen() {
           <p className="type-body mt-3 text-text-muted">{t.buildings.emptyText}</p>
           <Button size="regular" className="mt-5" onClick={() => navigate('/join')}>
             {t.buildings.joinButton}
+          </Button>
+          <Button
+            size="regular"
+            variant="secondary"
+            className="mt-3 bg-action-soft"
+            onClick={() => navigate('/buildings/new')}
+          >
+            {t.buildings.createButton}
           </Button>
         </section>
       )}

@@ -13,8 +13,6 @@ Test accounts (password for all: DEMO_PASSWORD below):
     bez.sgrada@example.com   registered, no building yet
 """
 
-import secrets
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
@@ -22,29 +20,20 @@ from app.auth.models import User
 from app.auth.passwords import hash_password
 from app.buildings.access import person_for
 from app.buildings.models import (
-    Building,
     Condominium,
-    CondominiumStatus,
-    Entrance,
     JoinRequest,
     JoinRole,
     ManagementMode,
-    MemberRole,
-    Membership,
     Occupancy,
     OccupancyKind,
     Ownership,
     RequestStatus,
     Unit,
 )
-from app.buildings.schemas import JOIN_CODE_ALPHABET, JOIN_CODE_LENGTH
+from app.buildings.setup import create_structure, find_unit, make_manager
 from app.db import get_session_factory, utcnow
 
 DEMO_PASSWORD = "HomEvolve-Demo-2026"  # noqa: S105  (public demo accounts, synthetic data only)
-
-
-def new_join_code() -> str:
-    return "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(JOIN_CODE_LENGTH))
 
 
 def three_per_floor(count: int) -> list[tuple[str, int]]:
@@ -52,75 +41,8 @@ def three_per_floor(count: int) -> list[tuple[str, int]]:
     return [(str(n), (n - 1) // 3 + 1) for n in range(1, count + 1)]
 
 
-def create_building(
-    db: DbSession,
-    *,
-    name: str,
-    address: str,
-    city: str,
-    mode: ManagementMode,
-    entrances: dict[str, list[tuple[str, int]]],
-    codes: dict[str, str] | None = None,
-) -> dict[str, Condominium]:
-    """Creates a building with its entrances and apartments.
-
-    TOGETHER: one condominium for all entrances. SEPARATE: one per entrance.
-    Returns the condominium of each entrance, keyed by entrance name.
-    """
-    building = Building(name=name, address=address, city=city, management_mode=mode)
-    db.add(building)
-    db.flush()
-
-    codes = codes or {}
-    shared = None
-    if mode == ManagementMode.TOGETHER:
-        shared = Condominium(
-            building_id=building.id,
-            status=CondominiumStatus.AWAITING_MANAGER,
-            join_code=codes.get("*", new_join_code()),
-        )
-        db.add(shared)
-        db.flush()
-
-    result: dict[str, Condominium] = {}
-    for order, (entrance_name, units) in enumerate(entrances.items()):
-        condominium = shared
-        if condominium is None:
-            condominium = Condominium(
-                building_id=building.id,
-                status=CondominiumStatus.AWAITING_MANAGER,
-                join_code=codes.get(entrance_name, new_join_code()),
-            )
-            db.add(condominium)
-            db.flush()
-        entrance = Entrance(
-            building_id=building.id, name=entrance_name, sort_order=order, condominium_id=condominium.id
-        )
-        db.add(entrance)
-        db.flush()
-        db.add_all(
-            Unit(entrance_id=entrance.id, number=number, floor=floor, sort_order=i)
-            for i, (number, floor) in enumerate(units)
-        )
-        result[entrance_name] = condominium
-    db.flush()
-    return result
-
-
-def make_manager(db: DbSession, user: User, condominium: Condominium) -> None:
-    db.add(
-        Membership(condominium_id=condominium.id, person_id=person_for(db, user).id, role=MemberRole.MANAGER)
-    )
-    condominium.status = CondominiumStatus.ACTIVE
-    db.flush()
-
-
-def find_unit(db: DbSession, condominium: Condominium, entrance: str, number: str) -> Unit:
-    return db.scalar(
-        select(Unit)
-        .join(Entrance)
-        .where(Entrance.condominium_id == condominium.id, Entrance.name == entrance, Unit.number == number)
-    )
+def create_building(db: DbSession, **kwargs) -> dict[str, Condominium]:
+    return create_structure(db, **kwargs)
 
 
 def make_owner(db: DbSession, user: User, unit: Unit) -> None:

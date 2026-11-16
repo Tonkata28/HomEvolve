@@ -30,6 +30,7 @@ class ErrorCode(StrEnum):
     ALREADY_JOINED = "ALREADY_JOINED"
     REQUEST_EXISTS = "REQUEST_EXISTS"
     REQUEST_NOT_PENDING = "REQUEST_NOT_PENDING"
+    ALREADY_MANAGED = "ALREADY_MANAGED"
     INTERNAL = "INTERNAL"
 
 
@@ -72,6 +73,12 @@ REQUIRED_MESSAGES = {
     "code": "Въведи кода",
     "acceptedTerms": "Нужно е съгласие с условията",
     "unitIds": "Избери обект",
+    "name": "Въведи име на сградата",
+    "city": "Въведи град или село",
+    "address": "Въведи улица и номер",
+    "bankAccount.holder": "Въведи титуляря",
+    "bankAccount.iban": "Въведи IBAN",
+    "bankAccount.bankName": "Въведи банката",
 }
 
 STATUS_CODES = {

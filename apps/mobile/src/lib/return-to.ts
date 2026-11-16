@@ -1,0 +1,32 @@
+/**
+ * Where to go after signing in, for links that need an account (a manager invite).
+ * Kept in sessionStorage: it survives the sign-in screens but not closing the tab.
+ * Storage can be unavailable (private mode), so every access is guarded.
+ */
+const KEY = 'homevolve.returnTo';
+
+export function rememberReturnTo(path: string): void {
+  try {
+    sessionStorage.setItem(KEY, path);
+  } catch {
+    // Without storage the person simply lands on the home screen.
+  }
+}
+
+export function peekReturnTo(): string | null {
+  try {
+    const path = sessionStorage.getItem(KEY);
+    // Only our own paths; never a full URL to somewhere else.
+    return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearReturnTo(): void {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // nothing to clear
+  }
+}

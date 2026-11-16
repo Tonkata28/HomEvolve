@@ -7,8 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field
 
-from app.auth.schemas import CamelModel, _fail
-from app.buildings.models import JoinRole, RequestStatus
+from app.auth.schemas import CamelModel, _fail, _require_text
+from app.buildings.models import JoinRole, ManagementMode, RequestStatus
 
 JOIN_CODE_LENGTH = 8
 # No 0/O, 1/I/L: codes are read aloud and typed from paper.
@@ -111,3 +111,122 @@ class IncomingRequestOut(CamelModel):
     unit: str
     role: JoinRole
     created_at: datetime
+
+
+# ── creating a building (Figma row 3) ──
+
+
+def _text(minimum: int, maximum: int, required: str, too_long: str):
+    def check(value: str) -> str:
+        value = value.strip()
+        if len(value) < minimum:
+            raise _fail(required)
+        if len(value) > maximum:
+            raise _fail(too_long)
+        return value
+
+    return AfterValidator(check)
+
+
+def _check_postal_code(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if not re.fullmatch(r"\d{4}", value):
+        raise _fail("Пощенският код е 4 цифри")
+    return value
+
+
+def normalize_iban(value: str) -> str:
+    return re.sub(r"\s+", "", value).upper()
+
+
+def iban_is_valid(iban: str) -> bool:
+    """The international check: move the first four characters to the end, turn letters into
+    numbers (A=10 … Z=35) and the result divided by 97 must leave 1. Catches almost every typo."""
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban):
+        return False
+    rearranged = iban[4:] + iban[:4]
+    digits = "".join(str(int(char, 36)) for char in rearranged)
+    return int(digits) % 97 == 1
+
+
+def _check_iban(value: str) -> str:
+    value = normalize_iban(value)
+    if not value:
+        raise _fail("Въведи IBAN")
+    if not iban_is_valid(value):
+        raise _fail("Невалиден IBAN")
+    return value
+
+
+class UnitIn(CamelModel):
+    number: Annotated[str, _text(1, 10, "Въведи номер", "Номерът е твърде дълъг")]
+    floor: Annotated[int, Field(ge=-5, le=200)]
+    # From the house book; the owner may never register.
+    owner_name: Annotated[str, _text(0, 120, "", "Името е твърде дълго")] | None = None
+
+
+class EntranceIn(CamelModel):
+    name: Annotated[str, _text(1, 10, "Въведи име на входа", "Твърде дълго име")]
+    floors: Annotated[int, Field(ge=1, le=100)]
+    units: Annotated[list[UnitIn], Field(min_length=1, max_length=500)]
+
+
+class BankAccountIn(CamelModel):
+    holder: Annotated[
+        str, _require_text("Въведи титуляря"), _text(2, 140, "Въведи титуляря", "Името е твърде дълго")
+    ]
+    iban: Annotated[str, _require_text("Въведи IBAN"), AfterValidator(_check_iban)]
+    bank_name: Annotated[str, _require_text("Въведи банката"), _text(2, 80, "Въведи банката", "Твърде дълго")]
+
+
+class MyUnitIn(CamelModel):
+    entrance: str
+    number: str
+
+
+class CreateBuildingIn(CamelModel):
+    name: Annotated[
+        str,
+        _require_text("Въведи име на сградата"),
+        _text(2, 120, "Въведи име на сградата", "Името е твърде дълго"),
+    ]
+    city: Annotated[
+        str, _require_text("Въведи град или село"), _text(2, 80, "Въведи град или село", "Твърде дълго")
+    ]
+    address: Annotated[
+        str, _require_text("Въведи улица и номер"), _text(2, 160, "Въведи улица и номер", "Твърде дълго")
+    ]
+    postal_code: Annotated[str | None, AfterValidator(_check_postal_code)] = None
+    management_mode: ManagementMode
+    entrances: Annotated[list[EntranceIn], Field(min_length=1, max_length=20)]
+    # Entrances the creator manages. Ignored when the whole building is managed together.
+    managed_entrances: list[str] = []
+    my_unit: MyUnitIn | None = None
+    bank_account: BankAccountIn
+
+
+class CreatedEntranceOut(CamelModel):
+    condominium_id: uuid.UUID
+    name: str
+    join_code: str
+    managed_by_me: bool
+
+
+class CreatedBuildingOut(CamelModel):
+    building_id: uuid.UUID
+    name: str
+    management_mode: ManagementMode
+    # One row per entrance; when managed together, one row for the whole building.
+    entrances: list[CreatedEntranceOut]
+
+
+class InviteOut(CamelModel):
+    url: str
+    expires_at: datetime
+
+
+class InviteInfoOut(CamelModel):
+    building: BuildingCardOut
+    entrances: list[str]

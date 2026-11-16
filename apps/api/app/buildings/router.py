@@ -7,9 +7,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import service
+from app.buildings import service, setup
 from app.buildings.schemas import (
+    CreateBuildingIn,
+    CreatedBuildingOut,
     IncomingRequestOut,
+    InviteInfoOut,
+    InviteOut,
     JoinRequestIn,
     LookupIn,
     LookupOut,
@@ -58,3 +62,24 @@ def approve_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
 @router.post("/join-requests/{request_id}/reject", status_code=204)
 def reject_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
     service.decide(db, user, request_id, approve=False)
+
+
+@router.post("/buildings", status_code=201)
+def create_building(body: CreateBuildingIn, user: CurrentUser, db: Db) -> CreatedBuildingOut:
+    return setup.create_building(db, user, body)
+
+
+@router.post("/condominiums/{condominium_id}/manager-invites", status_code=201)
+def create_manager_invite(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> InviteOut:
+    return setup.create_invite(db, user, condominium_id)
+
+
+# Limited like a password: invite links must not be guessable.
+@router.get("/manager-invites/{token}", dependencies=[Depends(sensitive_limit)])
+def manager_invite(token: str, user: CurrentUser, db: Db) -> InviteInfoOut:
+    return setup.invite_info(db, token)
+
+
+@router.post("/manager-invites/{token}/accept", status_code=204, dependencies=[Depends(sensitive_limit)])
+def accept_manager_invite(token: str, user: CurrentUser, db: Db) -> None:
+    setup.accept_invite(db, user, token)

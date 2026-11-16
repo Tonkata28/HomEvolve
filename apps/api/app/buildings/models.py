@@ -68,6 +68,7 @@ class Building(Base):
     name: Mapped[str] = mapped_column(String)
     address: Mapped[str] = mapped_column(String)  # street and number, e.g. "ул. Липа 12"
     city: Mapped[str] = mapped_column(String)
+    postal_code: Mapped[str | None] = mapped_column(String)
     photo_url: Mapped[str | None] = mapped_column(String)
     management_mode: Mapped[ManagementMode] = mapped_column(Enum(ManagementMode, name="ManagementMode"))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -238,4 +239,45 @@ class JoinRequest(Base):
     created_at: Mapped[datetime] = _created_at()
 
     unit: Mapped[Unit] = relationship()
+    condominium: Mapped[Condominium] = relationship()
+
+
+class BankAccount(Base):
+    """Where the residents of a condominium pay. Changing it notifies everyone (later)."""
+
+    __tablename__ = "bank_accounts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    condominium_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("condominiums.id", ondelete="CASCADE"), index=True
+    )
+    # Exactly as the bank has it: the payer's bank compares it with the IBAN.
+    holder: Mapped[str] = mapped_column(String)
+    iban: Mapped[str] = mapped_column(String)  # stored without spaces
+    bank_name: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = _created_at()
+    ended_at: Mapped[datetime | None] = mapped_column(Timestamp)  # replaced by a newer account
+
+
+class ManagerInvite(Base):
+    """A one-time personal link that makes someone the manager of an entrance without one."""
+
+    __tablename__ = "manager_invites"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    condominium_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("condominiums.id", ondelete="CASCADE"), index=True
+    )
+    # SHA-256 of the secret in the link; the link itself is never stored.
+    token_hash: Mapped[str] = mapped_column(String, unique=True)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    expires_at: Mapped[datetime] = mapped_column(Timestamp)
+    used_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    used_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+
     condominium: Mapped[Condominium] = relationship()
