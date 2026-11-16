@@ -69,6 +69,7 @@ jobs:
       - name: Browser tests (360 px, 412 px, desktop)
         run: |
           pnpm db:migrate
+          pnpm db:seed
           pnpm --filter @homevolve/mobile exec playwright install --with-deps chromium
           pnpm --filter @homevolve/mobile e2e
 

@@ -51,7 +51,7 @@ def migrated_database():
 def clean_state():
     """Every test starts with empty tables, an empty outbox and a fresh rate limiter."""
     with get_session_factory()() as db:
-        db.execute(text("TRUNCATE TABLE email_tokens, sessions, users CASCADE"))
+        db.execute(text("TRUNCATE TABLE email_tokens, sessions, users, buildings CASCADE"))
         db.commit()
     mail_service.outbox.clear()
     limiter.reset()

@@ -1,0 +1,241 @@
+"""Tables for buildings and who belongs to them.
+
+Structure:  building → entrances → units (apartments).
+Management: a condominium ("етажна собственост") is the whole building or one or more
+            entrances. It has its own managers, join code, money and meetings.
+People:     a person may or may not have an account (owners from the house book who never
+            registered still pay). Ownerships and occupancies link people to units over time.
+"""
+
+import enum
+import uuid
+from datetime import datetime
+
+from sqlalchemy import Enum, ForeignKey, Index, Integer, String, UniqueConstraint, func, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.auth.models import Timestamp
+from app.db import Base
+
+
+def _uuid_pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(Timestamp, server_default=func.current_timestamp())
+
+
+class ManagementMode(enum.StrEnum):
+    TOGETHER = "TOGETHER"  # one condominium for the whole building
+    SEPARATE = "SEPARATE"  # each entrance is managed on its own
+
+
+class CondominiumStatus(enum.StrEnum):
+    ACTIVE = "ACTIVE"
+    AWAITING_MANAGER = "AWAITING_MANAGER"  # entrance without a manager yet
+    DISPUTED = "DISPUTED"  # two people claim to manage it; money is frozen
+
+
+class MemberRole(enum.StrEnum):
+    MANAGER = "MANAGER"
+    CONTROLLER = "CONTROLLER"
+    CASHIER = "CASHIER"
+
+
+class OccupancyKind(enum.StrEnum):
+    TENANT = "TENANT"
+    RESIDENT = "RESIDENT"  # lives there without renting, e.g. a family member
+
+
+class JoinRole(enum.StrEnum):
+    OWNER = "OWNER"
+    TENANT = "TENANT"
+
+
+class RequestStatus(enum.StrEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    CANCELLED = "CANCELLED"
+
+
+class Building(Base):
+    __tablename__ = "buildings"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(String)
+    address: Mapped[str] = mapped_column(String)  # street and number, e.g. "ул. Липа 12"
+    city: Mapped[str] = mapped_column(String)
+    photo_url: Mapped[str | None] = mapped_column(String)
+    management_mode: Mapped[ManagementMode] = mapped_column(Enum(ManagementMode, name="ManagementMode"))
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+    entrances: Mapped[list["Entrance"]] = relationship(
+        back_populates="building", order_by="Entrance.sort_order"
+    )
+
+
+class Entrance(Base):
+    __tablename__ = "entrances"
+    __table_args__ = (UniqueConstraint("building_id", "name"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    building_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("buildings.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String)  # "А", "Б"
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # The condominium that manages this entrance. One entrance belongs to exactly one.
+    condominium_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("condominiums.id", ondelete="RESTRICT"), index=True
+    )
+
+    building: Mapped[Building] = relationship(back_populates="entrances")
+    condominium: Mapped["Condominium"] = relationship(back_populates="entrances")
+    units: Mapped[list["Unit"]] = relationship(back_populates="entrance", order_by="Unit.sort_order")
+
+
+class Condominium(Base):
+    __tablename__ = "condominiums"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    building_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("buildings.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[CondominiumStatus] = mapped_column(Enum(CondominiumStatus, name="CondominiumStatus"))
+    # Residents type this to find the building. Many uses; every request still needs approval.
+    join_code: Mapped[str] = mapped_column(String, unique=True)
+    created_at: Mapped[datetime] = _created_at()
+
+    building: Mapped[Building] = relationship()
+    entrances: Mapped[list[Entrance]] = relationship(
+        back_populates="condominium", order_by="Entrance.sort_order"
+    )
+
+
+class Unit(Base):
+    """A separately owned part of the building; for now always an apartment."""
+
+    __tablename__ = "units"
+    __table_args__ = (UniqueConstraint("entrance_id", "number"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entrance_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("entrances.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[str] = mapped_column(String)  # "12", "12А"
+    floor: Mapped[int] = mapped_column(Integer)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+    entrance: Mapped[Entrance] = relationship(back_populates="units")
+
+
+class Person(Base):
+    """Someone who owns or lives in a unit. Linked to an account only if they registered."""
+
+    __tablename__ = "people"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), unique=True
+    )
+    full_name: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Membership(Base):
+    """A role in a condominium: manager, controller or cashier."""
+
+    __tablename__ = "memberships"
+    __table_args__ = (Index("memberships_person_idx", "person_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    condominium_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("condominiums.id", ondelete="CASCADE"), index=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("people.id", ondelete="CASCADE")
+    )
+    role: Mapped[MemberRole] = mapped_column(Enum(MemberRole, name="MemberRole"))
+    started_at: Mapped[datetime] = _created_at()
+    ended_at: Mapped[datetime | None] = mapped_column(Timestamp)  # set when the role ends; history stays
+
+    person: Mapped[Person] = relationship()
+
+
+class Ownership(Base):
+    __tablename__ = "ownerships"
+    __table_args__ = (Index("ownerships_person_idx", "person_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    unit_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"), index=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("people.id", ondelete="CASCADE")
+    )
+    started_at: Mapped[datetime] = _created_at()
+    ended_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+    unit: Mapped[Unit] = relationship()
+    person: Mapped[Person] = relationship()
+
+
+class Occupancy(Base):
+    """Someone living in a unit they do not own: a tenant or a family member."""
+
+    __tablename__ = "occupancies"
+    __table_args__ = (Index("occupancies_person_idx", "person_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    unit_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"), index=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("people.id", ondelete="CASCADE")
+    )
+    kind: Mapped[OccupancyKind] = mapped_column(Enum(OccupancyKind, name="OccupancyKind"))
+    started_at: Mapped[datetime] = _created_at()
+    ended_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+    unit: Mapped[Unit] = relationship()
+    person: Mapped[Person] = relationship()
+
+
+class JoinRequest(Base):
+    """'I own / rent this unit, let me in.' Decided by the manager or by the unit's owner."""
+
+    __tablename__ = "join_requests"
+    __table_args__ = (
+        # One open request per person and unit; asking twice is pointless.
+        Index(
+            "join_requests_one_pending_idx",
+            "user_id",
+            "unit_id",
+            unique=True,
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+        Index("join_requests_condominium_status_idx", "condominium_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
+    condominium_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("condominiums.id", ondelete="CASCADE")
+    )
+    unit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"))
+    role: Mapped[JoinRole] = mapped_column(Enum(JoinRole, name="JoinRole"))
+    status: Mapped[RequestStatus] = mapped_column(Enum(RequestStatus, name="RequestStatus"))
+    decided_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    created_at: Mapped[datetime] = _created_at()
+
+    unit: Mapped[Unit] = relationship()
+    condominium: Mapped[Condominium] = relationship()

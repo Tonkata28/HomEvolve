@@ -1,0 +1,195 @@
+"""My buildings, joining with a code, and who may approve a request."""
+
+import pytest
+
+from app.auth import sessions
+from app.buildings.models import ManagementMode
+from app.seed import create_building, demo_user, find_unit, make_manager, make_owner, three_per_floor
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def world(db):
+    """One building with two separately managed entrances, a manager for each, one owner."""
+    condos = create_building(
+        db,
+        name="Сграда „Тест“",
+        address="ул. Тестова 1",
+        city="София",
+        mode=ManagementMode.SEPARATE,
+        entrances={"А": three_per_floor(6), "Б": three_per_floor(6)},
+        codes={"А": "TESTAAAA", "Б": "TESTBBBB"},
+    )
+    users = {
+        "manager_a": demo_user(db, "manager.a@example.com", "Управител А"),
+        "manager_b": demo_user(db, "manager.b@example.com", "Управител Б"),
+        "owner": demo_user(db, "owner@example.com", "Собственик"),
+        "newcomer": demo_user(db, "new@example.com", "Нов човек"),
+        "stranger": demo_user(db, "stranger@example.com", "Външен"),
+    }
+    make_manager(db, users["manager_a"], condos["А"])
+    make_manager(db, users["manager_b"], condos["Б"])
+    make_owner(db, users["owner"], find_unit(db, condos["А"], "А", "4"))
+    db.commit()
+    tokens = {key: sessions.create_session(db, user, None).access_token for key, user in users.items()}
+    units = {
+        "A1": find_unit(db, condos["А"], "А", "1").id,
+        "A4": find_unit(db, condos["А"], "А", "4").id,
+        "B1": find_unit(db, condos["Б"], "Б", "1").id,
+    }
+    return {"tokens": tokens, "units": units}
+
+
+def as_(world, who):
+    return bearer(world["tokens"][who])
+
+
+def join(client, world, who, role, *unit_keys, code="TESTAAAA"):
+    return client.post(
+        "/api/join-requests",
+        headers=as_(world, who),
+        json={"code": code, "role": role, "unitIds": [str(world["units"][k]) for k in unit_keys]},
+    )
+
+
+# ── finding a building ──
+
+
+def test_a_new_person_has_no_buildings(client, world):
+    body = client.get("/api/my-buildings", headers=as_(world, "newcomer")).json()
+    assert body == {"buildings": [], "requests": []}
+
+
+def test_lookup_finds_the_building_and_its_apartments_but_no_people(client, world):
+    response = client.post("/api/join/lookup", headers=as_(world, "newcomer"), json={"code": " testaaaa "})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["building"]["name"] == "Сграда „Тест“"
+    assert [e["name"] for e in body["entrances"]] == ["А"]  # only the entrance this code belongs to
+    assert [u["number"] for u in body["entrances"][0]["units"]] == ["1", "2", "3", "4", "5", "6"]
+    assert "Собственик" not in response.text  # the owner's name is never revealed
+
+
+def test_wrong_code_has_its_own_error(client, world):
+    response = client.post("/api/join/lookup", headers=as_(world, "newcomer"), json={"code": "NOPE1234"})
+    assert response.status_code == 404
+    assert response.json()["code"] == "JOIN_CODE_NOT_FOUND"
+
+
+def test_lookup_requires_sign_in(client, world):
+    assert client.post("/api/join/lookup", json={"code": "TESTAAAA"}).status_code == 401
+
+
+# ── asking to join ──
+
+
+def test_owner_request_is_shown_as_waiting(client, world):
+    response = join(client, world, "newcomer", "OWNER", "A1")
+    assert response.status_code == 201
+
+    overview = client.get("/api/my-buildings", headers=as_(world, "newcomer")).json()
+    assert overview["buildings"] == []
+    [request] = overview["requests"]
+    assert request["status"] == "PENDING"
+    assert (request["entrance"], request["unit"], request["role"]) == ("А", "1", "OWNER")
+
+
+def test_an_owner_may_ask_for_several_units_a_tenant_for_one(client, world):
+    assert join(client, world, "newcomer", "OWNER", "A1", "A4").status_code == 201
+    response = join(client, world, "stranger", "TENANT", "A1", "A4")
+    assert response.status_code == 400
+    assert response.json()["fields"]["unitIds"] == "Избери един обект"
+
+
+def test_the_same_request_cannot_be_sent_twice(client, world):
+    assert join(client, world, "newcomer", "OWNER", "A1").status_code == 201
+    again = join(client, world, "newcomer", "OWNER", "A1")
+    assert again.status_code == 409
+    assert again.json()["code"] == "REQUEST_EXISTS"
+
+
+def test_units_of_another_entrance_cannot_be_requested_with_this_code(client, world):
+    # B1 belongs to entrance Б, which has its own code and its own manager.
+    assert join(client, world, "newcomer", "OWNER", "B1").status_code == 404
+
+
+def test_a_request_can_be_cancelled_by_its_author_only(client, world):
+    [request] = join(client, world, "newcomer", "OWNER", "A1").json()
+    path = f"/api/join-requests/{request['id']}"
+    assert client.delete(path, headers=as_(world, "stranger")).status_code == 404
+    assert client.delete(path, headers=as_(world, "newcomer")).status_code == 204
+    assert client.get("/api/my-buildings", headers=as_(world, "newcomer")).json()["requests"] == []
+
+
+# ── approving ──
+
+
+def test_the_entrance_manager_approves_an_owner_and_the_building_appears(client, world):
+    [request] = join(client, world, "newcomer", "OWNER", "A1").json()
+
+    incoming = client.get("/api/join-requests/incoming", headers=as_(world, "manager_a")).json()
+    assert [r["id"] for r in incoming] == [request["id"]]
+    assert incoming[0]["fullName"] == "Нов човек"
+
+    approve = client.post(f"/api/join-requests/{request['id']}/approve", headers=as_(world, "manager_a"))
+    assert approve.status_code == 204
+
+    overview = client.get("/api/my-buildings", headers=as_(world, "newcomer")).json()
+    assert overview["requests"] == []
+    [building] = overview["buildings"]
+    assert building["roles"] == [{"kind": "OWNER", "entrance": "А", "unit": "1"}]
+
+
+def test_a_manager_of_another_entrance_cannot_see_or_decide(client, world):
+    [request] = join(client, world, "newcomer", "OWNER", "A1").json()
+    assert client.get("/api/join-requests/incoming", headers=as_(world, "manager_b")).json() == []
+    response = client.post(f"/api/join-requests/{request['id']}/approve", headers=as_(world, "manager_b"))
+    assert response.status_code == 404  # not "forbidden": the id reveals nothing
+
+
+def test_a_tenant_is_approved_by_the_owner_of_the_unit_not_the_manager(client, world):
+    [request] = join(client, world, "newcomer", "TENANT", "A4").json()
+    path = f"/api/join-requests/{request['id']}"
+
+    assert client.post(f"{path}/approve", headers=as_(world, "manager_a")).status_code == 404
+    assert client.post(f"{path}/approve", headers=as_(world, "owner")).status_code == 204
+
+    [building] = client.get("/api/my-buildings", headers=as_(world, "newcomer")).json()["buildings"]
+    assert building["roles"] == [{"kind": "TENANT", "entrance": "А", "unit": "4"}]
+
+
+def test_a_tenant_of_a_unit_without_registered_owner_is_approved_by_the_manager(client, world):
+    [request] = join(client, world, "newcomer", "TENANT", "A1").json()
+    response = client.post(f"/api/join-requests/{request['id']}/approve", headers=as_(world, "manager_a"))
+    assert response.status_code == 204
+
+
+def test_a_rejected_request_cannot_be_approved_later(client, world):
+    [request] = join(client, world, "newcomer", "OWNER", "A1").json()
+    path = f"/api/join-requests/{request['id']}"
+    assert client.post(f"{path}/reject", headers=as_(world, "manager_a")).status_code == 204
+    again = client.post(f"{path}/approve", headers=as_(world, "manager_a"))
+    assert again.status_code == 409
+    assert again.json()["code"] == "REQUEST_NOT_PENDING"
+    assert client.get("/api/my-buildings", headers=as_(world, "newcomer")).json()["buildings"] == []
+
+
+def test_someone_already_linked_to_a_unit_cannot_ask_for_it_again(client, world):
+    response = join(client, world, "owner", "OWNER", "A4")
+    assert response.status_code == 409
+    assert response.json()["code"] == "ALREADY_JOINED"
+
+
+def test_managers_see_their_role_with_the_entrance(client, world):
+    [building] = client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()["buildings"]
+    assert building["roles"] == [{"kind": "MANAGER", "entrance": "А", "unit": None}]
+
+
+def test_demo_data_can_be_created_twice_without_harm(db):
+    from app.seed import seed
+
+    assert seed(db) is True
+    assert seed(db) is False

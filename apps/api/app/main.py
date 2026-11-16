@@ -15,6 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import router as auth_router
+from app.buildings.router import router as buildings_router
 from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_response, install_error_handlers
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+    app.include_router(buildings_router, prefix="/api")
     return app
 
 

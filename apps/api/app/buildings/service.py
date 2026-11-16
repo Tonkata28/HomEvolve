@@ -1,0 +1,278 @@
+"""Buildings a person belongs to, and joining a building with a code."""
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import selectinload
+
+from app.auth.models import User
+from app.buildings import access
+from app.buildings.models import (
+    Building,
+    Condominium,
+    Entrance,
+    JoinRequest,
+    JoinRole,
+    ManagementMode,
+    MemberRole,
+    Membership,
+    Occupancy,
+    OccupancyKind,
+    Ownership,
+    Person,
+    RequestStatus,
+    Unit,
+)
+from app.buildings.schemas import (
+    BuildingCardOut,
+    EntranceOut,
+    IncomingRequestOut,
+    JoinRequestIn,
+    LookupOut,
+    MyBuildingOut,
+    MyRequestOut,
+    OverviewOut,
+    RoleOut,
+    UnitOut,
+)
+from app.db import utcnow
+from app.errors import ApiError, ErrorCode
+
+# ── reading ──
+
+
+def overview(db: DbSession, user: User) -> OverviewOut:
+    """Everything the "Моите сгради" screen shows: my buildings with my roles, and my open requests."""
+    roles_by_building: dict[uuid.UUID, list[RoleOut]] = {}
+    buildings: dict[uuid.UUID, Building] = {}
+
+    def add(building: Building, role: RoleOut) -> None:
+        buildings[building.id] = building
+        roles_by_building.setdefault(building.id, []).append(role)
+
+    person = db.scalar(select(Person).where(Person.user_id == user.id))
+    if person is not None:
+        memberships = db.scalars(
+            select(Membership)
+            .where(Membership.person_id == person.id, Membership.ended_at.is_(None))
+            .options(selectinload(Membership.person))
+        ).all()
+        for membership in memberships:
+            if membership.role != MemberRole.MANAGER:
+                continue  # controllers and cashiers get their own label later
+            condominium = db.get(Condominium, membership.condominium_id)
+            building = condominium.building
+            whole = building.management_mode == ManagementMode.TOGETHER
+            entrance = None if whole else ", ".join(e.name for e in condominium.entrances)
+            add(building, RoleOut(kind="MANAGER", entrance=entrance, unit=None))
+
+        for ownership in db.scalars(
+            select(Ownership).where(Ownership.person_id == person.id, Ownership.ended_at.is_(None))
+        ):
+            unit = ownership.unit
+            add(unit.entrance.building, RoleOut(kind="OWNER", entrance=unit.entrance.name, unit=unit.number))
+
+        for occupancy in db.scalars(
+            select(Occupancy).where(Occupancy.person_id == person.id, Occupancy.ended_at.is_(None))
+        ):
+            unit = occupancy.unit
+            add(
+                unit.entrance.building,
+                RoleOut(kind=occupancy.kind.value, entrance=unit.entrance.name, unit=unit.number),
+            )
+
+    requests = db.scalars(
+        select(JoinRequest)
+        .where(JoinRequest.user_id == user.id, JoinRequest.status == RequestStatus.PENDING)
+        .order_by(JoinRequest.created_at.desc())
+    ).all()
+
+    return OverviewOut(
+        buildings=[
+            MyBuildingOut(**_card(b).model_dump(), roles=roles_by_building[b.id])
+            for b in sorted(buildings.values(), key=lambda b: b.name)
+        ],
+        requests=[_my_request(r) for r in requests],
+    )
+
+
+def lookup(db: DbSession, code: str) -> LookupOut:
+    """Finds the building behind a join code. Shows apartments, never the people in them."""
+    condominium = _by_code(db, code)
+    return LookupOut(
+        building=_card(condominium.building),
+        entrances=[
+            EntranceOut(
+                id=e.id,
+                name=e.name,
+                units=[UnitOut(id=u.id, number=u.number, floor=u.floor) for u in e.units],
+            )
+            for e in condominium.entrances
+        ],
+    )
+
+
+def incoming(db: DbSession, user: User) -> list[IncomingRequestOut]:
+    """Pending requests this person may decide: as a manager, or as the owner of the unit."""
+    person = db.scalar(select(Person).where(Person.user_id == user.id))
+    if person is None:
+        return []
+    managed = select(Membership.condominium_id).where(
+        Membership.person_id == person.id,
+        Membership.role == MemberRole.MANAGER,
+        Membership.ended_at.is_(None),
+    )
+    owned = select(Ownership.unit_id).where(Ownership.person_id == person.id, Ownership.ended_at.is_(None))
+    candidates = db.scalars(
+        select(JoinRequest)
+        .where(
+            JoinRequest.status == RequestStatus.PENDING,
+            JoinRequest.condominium_id.in_(managed) | JoinRequest.unit_id.in_(owned),
+        )
+        .order_by(JoinRequest.created_at)
+    ).all()
+
+    result = []
+    for request in candidates:
+        if not access.can_decide(db, user, request):
+            continue
+        requester = db.get(User, request.user_id)
+        unit = request.unit
+        result.append(
+            IncomingRequestOut(
+                id=request.id,
+                full_name=requester.full_name,
+                email=requester.email,
+                building_name=unit.entrance.building.name,
+                entrance=unit.entrance.name,
+                unit=unit.number,
+                role=request.role,
+                created_at=request.created_at,
+            )
+        )
+    return result
+
+
+# ── changing ──
+
+
+def create_requests(db: DbSession, user: User, data: JoinRequestIn) -> list[MyRequestOut]:
+    condominium = _by_code(db, data.code)
+    unit_ids = list(dict.fromkeys(data.unit_ids))  # the same unit twice counts once
+    if data.role == JoinRole.TENANT and len(unit_ids) != 1:
+        raise ApiError(
+            400, ErrorCode.VALIDATION_FAILED, "Validation failed", {"unitIds": "Избери един обект"}
+        )
+
+    allowed = {u.id: u for e in condominium.entrances for u in e.units}
+    if any(unit_id not in allowed for unit_id in unit_ids):
+        # Units of another building cannot be requested with this code.
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Unit not found")
+
+    for unit_id in unit_ids:
+        if access.owns_unit(db, user, unit_id) or _lives_in(db, user, unit_id):
+            raise ApiError(409, ErrorCode.ALREADY_JOINED, "Already linked to this unit")
+
+    created = [
+        JoinRequest(
+            user_id=user.id,
+            condominium_id=condominium.id,
+            unit_id=unit_id,
+            role=data.role,
+            status=RequestStatus.PENDING,
+        )
+        for unit_id in unit_ids
+    ]
+    db.add_all(created)
+    try:
+        db.commit()
+    except IntegrityError:
+        # The database allows one open request per person and unit.
+        db.rollback()
+        raise ApiError(409, ErrorCode.REQUEST_EXISTS, "A request for this unit is already waiting") from None
+    return [_my_request(r) for r in created]
+
+
+def cancel(db: DbSession, user: User, request_id: uuid.UUID) -> None:
+    request = db.get(JoinRequest, request_id)
+    if request is None or request.user_id != user.id:
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Request not found")
+    _require_pending(request)
+    request.status = RequestStatus.CANCELLED
+    request.decided_at = utcnow()
+    db.commit()
+
+
+def decide(db: DbSession, user: User, request_id: uuid.UUID, approve: bool) -> None:
+    request = db.get(JoinRequest, request_id)
+    # Someone who may not decide gets "not found", so request ids reveal nothing.
+    if request is None or not access.can_decide(db, user, request):
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Request not found")
+    _require_pending(request)
+
+    request.status = RequestStatus.APPROVED if approve else RequestStatus.REJECTED
+    request.decided_by_id = user.id
+    request.decided_at = utcnow()
+    if approve:
+        requester = db.get(User, request.user_id)
+        person = access.person_for(db, requester)
+        if request.role == JoinRole.OWNER:
+            db.add(Ownership(unit_id=request.unit_id, person_id=person.id))
+        else:
+            db.add(Occupancy(unit_id=request.unit_id, person_id=person.id, kind=OccupancyKind.TENANT))
+    db.commit()
+
+
+# ── helpers ──
+
+
+def _by_code(db: DbSession, code: str) -> Condominium:
+    condominium = db.scalar(
+        select(Condominium)
+        .where(Condominium.join_code == code)
+        .options(selectinload(Condominium.entrances).selectinload(Entrance.units))
+    )
+    if condominium is None:
+        raise ApiError(404, ErrorCode.JOIN_CODE_NOT_FOUND, "No building with this code")
+    return condominium
+
+
+def _lives_in(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:
+    return (
+        db.scalar(
+            select(Occupancy.id)
+            .join(Person, Person.id == Occupancy.person_id)
+            .where(Occupancy.unit_id == unit_id, Occupancy.ended_at.is_(None), Person.user_id == user.id)
+        )
+        is not None
+    )
+
+
+def _require_pending(request: JoinRequest) -> None:
+    if request.status != RequestStatus.PENDING:
+        raise ApiError(409, ErrorCode.REQUEST_NOT_PENDING, "The request was already decided")
+
+
+def _card(building: Building) -> BuildingCardOut:
+    return BuildingCardOut(
+        id=building.id,
+        name=building.name,
+        address=building.address,
+        city=building.city,
+        photo_url=building.photo_url,
+    )
+
+
+def _my_request(request: JoinRequest) -> MyRequestOut:
+    unit: Unit = request.unit
+    return MyRequestOut(
+        id=request.id,
+        building=_card(unit.entrance.building),
+        entrance=unit.entrance.name,
+        unit=unit.number,
+        role=request.role,
+        status=request.status,
+        created_at=request.created_at,
+    )

@@ -1,0 +1,60 @@
+"""HTTP endpoints for "Моите сгради" and joining a building."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session as DbSession
+
+from app.auth.router import CurrentUser
+from app.buildings import service
+from app.buildings.schemas import (
+    IncomingRequestOut,
+    JoinRequestIn,
+    LookupIn,
+    LookupOut,
+    MyRequestOut,
+    OverviewOut,
+)
+from app.db import get_db
+from app.rate_limit import sensitive_limit
+
+router = APIRouter(tags=["buildings"])
+
+Db = Annotated[DbSession, Depends(get_db)]
+
+
+@router.get("/my-buildings")
+def my_buildings(user: CurrentUser, db: Db) -> OverviewOut:
+    return service.overview(db, user)
+
+
+# Limited like a password: join codes must not be guessable by trying many.
+@router.post("/join/lookup", dependencies=[Depends(sensitive_limit)])
+def lookup(body: LookupIn, user: CurrentUser, db: Db) -> LookupOut:
+    return service.lookup(db, body.code)
+
+
+@router.post("/join-requests", status_code=201, dependencies=[Depends(sensitive_limit)])
+def create_requests(body: JoinRequestIn, user: CurrentUser, db: Db) -> list[MyRequestOut]:
+    return service.create_requests(db, user, body)
+
+
+@router.delete("/join-requests/{request_id}", status_code=204)
+def cancel_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
+    service.cancel(db, user, request_id)
+
+
+@router.get("/join-requests/incoming")
+def incoming_requests(user: CurrentUser, db: Db) -> list[IncomingRequestOut]:
+    return service.incoming(db, user)
+
+
+@router.post("/join-requests/{request_id}/approve", status_code=204)
+def approve_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
+    service.decide(db, user, request_id, approve=True)
+
+
+@router.post("/join-requests/{request_id}/reject", status_code=204)
+def reject_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
+    service.decide(db, user, request_id, approve=False)

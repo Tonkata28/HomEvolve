@@ -8,7 +8,9 @@ import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { SplashScreen } from './features/auth/SplashScreen';
 import { VerifyEmailLinkScreen } from './features/auth/VerifyEmailLinkScreen';
 import { VerifyEmailSentScreen } from './features/auth/VerifyEmailSentScreen';
-import { HomePlaceholderScreen } from './features/home/HomePlaceholderScreen';
+import { JoinCodeScreen } from './features/buildings/JoinCodeScreen';
+import { JoinRequestScreen } from './features/buildings/JoinRequestScreen';
+import { MyBuildingsScreen } from './features/buildings/MyBuildingsScreen';
 import { DeleteAccountInfoScreen, PrivacyScreen, TermsScreen } from './features/legal/LegalScreens';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
@@ -35,7 +37,9 @@ export function App() {
       <Route path="/terms" element={<TermsScreen />} />
       <Route path="/delete-account" element={<DeleteAccountInfoScreen />} />
 
-      <Route path="/home" element={<SignedInOnly><HomePlaceholderScreen /></SignedInOnly>} />
+      <Route path="/home" element={<SignedInOnly><MyBuildingsScreen /></SignedInOnly>} />
+      <Route path="/join" element={<SignedInOnly><JoinCodeScreen /></SignedInOnly>} />
+      <Route path="/join/request" element={<SignedInOnly><JoinRequestScreen /></SignedInOnly>} />
       <Route path="*" element={<Navigate to={auth.status === 'signedIn' ? '/home' : '/login'} replace />} />
     </Routes>
   );

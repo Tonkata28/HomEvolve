@@ -109,22 +109,23 @@ test('register, confirm by e-mail link, sign out and sign in again', async ({ pa
   expect(link).toBeTruthy();
   const linkTab = await context.newPage();
   await linkTab.goto(link!);
-  await expect(linkTab.getByRole('heading', { name: 'Здравей, Мария Иванова' })).toBeVisible();
+  await expect(linkTab.getByRole('heading', { name: 'Моите сгради' })).toBeVisible();
   await linkTab.close();
 
   // The first tab notices by itself and signs in without any extra step.
-  await expect(page.getByRole('heading', { name: 'Здравей, Мария Иванова' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Моите сгради' })).toBeVisible({ timeout: 15_000 });
 
   // The session survives a reload, and sign-out ends it.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Здравей, Мария Иванова' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Моите сгради' })).toBeVisible();
+  await page.getByRole('button', { name: 'Профил' }).click();
   await page.getByRole('button', { name: 'Изход' }).click();
   await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
 
   await page.getByLabel('Имейл').fill(email);
   await page.getByLabel('Парола', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Влез' }).click();
-  await expect(page.getByRole('heading', { name: 'Здравей, Мария Иванова' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Моите сгради' })).toBeVisible();
 });
 
 test('forgotten password: code by e-mail, new password, sign in', async ({ page }) => {
@@ -136,6 +137,7 @@ test('forgotten password: code by e-mail, new password, sign in', async ({ page 
   await page.getByRole('button', { name: 'Създай профил' }).click();
   const confirmation = await mail.waitFor(email, 'Потвърди');
   await page.goto(confirmation.text.match(/https?:\/\/\S+verify-email\?token=\S+/)![0]);
+  await page.getByRole('button', { name: 'Профил' }).click();
   await page.getByRole('button', { name: 'Изход' }).click();
 
   await page.getByRole('link', { name: 'Забравена парола?' }).click();
@@ -165,7 +167,7 @@ test('forgotten password: code by e-mail, new password, sign in', async ({ page 
   await page.getByLabel('Имейл').fill(email);
   await page.getByLabel('Парола', { exact: true }).fill('a-brand-new-password');
   await page.getByRole('button', { name: 'Влез' }).click();
-  await expect(page.getByRole('heading', { name: 'Здравей, Мария Иванова' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Моите сгради' })).toBeVisible();
 });
 
 test('signed-out visitors cannot open the signed-in area', async ({ page }) => {

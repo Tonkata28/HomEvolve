@@ -26,6 +26,10 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     RATE_LIMITED = "RATE_LIMITED"
+    JOIN_CODE_NOT_FOUND = "JOIN_CODE_NOT_FOUND"
+    ALREADY_JOINED = "ALREADY_JOINED"
+    REQUEST_EXISTS = "REQUEST_EXISTS"
+    REQUEST_NOT_PENDING = "REQUEST_NOT_PENDING"
     INTERNAL = "INTERNAL"
 
 
@@ -67,6 +71,7 @@ REQUIRED_MESSAGES = {
     "fullName": "Въведи име и фамилия",
     "code": "Въведи кода",
     "acceptedTerms": "Нужно е съгласие с условията",
+    "unitIds": "Избери обект",
 }
 
 STATUS_CODES = {

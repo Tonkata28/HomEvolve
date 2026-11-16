@@ -10,6 +10,8 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   errorPlacement?: 'label' | 'below';
   /** Marks the field as wrong without showing its own message (e.g. a shared login error). */
   invalid?: boolean;
+  /** A field inside a white card needs a visible border; on the page background it needs none. */
+  onCard?: boolean;
 }
 
 /**
@@ -17,7 +19,7 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * A password field gets a show/hide button automatically.
  */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, error, errorPlacement = 'label', invalid = false, type = 'text', className = '', ...rest },
+  { label, error, errorPlacement = 'label', invalid = false, onCard = false, type = 'text', className = '', ...rest },
   ref,
 ) {
   const id = useId();
@@ -42,7 +44,11 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
       <div
         className={`flex h-(--control-height-auth) items-center rounded-lg bg-surface pl-4 outline-[1.5px] -outline-offset-[1.5px] ${
           // An error keeps its red ring even while the field is being corrected.
-          hasError ? 'outline outline-danger' : 'outline-transparent focus-within:outline focus-within:outline-action'
+          hasError
+            ? 'outline outline-danger'
+            : onCard
+              ? 'outline outline-border-strong focus-within:outline-action'
+              : 'outline-transparent focus-within:outline focus-within:outline-action'
         } ${isPassword ? 'pr-1' : 'pr-4'}`}
       >
         <input
