@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from app.auth.models import User
 from app.buildings import access
 from app.buildings.models import (
+    BankAccount,
     Building,
     Condominium,
     Entrance,
@@ -26,11 +27,15 @@ from app.buildings.models import (
     Unit,
 )
 from app.buildings.schemas import (
+    BankAccountOut,
     BuildingCardOut,
+    BuildingHomeOut,
     EntranceOut,
     IncomingRequestOut,
     JoinRequestIn,
     LookupOut,
+    ManagedEntranceOut,
+    ManagementOut,
     MyBuildingOut,
     MyRequestOut,
     OverviewOut,
@@ -98,6 +103,66 @@ def overview(db: DbSession, user: User) -> OverviewOut:
     )
 
 
+def building_home(db: DbSession, user: User, building_id: uuid.UUID) -> BuildingHomeOut:
+    """The start screen of one building: my roles, and the management summary if I manage here."""
+    building = db.get(Building, building_id)
+    mine = next((b for b in overview(db, user).buildings if b.id == building_id), None)
+    if building is None or mine is None:
+        # Someone without any role here learns nothing, not even that the building exists.
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Building not found")
+
+    condominiums = db.scalars(
+        select(Condominium)
+        .where(Condominium.building_id == building_id)
+        .options(selectinload(Condominium.entrances).selectinload(Entrance.units))
+    ).all()
+    managed_ids = {c.id for c in condominiums if access.is_manager(db, user, c.id)}
+
+    management = None
+    if managed_ids:
+        unit_ids = [u.id for c in condominiums if c.id in managed_ids for e in c.entrances for u in e.units]
+        owners = db.scalars(
+            select(Person)
+            .join(Ownership, Ownership.person_id == Person.id)
+            .where(Ownership.unit_id.in_(unit_ids), Ownership.ended_at.is_(None))
+        ).all()
+        account = db.scalar(
+            select(BankAccount)
+            .where(BankAccount.condominium_id.in_(managed_ids), BankAccount.ended_at.is_(None))
+            .order_by(BankAccount.created_at)
+        )
+        entrances = [
+            ManagedEntranceOut(
+                name=e.name,
+                status=c.status.value,
+                managed_by_me=c.id in managed_ids,
+                unit_count=len(e.units),
+                join_code=c.join_code if c.id in managed_ids else None,
+                condominium_id=c.id,
+            )
+            for c in condominiums
+            for e in c.entrances
+        ]
+        management = ManagementOut(
+            pending_requests=sum(1 for r in incoming(db, user) if r.building_id == building_id),
+            unconfirmed_owners=sum(1 for p in owners if p.user_id is None),
+            owners=len(owners),
+            entrances=sorted(entrances, key=lambda e: e.name),
+            bank_account=BankAccountOut(
+                holder=account.holder, iban_last4=account.iban[-4:], bank_name=account.bank_name
+            )
+            if account
+            else None,
+        )
+
+    return BuildingHomeOut(
+        building=_card(building),
+        management_mode=building.management_mode,
+        roles=mine.roles,
+        management=management,
+    )
+
+
 def lookup(db: DbSession, code: str) -> LookupOut:
     """Finds the building behind a join code. Shows apartments, never the people in them."""
     condominium = _by_code(db, code)
@@ -143,6 +208,7 @@ def incoming(db: DbSession, user: User) -> list[IncomingRequestOut]:
         result.append(
             IncomingRequestOut(
                 id=request.id,
+                building_id=unit.entrance.building_id,
                 full_name=requester.full_name,
                 email=requester.email,
                 building_name=unit.entrance.building.name,

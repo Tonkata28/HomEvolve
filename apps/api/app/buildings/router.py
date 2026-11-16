@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.auth.router import CurrentUser
 from app.buildings import service, setup
 from app.buildings.schemas import (
+    BuildingHomeOut,
     CreateBuildingIn,
     CreatedBuildingOut,
     IncomingRequestOut,
@@ -26,6 +27,11 @@ from app.rate_limit import sensitive_limit
 router = APIRouter(tags=["buildings"])
 
 Db = Annotated[DbSession, Depends(get_db)]
+
+
+@router.get("/buildings/{building_id}/home")
+def building_home(building_id: uuid.UUID, user: CurrentUser, db: Db) -> BuildingHomeOut:
+    return service.building_home(db, user, building_id)
 
 
 @router.get("/my-buildings")

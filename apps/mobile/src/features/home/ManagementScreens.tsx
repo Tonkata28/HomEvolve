@@ -1,0 +1,250 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { ReactNode, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { AppLayout } from '../../components/AppLayout';
+import { Button } from '../../components/Button';
+import { FormMessage } from '../../components/FormMessage';
+import { errorMessage } from '../../lib/error-message';
+import { t } from '../../strings/bg';
+import { overviewKey } from '../buildings/buildings-api';
+import { shareOrCopy } from '../buildings/create/create-api';
+import { BackButton, Group } from './HelpScreen';
+import { BuildingHome, decideRequest, fetchHome, fetchIncoming, homeKey, incomingKey, IncomingRequest } from './home-api';
+
+function useHome() {
+  const { buildingId = '' } = useParams();
+  const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
+  return { buildingId, home };
+}
+
+function managerRole(home: BuildingHome): string {
+  const mine = home.management?.entrances.filter((e) => e.managedByMe).map((e) => e.name) ?? [];
+  return home.managementMode === 'TOGETHER' ? 'домоуправител' : `домоуправител на Вход ${mine.join(', ')}`;
+}
+
+/** "Управление на сградата" (Figma 724:7787). Rows for modules not built yet are left out. */
+export function ManagementScreen() {
+  const { buildingId, home } = useHome();
+  const navigate = useNavigate();
+  const [notice, setNotice] = useState<string | null>(null);
+  const data = home.data;
+  const management = data?.management;
+  const disputed = management?.entrances.find((e) => e.status === 'DISPUTED');
+  const myCode = management?.entrances.find((e) => e.managedByMe && e.joinCode);
+
+  return (
+    <AppLayout
+      leading={<BackButton onClick={() => navigate(`/buildings/${buildingId}`)} />}
+      title={t.manage.title}
+      description={data ? t.manage.subtitle(data.building.name, managerRole(data)) : undefined}
+    >
+      {home.isError && <FormMessage kind="error">{errorMessage(home.error)}</FormMessage>}
+      {data && !management && <FormMessage kind="error">{errorMessage(null)}</FormMessage>}
+      {data && management && (
+        <>
+          <Group title={t.manage.needsAction}>
+            <Row
+              to={`/buildings/${buildingId}/manage/requests`}
+              label={t.manage.joinRequests}
+              value={management.pendingRequests ? t.manage.waiting(management.pendingRequests) : t.manage.none}
+              tone={management.pendingRequests ? 'warning' : 'muted'}
+            />
+            <Row label={t.manage.unconfirmedOwners} value={String(management.unconfirmedOwners)} />
+          </Group>
+
+          <Group title={t.manage.building}>
+            <Row
+              to={`/buildings/${buildingId}/manage/entrances`}
+              label={t.manage.entrances}
+              value={disputed ? t.manage.disputed(disputed.name) : undefined}
+              tone={disputed ? 'danger' : 'muted'}
+            />
+            <Row label={t.manage.houseBook} value={t.manage.owners(management.owners)} />
+            {management.bankAccount && (
+              <Row label={t.manage.bankAccount} value={t.manage.iban(management.bankAccount.ibanLast4)} />
+            )}
+            {myCode?.joinCode && (
+              <Row
+                label={t.manage.inviteCode}
+                value={t.manage.codeValue(data.managementMode === 'TOGETHER' ? null : myCode.name, myCode.joinCode)}
+                onClick={async () => {
+                  const how = await shareOrCopy(t.create.shareText(data.building.name, myCode.joinCode!));
+                  setNotice(how === 'copied' ? t.manage.codeCopied : null);
+                }}
+              />
+            )}
+          </Group>
+          {notice && <FormMessage kind="success">{notice}</FormMessage>}
+        </>
+      )}
+    </AppLayout>
+  );
+}
+
+function Row(props: { label: string; value?: string; tone?: 'muted' | 'warning' | 'danger'; to?: string; onClick?: () => void }) {
+  const color = props.tone === 'warning' ? 'text-warning' : props.tone === 'danger' ? 'text-danger' : 'text-text-muted';
+  const content: ReactNode = (
+    <>
+      <span className="type-body min-w-0 flex-1 text-text">{props.label}</span>
+      {props.value && <span className={`type-caption shrink-0 ${color}`}>{props.value}</span>}
+      {(props.to || props.onClick) && <ChevronRight size={18} strokeWidth={2} className="shrink-0 text-text-muted" aria-hidden="true" />}
+    </>
+  );
+  const className = 'flex w-full items-center gap-3 py-4 text-left';
+  return (
+    <li>
+      {props.to ? (
+        <Link to={props.to} className={className}>
+          {content}
+        </Link>
+      ) : props.onClick ? (
+        <button type="button" onClick={props.onClick} className={className}>
+          {content}
+        </button>
+      ) : (
+        <div className={className}>{content}</div>
+      )}
+    </li>
+  );
+}
+
+/** Pending join requests of this building with "Одобри" / "Откажи" (built from the existing elements). */
+export function JoinRequestsScreen() {
+  const { buildingId } = useHome();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState<string | null>(null);
+  const incoming = useQuery({ queryKey: incomingKey, queryFn: fetchIncoming });
+  const requests = incoming.data?.filter((r) => r.buildingId === buildingId) ?? [];
+
+  const decide = useMutation({
+    mutationFn: ({ request, approve }: { request: IncomingRequest; approve: boolean }) => decideRequest(request.id, approve),
+    onSuccess: async (_, { request, approve }) => {
+      setNotice(approve ? t.manage.approved(request.fullName) : t.manage.rejected(request.fullName));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: incomingKey }),
+        queryClient.invalidateQueries({ queryKey: homeKey(buildingId) }),
+        queryClient.invalidateQueries({ queryKey: overviewKey }),
+      ]);
+    },
+  });
+
+  return (
+    <AppLayout leading={<BackButton onClick={() => navigate(-1)} />} title={t.manage.requestsTitle}>
+      {notice && (
+        <div className="mb-4">
+          <FormMessage kind="success">{notice}</FormMessage>
+        </div>
+      )}
+      {decide.isError && (
+        <div className="mb-4">
+          <FormMessage kind="error">{errorMessage(decide.error)}</FormMessage>
+        </div>
+      )}
+      {incoming.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {incoming.data && requests.length === 0 && (
+        <p className="type-body rounded-xl bg-surface p-5 text-text-muted">{t.manage.noRequests}</p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {requests.map((request) => (
+          <li key={request.id} className="rounded-xl bg-surface p-4">
+            <p className="type-title-3 text-text">{request.fullName}</p>
+            <p className="type-caption mt-0.5 break-all text-text-muted">{request.email}</p>
+            <p className="type-body mt-2 text-text">
+              {t.buildings.unitIn(request.unit, request.entrance)} · {request.role === 'OWNER' ? t.manage.asOwner : t.manage.asTenant}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Button
+                size="regular"
+                variant="secondary"
+                className="bg-action-soft"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ request, approve: false })}
+              >
+                {t.manage.reject}
+              </Button>
+              <Button size="regular" disabled={decide.isPending} onClick={() => decide.mutate({ request, approve: true })}>
+                {t.manage.approve}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </AppLayout>
+  );
+}
+
+/** "Входове и управители" (Figma 745:2579), including the disputed-role explanation. */
+export function EntrancesScreen() {
+  const { home } = useHome();
+  const navigate = useNavigate();
+  const data = home.data;
+  const entrances = data?.management?.entrances ?? [];
+  const disputed = entrances.filter((e) => e.status === 'DISPUTED');
+
+  return (
+    <AppLayout
+      leading={<BackButton onClick={() => navigate(-1)} />}
+      title={t.manage.entrancesTitle}
+      description={data ? `${data.building.name} · ${data.managementMode === 'TOGETHER' ? t.manage.together : t.manage.separate}` : undefined}
+    >
+      <ul className="divide-y divide-border rounded-xl bg-surface px-4">
+        {entrances.map((entrance) => {
+          const tone =
+            entrance.status === 'DISPUTED'
+              ? 'bg-danger-bg text-danger'
+              : entrance.status === 'AWAITING_MANAGER'
+                ? 'bg-warning-bg text-warning'
+                : entrance.managedByMe
+                  ? 'bg-action-soft text-action'
+                  : 'bg-success-bg text-success';
+          const status =
+            entrance.status === 'DISPUTED'
+              ? t.manage.statusDisputed
+              : entrance.status === 'AWAITING_MANAGER'
+                ? t.manage.statusAwaiting
+                : t.manage.statusReady;
+          const line = entrance.managedByMe
+            ? t.manage.youManage(entrance.unitCount)
+            : entrance.status === 'AWAITING_MANAGER'
+              ? t.manage.awaiting(entrance.unitCount)
+              : t.manage.otherManager(entrance.unitCount);
+          return (
+            <li key={entrance.name} className="flex items-center gap-3 py-4">
+              <span className={`type-body-strong flex size-10 shrink-0 items-center justify-center rounded-pill ${tone}`} aria-hidden="true">
+                {entrance.name}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="type-body-strong text-text">{t.create.entrance(entrance.name)}</p>
+                <p className="type-caption mt-0.5 text-text-muted">{line}</p>
+              </div>
+              <span
+                className={`type-caption-strong shrink-0 rounded-pill px-2.5 py-1 ${
+                  entrance.status === 'ACTIVE' ? 'bg-success-bg text-success' : tone
+                }`}
+              >
+                {status}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {disputed.map((entrance) => (
+        <section key={entrance.name} className="mt-4 rounded-xl bg-surface p-4">
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger" aria-hidden="true">
+              <AlertTriangle size={20} strokeWidth={1.8} />
+            </span>
+            <div>
+              <p className="type-title-3 text-text">{t.manage.disputeTitle(entrance.name)}</p>
+              <p className="type-caption mt-0.5 text-danger">{t.manage.disputeFrozen}</p>
+            </div>
+          </div>
+          <p className="type-body mt-3 text-text-muted">{t.manage.disputeText}</p>
+        </section>
+      ))}
+    </AppLayout>
+  );
+}

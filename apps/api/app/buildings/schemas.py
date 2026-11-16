@@ -104,6 +104,7 @@ class IncomingRequestOut(CamelModel):
     """A request the signed-in person may approve or reject."""
 
     id: uuid.UUID
+    building_id: uuid.UUID
     full_name: str
     email: str
     building_name: str
@@ -232,3 +233,40 @@ class InviteOut(CamelModel):
 class InviteInfoOut(CamelModel):
     building: BuildingCardOut
     entrances: list[str]
+
+
+# ── building home (Figma row 4) ──
+
+
+class ManagedEntranceOut(CamelModel):
+    """One entrance as the management screens show it (Входове и управители, 745:2579)."""
+
+    name: str
+    status: str  # ACTIVE / AWAITING_MANAGER / DISPUTED
+    managed_by_me: bool
+    unit_count: int
+    join_code: str | None  # only for entrances I manage
+    condominium_id: uuid.UUID
+
+
+class BankAccountOut(CamelModel):
+    holder: str
+    iban_last4: str
+    bank_name: str
+
+
+class ManagementOut(CamelModel):
+    pending_requests: int
+    # Owners from the house book who have not registered yet.
+    unconfirmed_owners: int
+    owners: int
+    entrances: list[ManagedEntranceOut]
+    bank_account: BankAccountOut | None
+
+
+class BuildingHomeOut(CamelModel):
+    building: BuildingCardOut
+    management_mode: ManagementMode
+    roles: list[RoleOut]
+    # Present only for someone who manages at least one entrance here.
+    management: ManagementOut | None

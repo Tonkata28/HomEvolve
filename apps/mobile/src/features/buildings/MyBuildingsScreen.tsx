@@ -1,37 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Clock, DoorOpen, MapPin, Plus, User, UserRound, X } from 'lucide-react';
+import { Building2, ChevronRight, Clock, DoorOpen, MapPin, Plus, UserRound, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { BuildingPhoto } from '../../components/BuildingPhoto';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
+import { ProfileButton } from '../../components/ProfileMenu';
 import { RoundButton } from '../../components/RoundButton';
-import { signOut } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
-import { useAuth } from '../auth/auth-context';
-import { cancelJoinRequest, fetchOverview, MyBuilding, MyRequest, overviewKey, Role } from './buildings-api';
+import {
+  cancelJoinRequest,
+  fetchOverview,
+  MyBuilding,
+  MyRequest,
+  overviewKey,
+  Role,
+} from './buildings-api';
 
 /** The first screen after sign-in: my buildings and my open requests (Figma 745:2473, empty 714:3472). */
 export function MyBuildingsScreen() {
   const navigate = useNavigate();
   const overview = useQuery({ queryKey: overviewKey, queryFn: fetchOverview });
-  const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
-  const isEmpty = overview.data && overview.data.buildings.length === 0 && overview.data.requests.length === 0;
+  const isEmpty =
+    overview.data && overview.data.buildings.length === 0 && overview.data.requests.length === 0;
 
   return (
     <AppLayout
-      leading={
-        <div className="relative">
-          <RoundButton label={t.buildings.profile} size="large" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
-            <User size={26} strokeWidth={1.6} />
-          </RoundButton>
-          {menuOpen && <ProfileMenu />}
-        </div>
-      }
+      leading={<ProfileButton />}
       title={t.buildings.title}
       trailing={
         overview.data && !isEmpty ? (
@@ -49,7 +48,12 @@ export function MyBuildingsScreen() {
                 <Button size="regular" onClick={() => navigate('/join')}>
                   {t.buildings.addMenuJoin}
                 </Button>
-                <Button size="regular" variant="secondary" className="bg-action-soft" onClick={() => navigate('/buildings/new')}>
+                <Button
+                  size="regular"
+                  variant="secondary"
+                  className="bg-action-soft"
+                  onClick={() => navigate('/buildings/new')}
+                >
                   {t.buildings.addMenuCreate}
                 </Button>
               </div>
@@ -103,16 +107,24 @@ export function MyBuildingsScreen() {
 
 function BuildingRow({ building }: { building: MyBuilding }) {
   return (
-    <li className="flex items-center gap-3.5 py-3.5">
-      <BuildingPhoto url={building.photoUrl} size={80} />
-      <div className="min-w-0 flex-1">
-        <p className="type-title-3 text-text">{building.name}</p>
-        <p className="type-caption mt-1 flex gap-1 text-text-muted">
-          <MapPin size={15} strokeWidth={1.6} className="mt-px shrink-0" aria-hidden="true" />
-          <span>{t.buildings.address(building.address, building.city)}</span>
-        </p>
-        <RoleLine roles={building.roles} />
-      </div>
+    <li>
+      <Link to={`/buildings/${building.id}`} className="flex items-center gap-3.5 py-3.5">
+        <BuildingPhoto url={building.photoUrl} size={80} />
+        <div className="min-w-0 flex-1">
+          <p className="type-title-3 text-text">{building.name}</p>
+          <p className="type-caption mt-1 flex gap-1 text-text-muted">
+            <MapPin size={15} strokeWidth={1.6} className="mt-px shrink-0" aria-hidden="true" />
+            <span>{t.buildings.address(building.address, building.city)}</span>
+          </p>
+          <RoleLine roles={building.roles} />
+        </div>
+        <ChevronRight
+          size={20}
+          strokeWidth={2}
+          className="shrink-0 text-text-muted"
+          aria-hidden="true"
+        />
+      </Link>
     </li>
   );
 }
@@ -126,12 +138,18 @@ function RoleLine({ roles }: { roles: Role[] }) {
   const owned = roles.filter((role) => role.kind === 'OWNER');
   const lives = roles.filter((role) => role.kind === 'TENANT' || role.kind === 'RESIDENT');
 
-  const blue: string[] = managers.map((role) => (role.entrance ? t.buildings.managerOf(role.entrance) : t.buildings.manager));
+  const blue: string[] = managers.map((role) =>
+    role.entrance ? t.buildings.managerOf(role.entrance) : t.buildings.manager,
+  );
   if (managers.length === 0 && owned.length > 0) blue.push(t.buildings.owner);
   if (managers.length === 0 && owned.length === 0 && lives.length > 0) {
-    blue.push(lives.some((role) => role.kind === 'TENANT') ? t.buildings.tenant : t.buildings.resident);
+    blue.push(
+      lives.some((role) => role.kind === 'TENANT') ? t.buildings.tenant : t.buildings.resident,
+    );
   }
-  const amber = [...owned, ...lives].map((role) => t.buildings.unitIn(role.unit ?? '', role.entrance ?? ''));
+  const amber = [...owned, ...lives].map((role) =>
+    t.buildings.unitIn(role.unit ?? '', role.entrance ?? ''),
+  );
 
   return (
     <p className="type-caption-strong mt-1.5">
@@ -170,8 +188,12 @@ function RequestCard({ request }: { request: MyRequest }) {
             {t.buildings.pending}
           </span>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <Chip icon={<Building2 size={14} strokeWidth={1.8} />}>{t.buildings.entranceChip(request.entrance)}</Chip>
-            <Chip icon={<DoorOpen size={14} strokeWidth={1.8} />}>{t.buildings.unitChip(request.unit)}</Chip>
+            <Chip icon={<Building2 size={14} strokeWidth={1.8} />}>
+              {t.buildings.entranceChip(request.entrance)}
+            </Chip>
+            <Chip icon={<DoorOpen size={14} strokeWidth={1.8} />}>
+              {t.buildings.unitChip(request.unit)}
+            </Chip>
             <Chip icon={<UserRound size={14} strokeWidth={1.8} />}>
               {request.role === 'OWNER' ? t.buildings.owner : t.buildings.tenant}
             </Chip>
@@ -195,22 +217,5 @@ function Chip({ icon, children }: { icon: ReactNode; children: string }) {
       </span>
       {children}
     </span>
-  );
-}
-
-/** Until the profile screen exists (Figma 719:5388), the profile button offers sign-out. */
-function ProfileMenu() {
-  const auth = useAuth();
-  const logout = useMutation({ mutationFn: signOut });
-  if (auth.status !== 'signedIn') return null;
-
-  return (
-    <div className="absolute top-full left-0 z-10 mt-2 w-64 rounded-lg bg-surface p-4 shadow-speed-dial">
-      <p className="type-body-strong text-text">{auth.user.fullName}</p>
-      <p className="type-caption mt-0.5 break-all text-text-muted">{auth.user.email}</p>
-      <Button variant="secondary" size="regular" className="mt-3 bg-action-soft" loading={logout.isPending} onClick={() => logout.mutate()}>
-        {t.buildings.logout}
-      </Button>
-    </div>
   );
 }

@@ -20,6 +20,7 @@ from app.auth.models import User
 from app.auth.passwords import hash_password
 from app.buildings.access import person_for
 from app.buildings.models import (
+    BankAccount,
     Condominium,
     JoinRequest,
     JoinRole,
@@ -27,6 +28,7 @@ from app.buildings.models import (
     Occupancy,
     OccupancyKind,
     Ownership,
+    Person,
     RequestStatus,
     Unit,
 )
@@ -105,6 +107,23 @@ def seed(db: DbSession) -> bool:
     make_owner(db, georgi, find_unit(db, lipite["А"], "А", "12"))
     make_owner(db, georgi, find_unit(db, izgrev["А"], "А", "3"))
     make_tenant(db, elena, find_unit(db, izgrev["А"], "А", "3"))
+    # Bank accounts and owners from the house book who never registered ("непотвърдени").
+    for condominium, holder in ((lipite["Б"], "ЕС ул. Липа 12, вх. Б"), (izgrev["А"], "ЕС ул. Изгрев 5")):
+        db.add(
+            BankAccount(
+                condominium_id=condominium.id, holder=holder, iban="BG80BNBG96611020345678", bank_name="ОББ"
+            )
+        )
+    for condominium, entrance, number, name in (
+        (lipite["Б"], "Б", "1", "Здравко Айвазов"),
+        (lipite["Б"], "Б", "2", "Антонио Симеонов"),
+        (izgrev["А"], "А", "1", "Калоян Киков"),
+    ):
+        person = Person(full_name=name)
+        db.add(person)
+        db.flush()
+        db.add(Ownership(unit_id=find_unit(db, condominium, entrance, number).id, person_id=person.id))
+
     db.add(
         JoinRequest(
             user_id=elena.id,

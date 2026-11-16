@@ -193,3 +193,30 @@ def test_demo_data_can_be_created_twice_without_harm(db):
 
     assert seed(db) is True
     assert seed(db) is False
+
+
+# ── building home ──
+
+
+def test_building_home_shows_management_only_to_managers(client, world):
+    buildings = client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()["buildings"]
+    building_id = buildings[0]["id"]
+    join(client, world, "newcomer", "OWNER", "A1")
+
+    home = client.get(f"/api/buildings/{building_id}/home", headers=as_(world, "manager_a")).json()
+    management = home["management"]
+    assert management["pendingRequests"] == 1
+    assert management["owners"] == 1  # the owner of А 4
+    entrances = {e["name"]: e for e in management["entrances"]}
+    assert entrances["А"]["managedByMe"] is True and entrances["А"]["joinCode"] == "TESTAAAA"
+    assert entrances["Б"]["managedByMe"] is False and entrances["Б"]["joinCode"] is None
+
+    owner_home = client.get(f"/api/buildings/{building_id}/home", headers=as_(world, "owner")).json()
+    assert owner_home["management"] is None
+    assert owner_home["roles"] == [{"kind": "OWNER", "entrance": "А", "unit": "4"}]
+
+
+def test_building_home_is_hidden_from_strangers(client, world):
+    buildings = client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()["buildings"]
+    response = client.get(f"/api/buildings/{buildings[0]['id']}/home", headers=as_(world, "stranger"))
+    assert response.status_code == 404

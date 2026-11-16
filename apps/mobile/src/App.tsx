@@ -14,6 +14,9 @@ import { InviteScreen } from './features/buildings/create/InviteScreen';
 import { JoinCodeScreen } from './features/buildings/JoinCodeScreen';
 import { JoinRequestScreen } from './features/buildings/JoinRequestScreen';
 import { MyBuildingsScreen } from './features/buildings/MyBuildingsScreen';
+import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
+import { HelpScreen } from './features/home/HelpScreen';
+import { EntrancesScreen, JoinRequestsScreen, ManagementScreen } from './features/home/ManagementScreens';
 import { DeleteAccountInfoScreen, PrivacyScreen, TermsScreen } from './features/legal/LegalScreens';
 import { peekReturnTo } from './lib/return-to';
 
@@ -46,6 +49,11 @@ export function App() {
       <Route path="/join/request" element={<SignedInOnly><JoinRequestScreen /></SignedInOnly>} />
       <Route path="/buildings/new" element={<SignedInOnly><CreateBuildingScreen /></SignedInOnly>} />
       <Route path="/buildings/created" element={<SignedInOnly><BuildingCreatedScreen /></SignedInOnly>} />
+      <Route path="/buildings/:buildingId" element={<SignedInOnly><BuildingHomeScreen /></SignedInOnly>} />
+      <Route path="/buildings/:buildingId/help" element={<SignedInOnly><HelpScreen /></SignedInOnly>} />
+      <Route path="/buildings/:buildingId/manage" element={<SignedInOnly><ManagementScreen /></SignedInOnly>} />
+      <Route path="/buildings/:buildingId/manage/requests" element={<SignedInOnly><JoinRequestsScreen /></SignedInOnly>} />
+      <Route path="/buildings/:buildingId/manage/entrances" element={<SignedInOnly><EntrancesScreen /></SignedInOnly>} />
       {/* A manager invite link works signed in or out (it asks to sign in first). */}
       <Route path="/invite/:token" element={<InviteScreen />} />
       <Route path="*" element={<Navigate to={auth.status === 'signedIn' ? '/home' : '/login'} replace />} />

@@ -1,0 +1,103 @@
+import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { MailCatcher } from './mail-catcher';
+
+/** Building home, "Още", management and approving a join request (Figma row 4). Uses the demo data. */
+
+const API = 'http://localhost:3000/api';
+const PASSWORD = 'correct-horse-battery';
+const DEMO_PASSWORD = 'HomEvolve-Demo-2026';
+const mail = new MailCatcher();
+
+test.beforeAll(() => mail.start());
+test.afterAll(() => mail.stop());
+
+async function shot(page: Page, name: string): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
+}
+
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+async function signIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Имейл').fill(email);
+  await page.getByLabel('Парола', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Влез' }).click();
+  await expect(page.getByRole('heading', { name: 'Моите сгради' })).toBeVisible();
+}
+
+/** A fresh account that has asked to own apartment 9 in entrance Б of „Липите“. */
+async function newcomerAsking(request: APIRequestContext): Promise<{ email: string; name: string }> {
+  const email = `home-${test.info().project.name}-${Date.now()}@example.com`;
+  const name = `Нов Съсед ${test.info().project.name}`;
+  await request.post(`${API}/auth/register`, { data: { fullName: name, email, password: PASSWORD, acceptedTerms: true } });
+  const message = await mail.waitFor(email, 'Потвърди');
+  const token = decodeURIComponent(message.text.match(/token=([\w%-]+)/)?.[1] ?? '');
+  const session = await (await request.post(`${API}/auth/verify-email`, { data: { token } })).json();
+  const headers = { Authorization: `Bearer ${session.accessToken}` };
+  const found = await (await request.post(`${API}/join/lookup`, { headers, data: { code: 'LIPITEB7' } })).json();
+  const unit = found.entrances[0].units.find((u: { number: string }) => u.number === '9');
+  const asked = await request.post(`${API}/join-requests`, { headers, data: { code: 'LIPITEB7', role: 'OWNER', unitIds: [unit.id] } });
+  expect(asked.status()).toBe(201);
+  return { email, name };
+}
+
+test('a manager approves a newcomer from the building home', async ({ page, request }) => {
+  const newcomer = await newcomerAsking(request);
+
+  await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
+  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+
+  // Owner-manager: personal view first, management one tab away.
+  await expect(page.getByRole('tab', { name: 'Личен изглед' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Ап. 7, Вход А · собственик')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'home-personal');
+
+  await page.getByRole('tab', { name: 'Управление' }).click();
+  await expect(page.getByRole('heading', { name: 'Изискват действие' })).toBeVisible();
+  await shot(page, 'home-management');
+
+  // "Още" opens the speed dial; "Управление" leads to the management list.
+  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+  await expect(page.getByRole('button', { name: 'Помощ' })).toBeVisible();
+  await shot(page, 'home-more-open');
+  await page.getByRole('button', { name: 'Управление', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Управление на сградата' })).toBeVisible();
+  await expect(page.getByText('Вход Б · LIPITEB7')).toBeVisible();
+  await shot(page, 'manage');
+
+  await page.getByRole('link', { name: /Входове и управители/ }).click();
+  await expect(page.getByText('Ти · домоуправител · 12 обекта')).toBeVisible();
+  await shot(page, 'manage-entrances');
+  await page.getByRole('button', { name: 'Назад' }).click();
+
+  await page.getByRole('link', { name: /Заявки за присъединяване/ }).click();
+  const card = page.getByRole('listitem').filter({ hasText: newcomer.name });
+  await expect(card.getByText('Ап. 9 във Вход Б · собственик')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'manage-requests');
+  await card.getByRole('button', { name: 'Одобри' }).click();
+  await expect(page.getByText(`${newcomer.name} е одобрен(а).`)).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: newcomer.name })).toHaveCount(0);
+
+  // The newcomer now has the building, as an owner of apartment 9.
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Профил' }).click();
+  await page.getByRole('button', { name: 'Изход' }).click();
+  await signIn(page, newcomer.email, PASSWORD);
+  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+  await expect(page.getByText('Ап. 9, Вход Б · собственик')).toBeVisible();
+  // Not a manager: no tabs and no "Управление" in "Още".
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+  await expect(page.getByRole('button', { name: 'Управление', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Помощ' }).click();
+  await expect(page.getByRole('heading', { name: 'Помощ' })).toBeVisible();
+  await page.getByRole('button', { name: 'Защо заявката ми чака одобрение?' }).click();
+  await expect(page.getByText('Кодът само намира сградата.')).toBeVisible();
+  await shot(page, 'help');
+});
