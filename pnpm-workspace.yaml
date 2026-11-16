@@ -11,3 +11,5 @@ allowBuilds:
   "@embedded-postgres/linux-arm64": true
   "@embedded-postgres/darwin-x64": true
   "@embedded-postgres/darwin-arm64": true
+  # Only prints a donation message after install; not needed, so explicitly not run.
+  tesseract.js: false
