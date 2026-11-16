@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
  * End-to-end tests run the real app against the real API and database.
  * Each test runs at two phone widths and one desktop width, as the project rules require.
  *
- * Before running: start PostgreSQL (`pnpm db:up`, or `pnpm --filter @homevolve/api db:local`).
+ * Before running: start PostgreSQL (`pnpm db:up`, or `pnpm db:local`) and apply migrations (`pnpm db:migrate`).
  */
 export default defineConfig({
   testDir: './e2e',
@@ -25,7 +25,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm --filter @homevolve/api exec nest start',
+      // The Python API (apps/api); it reads its settings from apps/api/.env.
+      command: 'uv run uvicorn app.main:app --port 3000',
+      cwd: '../api',
       url: 'http://localhost:3000/api/health',
       reuseExistingServer: true,
       timeout: 120_000,

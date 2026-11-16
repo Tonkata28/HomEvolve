@@ -35,6 +35,8 @@ Record explicit preferences as confirmed, interpretations as proposed, and unfin
 
 From 2026-11-14 every task follows `.claude/skills/skill-workflow/SKILL.md`: inspect, propose a plan, wait for the user's approval, then execute, verify and record. Only small, exactly described fixes may skip the plan.
 
+From 2026-11-16 every plan and every "done" claim is also checked against `.claude/skills/reglament/SKILL.md` — the strict checklist for the „Джон Атанасов“ 2026/2027 regulation (admission conditions, scoring criteria, AI transparency, deliverables by 29.11.2026).
+
 ## Completion discipline
 
 Finish authorized work when tools allow. Report exact changes and checks; disclose blockers and pending work. Never claim an external edit succeeded without evidence. Do not bypass tool limits or computer-use safety stops.

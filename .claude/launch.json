@@ -4,7 +4,7 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@homevolve/api", "dev"],
+      "runtimeArgs": ["dev:api"],
       "port": 3000,
       "url": "http://localhost:3000"
     },

@@ -7,8 +7,11 @@
 | Средство | Лиценз / условия |
 |---|---|
 | Node.js, pnpm, TypeScript, Vite, ESLint, Prettier | свободни (MIT / Apache 2.0) |
+| Python, uv, Ruff | свободни (PSF / MIT / Apache 2.0) |
 | Android Studio, Android SDK | безплатни, условия на Google |
 | Figma | безплатен план |
+| Claude Code (Anthropic) | AI помощник за писане на код; решенията, прегледът и тестването са на авторите (`docs/decisions.md`). Условия на Anthropic |
+| ChatGPT (OpenAI) | генериране на снимката за фона (виж „Ресурси“). Условия на OpenAI |
 
 ## Библиотеки
 
@@ -21,12 +24,12 @@
 | Tailwind CSS | стилове | MIT |
 | Lucide | икони | ISC |
 | Capacitor (core, android, app, preferences) | Android обвивка | MIT |
-| NestJS, @nestjs/jwt, @nestjs/throttler | сървър | MIT |
-| Prisma | достъп до базата | Apache 2.0 |
-| argon2 | хеширане на пароли | MIT |
-| helmet | защитни HTTP заглавки | MIT |
-| Nodemailer | изпращане на имейл | MIT-0 |
-| Jest, ts-jest, Supertest, Vitest, Playwright | тестове | MIT / Apache 2.0 |
+| FastAPI, Starlette, Uvicorn | сървър | MIT / BSD-3-Clause |
+| Pydantic, pydantic-settings, email-validator | проверка на данни и настройки | MIT / Unlicense |
+| SQLAlchemy, Alembic, psycopg | достъп до базата и миграции | MIT / LGPL-3.0 |
+| argon2-cffi | хеширане на пароли | MIT |
+| PyJWT | токени за достъп | MIT |
+| pytest, httpx, Vitest, Playwright | тестове | MIT / BSD-3-Clause / Apache 2.0 |
 | smtp-server, mailparser | прихващане на имейли в тестовете | MIT-0 / MIT |
 | embedded-postgres | PostgreSQL без Docker при разработка | MIT |
 | PostgreSQL | база данни | PostgreSQL License |

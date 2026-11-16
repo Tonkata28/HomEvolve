@@ -1,0 +1,86 @@
+"""Entry point of the HomEvolve API.
+
+A modular monolith: each business area is its own package with models, schemas, service
+and router (architecture_spec.md §5). New modules are added in `create_app`.
+
+Run locally:  uv run uvicorn app.main:app --reload --port 3000
+"""
+
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session as DbSession
+
+from app.auth.router import router as auth_router
+from app.config import get_settings
+from app.db import get_db
+from app.errors import ApiError, error_response, install_error_handlers
+from app.rate_limit import DEFAULT_LIMIT, check
+
+logging.basicConfig(level=logging.INFO)
+
+# Security headers on every response (what helmet did in the first version).
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    # The API serves JSON only: nothing may load scripts or frames from it.
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+health_router = APIRouter()
+
+
+@health_router.get("/health")
+def health(db: Annotated[DbSession, Depends(get_db)]) -> dict[str, str]:
+    """Used by the hosting platform to know the server and its database are reachable."""
+    db.execute(text("SELECT 1"))
+    return {"status": "ok"}
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    # The interactive API documentation is handy locally but not published in production.
+    docs = settings.app_env != "production"
+    app = FastAPI(
+        title="HomEvolve API",
+        docs_url="/api/docs" if docs else None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json" if docs else None,
+    )
+    install_error_handlers(app)
+
+    @app.middleware("http")
+    async def rate_limit_and_headers(request: Request, call_next):
+        # The health check is called by uptime monitors and must never be throttled.
+        if request.url.path != "/api/health" and request.method != "OPTIONS":
+            try:
+                check(request, "default", DEFAULT_LIMIT)
+            except ApiError as error:
+                response = error_response(error.status, error.code, error.message)
+                response.headers.update(SECURITY_HEADERS)
+                return response
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    # Added last so it runs first: preflight requests are answered before anything else.
+    # Only the known app origins may call the API from a browser or the Android WebView.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
+    )
+
+    app.include_router(health_router, prefix="/api")
+    app.include_router(auth_router, prefix="/api")
+    return app
+
+
+app = create_app()

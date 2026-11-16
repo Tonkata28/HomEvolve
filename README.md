@@ -9,8 +9,8 @@
 | Папка | Какво е |
 |---|---|
 | `apps/mobile` | Приложението: React + TypeScript + Vite. Същият код е уеб приложение и Android пакет (Capacitor). |
-| `apps/api` | Сървърът: NestJS, модулен монолит, PostgreSQL през Prisma. |
-| `packages/shared` | Общи правила за проверка на данни и кодове за грешки, ползвани и от приложението, и от сървъра. |
+| `apps/api` | Сървърът: Python (FastAPI, Pydantic, SQLAlchemy, Alembic), модулен монолит, PostgreSQL. |
+| `packages/shared` | Правилата за проверка на формите и кодовете на грешките в приложението (същите правила са и в сървъра, в Pydantic). |
 | `firmware/esp32` | Кодът за контролера на макета (предстои). |
 | `specifications/` | Продуктова, дизайн и архитектурна спецификация. |
 | `design/` | Снимки на окончателните екрани от Figma. |
@@ -21,6 +21,7 @@
 ## Нужни програми
 
 - Node.js 22 или по-нов и pnpm (`npm install -g pnpm`)
+- Python 3.13 и [uv](https://docs.astral.sh/uv/) (`pip install uv`)
 - Docker Desktop (за PostgreSQL) — или без Docker, виж по-долу
 - За Android пакета: Android Studio (носи JDK и Android SDK)
 
@@ -31,13 +32,17 @@ pnpm install
 ```
 
 ```bash
+cd apps/api && uv sync
+```
+
+```bash
 pnpm db:up
 ```
 
 Ако Docker не работи, PostgreSQL се пуска и без него (в отделен терминал):
 
 ```bash
-pnpm --filter @homevolve/api db:local
+pnpm db:local
 ```
 
 Настройки и база (еднократно). Копирай `apps/api/.env.example` като `apps/api/.env`, после:
@@ -47,10 +52,10 @@ pnpm --filter @homevolve/shared build
 ```
 
 ```bash
-pnpm --filter @homevolve/api prisma:migrate
+pnpm db:migrate
 ```
 
-Сървърът (http://localhost:3000/api/health):
+Сървърът (http://localhost:3000/api/health; описание на всички адреси: http://localhost:3000/api/docs):
 
 ```bash
 pnpm dev:api
@@ -70,7 +75,9 @@ pnpm dev:mobile
 |---|---|
 | `pnpm typecheck` | типовете в целия проект |
 | `pnpm lint` | стила и честите грешки в кода |
-| `pnpm test` | правилата за данни и API тестовете срещу истинска база |
+| `pnpm test` | правилата за данни в приложението |
+| `pnpm lint:api` | стила на кода на сървъра (ruff) |
+| `pnpm test:api` | API тестовете (pytest) срещу истинска база |
 | `pnpm --filter @homevolve/mobile e2e` | приложението в браузър на 360 px, 412 px и десктоп, срещу истинския сървър |
 
 Същите проверки се пускат автоматично в GitHub при всяка промяна (`.github/workflows/ci.yml`).

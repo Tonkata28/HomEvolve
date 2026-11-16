@@ -1,0 +1,42 @@
+[project]
+name = "homevolve-api"
+version = "0.1.0"
+description = "HomEvolve API: управление на етажна собственост"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6",
+    "email-validator>=2.2",
+    "sqlalchemy>=2.0.36",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "argon2-cffi>=23.1",
+    "pyjwt>=2.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+# S101: assert is how pytest checks results. S105/S106: test passwords and error/token
+# names such as "TOKEN_INVALID" are not secrets. E501: e-mail HTML is kept on one line per block.
+per-file-ignores = { "tests/*" = ["S101", "S105", "S106"], "app/errors.py" = ["S105"], "app/auth/models.py" = ["S105"], "app/mail/templates.py" = ["E501"] }

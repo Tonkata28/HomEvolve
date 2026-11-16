@@ -1,0 +1,50 @@
+"""All configuration comes from environment variables and is checked once at start-up.
+
+A missing or malformed value stops the server immediately instead of failing later.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import AliasChoices, Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # NODE_ENV is still accepted so the hosting settings from the first version keep working.
+    app_env: Literal["development", "test", "production"] = Field(
+        default="development", validation_alias=AliasChoices("APP_ENV", "NODE_ENV")
+    )
+    database_url: str
+    jwt_secret: str = Field(min_length=32)
+    app_web_url: str
+    # Comma-separated list in the environment, e.g. "https://a.example,https://b.example".
+    cors_origins: str = ""
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = "HomEvolve <no-reply@homevolve.local>"
+    # Browser test suites sign in many times a minute; they may switch the limiter off.
+    # Ignored in production no matter what (see rate_limit.py).
+    rate_limit_disabled: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        # Hosting panels give "postgres://" or "postgresql://"; SQLAlchemy needs the driver name.
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]  # values come from the environment

@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The app draws its light photo band under the status bar, so the clock and icons
+             must be dark to stay readable. The dark theme will override this in values-night. -->
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 

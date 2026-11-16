@@ -45,24 +45,30 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install the API (Python)
+        working-directory: apps/api
+        run: uv sync --frozen
+
       - name: Create the test database
         run: PGPASSWORD=homevolve psql -h localhost -U homevolve -d homevolve -c "CREATE DATABASE homevolve_test OWNER homevolve;"
 
-      - name: Build shared package and generate the database client
-        run: |
-          pnpm --filter @homevolve/shared build
-          pnpm --filter @homevolve/api prisma:generate
+      - name: Build the shared package
+        run: pnpm --filter @homevolve/shared build
 
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm lint:api
       - run: pnpm test
+      - run: pnpm test:api
 
-      - name: Build API and app
+      - name: Build the app
         run: pnpm build
 
       - name: Browser tests (360 px, 412 px, desktop)
         run: |
-          pnpm --filter @homevolve/api prisma:deploy
+          pnpm db:migrate
           pnpm --filter @homevolve/mobile exec playwright install --with-deps chromium
           pnpm --filter @homevolve/mobile e2e
 
