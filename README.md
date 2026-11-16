@@ -12,11 +12,11 @@
 | `apps/api` | Сървърът: Python (FastAPI, Pydantic, SQLAlchemy, Alembic), модулен монолит, PostgreSQL. |
 | `packages/shared` | Правилата за проверка на формите и кодовете на грешките в приложението (същите правила са и в сървъра, в Pydantic). |
 | `firmware/esp32` | Кодът за контролера на макета (предстои). |
-| `specifications/` | Продуктова, дизайн и архитектурна спецификация. |
 | `design/` | Снимки на окончателните екрани от Figma. |
+| `docs/kak-raboti.md` | Как работи проектът: частите, файловете, Android, хостингът, речник. |
 | `docs/decisions.md` | Взетите решения и причините за тях. |
 
-Архитектурата е описана в [specifications/architecture_spec.md](specifications/architecture_spec.md).
+Как е устроен проектът: [docs/kak-raboti.md](docs/kak-raboti.md).
 
 ## Нужни програми
 

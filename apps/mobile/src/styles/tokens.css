@@ -1,6 +1,6 @@
 /*
  * HomEvolve design tokens as implemented in the app.
- * Source of the values: specifications/design_tokens.css (Figma section 722:6414).
+ * Source of the values: the final screens in Figma (section 722:6414).
  *
  * Rule: components use these semantic names only, never a raw colour.
  * That is what makes the dark theme a second set of values instead of a rewrite.
@@ -75,7 +75,7 @@
 
 /*
  * Type roles. Use these utilities instead of ad-hoc font sizes.
- * The first group is the shared scale from code_handoff.md §3;
+ * The first group is the shared scale of the design;
  * the "auth" group holds the sizes the sign-in screens use in Figma.
  */
 @utility type-display {

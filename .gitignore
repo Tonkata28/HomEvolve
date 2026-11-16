@@ -48,3 +48,13 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Personal preparation notes (defense Q&A, study material). Never committed or shared.
+private/
+homevolve-source.zip
+
+# Working notes that record conversations with the authors (specs with feedback history,
+# assistant instructions and skills). Kept on the authors' computers only, never shared.
+specifications/
+AGENTS.md
+.claude/

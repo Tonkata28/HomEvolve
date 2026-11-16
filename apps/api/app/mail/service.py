@@ -1,8 +1,8 @@
 """Sends e-mail over SMTP (Mailpit locally).
 
 In tests nothing leaves the process: messages are collected in `outbox`.
-Production needs a provider with an HTTPS API, because the free hosting blocks SMTP
-(architecture_spec.md A16); that sender is added when the provider is chosen.
+Production needs a provider with an HTTPS API, because the hosting blocks outgoing SMTP
+on its free plan; that sender is added when the provider is chosen.
 """
 
 import logging

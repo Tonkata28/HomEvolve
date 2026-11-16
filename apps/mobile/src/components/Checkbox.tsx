@@ -7,7 +7,7 @@ interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'typ
   invalid?: boolean;
 }
 
-/** 22 px checkbox with a text label (code_handoff.md §5). The native input stays for accessibility. */
+/** 22 px checkbox with a text label (as in the Figma design). The native input stays for accessibility. */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
   { children, invalid = false, className = '', ...rest },
   ref,

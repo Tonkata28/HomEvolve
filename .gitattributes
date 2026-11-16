@@ -3,3 +3,9 @@
 *.jpg binary
 *.pdf binary
 *.woff2 binary
+
+# Left out of the source archive for the jury (`pnpm export:source`): tooling and assistant
+# configuration, not part of the product. AI use itself is declared in LICENSES.md.
+.mcp.json export-ignore
+skills-lock.json export-ignore
+refrerences/ export-ignore

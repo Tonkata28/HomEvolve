@@ -1,7 +1,7 @@
 """Entry point of the HomEvolve API.
 
 A modular monolith: each business area is its own package with models, schemas, service
-and router (architecture_spec.md §5). New modules are added in `create_app`.
+and router (see docs/kak-raboti.md). New modules are added in `create_app`.
 
 Run locally:  uv run uvicorn app.main:app --reload --port 3000
 """

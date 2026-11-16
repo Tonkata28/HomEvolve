@@ -21,7 +21,8 @@
     "test:api": "cd apps/api && uv run pytest",
     "lint:api": "cd apps/api && uv run ruff check . && uv run ruff format --check .",
     "db:local": "node scripts/dev-db.mjs",
-    "db:migrate": "cd apps/api && uv run alembic upgrade head"
+    "db:migrate": "cd apps/api && uv run alembic upgrade head",
+    "export:source": "git archive --format=zip --prefix=HomEvolve/ -o homevolve-source.zip HEAD"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

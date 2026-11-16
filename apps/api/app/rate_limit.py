@@ -1,7 +1,7 @@
 """Rate limiting: how many requests one IP address may make per minute.
 
 A fixed one-minute window per (route, address). Kept in memory, which is enough for the
-single server process the project runs (architecture_spec.md §3.3).
+single server process the project runs.
 
 - Every route: 120 requests per minute (middleware in main.py).
 - Passwords, codes and e-mail sending: 10 per minute (`sensitive_limit` on the route).
