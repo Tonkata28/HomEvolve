@@ -185,7 +185,7 @@ export const t = {
     iban: (last4: string) => `•••• ${last4}`,
     inviteCode: 'Код за покана',
     codeValue: (entrance: string | null, code: string) => (entrance ? `Вход ${entrance} · ${code}` : code),
-    codeCopied: 'Кодът е копиран.',
+    codeCopied: 'Връзката за присъединяване е копирана.',
     requestsTitle: 'Заявки за присъединяване',
     noRequests: 'Няма чакащи заявки.',
     asOwner: 'собственик',
@@ -325,9 +325,8 @@ export const t = {
     doneHint: 'Кода за живущите можеш да пуснеш в групата на входа; всяка заявка одобрява домоуправителят. Поканата за управител е лична връзка, която важи веднъж.',
     shareCode: (entrance: string | null) =>
       entrance ? `Сподели кода с живущите на Вход ${entrance}` : 'Сподели кода с живущите',
-    codeCopied: 'Кодът е копиран.',
-    shareText: (building: string, code: string) =>
-      `Присъедини се към ${building} в HomEvolve с код ${code}.`,
+    codeCopied: 'Връзката за присъединяване е копирана.',
+    shareText: (building: string, link: string) => `Присъедини се към ${building} в HomEvolve: ${link}`,
     toBuilding: 'Към сградата',
   },
 

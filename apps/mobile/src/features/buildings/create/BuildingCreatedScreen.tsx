@@ -1,3 +1,4 @@
+import { joinLink } from '../../../config';
 import { useMutation } from '@tanstack/react-query';
 import { Check, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -26,7 +27,7 @@ export function BuildingCreatedScreen() {
 
   async function shareCode() {
     if (!first) return;
-    const how = await shareOrCopy(t.create.shareText(created!.name, first.joinCode));
+    const how = await shareOrCopy(t.create.shareText(created!.name, joinLink(first.joinCode)));
     setNotice(how === 'copied' ? t.create.codeCopied : null);
   }
 
@@ -34,7 +35,10 @@ export function BuildingCreatedScreen() {
     <div className="app-column flex flex-col">
       <PhotoBand />
       <main className="relative flex flex-1 flex-col px-6 pt-[max(120px,calc(env(safe-area-inset-top)+88px))] pb-[max(32px,calc(env(safe-area-inset-bottom)+16px))]">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-lg bg-success-bg text-success" aria-hidden="true">
+        <div
+          className="mx-auto flex size-16 items-center justify-center rounded-lg bg-success-bg text-success"
+          aria-hidden="true"
+        >
           <Check size={30} strokeWidth={2.2} />
         </div>
         <h1 className="type-title-1 mt-5 text-center text-text">{t.create.doneTitle}</h1>
@@ -55,7 +59,9 @@ export function BuildingCreatedScreen() {
         <p className="type-caption mt-4 text-text-muted">{t.create.doneHint}</p>
 
         <div className="mt-auto flex flex-col gap-3 pt-8">
-          <Button onClick={shareCode}>{t.create.shareCode(together ? null : (first?.name ?? null))}</Button>
+          <Button onClick={shareCode}>
+            {t.create.shareCode(together ? null : (first?.name ?? null))}
+          </Button>
           <Button variant="secondary" onClick={() => navigate('/home', { replace: true })}>
             {t.create.toBuilding}
           </Button>
@@ -65,7 +71,13 @@ export function BuildingCreatedScreen() {
   );
 }
 
-function EntranceRow({ entrance, onNotice }: { entrance: CreatedEntrance; onNotice: (text: string) => void }) {
+function EntranceRow({
+  entrance,
+  onNotice,
+}: {
+  entrance: CreatedEntrance;
+  onNotice: (text: string) => void;
+}) {
   const invite = useMutation({
     mutationFn: () => createManagerInvite(entrance.condominiumId),
     onSuccess: async ({ url }) => {
@@ -86,9 +98,13 @@ function EntranceRow({ entrance, onNotice }: { entrance: CreatedEntrance; onNoti
           {whole ? '✓' : entrance.name}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="type-body-strong text-text">{whole ? t.create.wholeBuilding : t.create.entrance(entrance.name)}</p>
+          <p className="type-body-strong text-text">
+            {whole ? t.create.wholeBuilding : t.create.entrance(entrance.name)}
+          </p>
           <p className="type-caption mt-0.5 text-text-muted">
-            {entrance.managedByMe ? t.create.youManage(entrance.joinCode) : t.create.codeForResidents(entrance.joinCode)}
+            {entrance.managedByMe
+              ? t.create.youManage(entrance.joinCode)
+              : t.create.codeForResidents(entrance.joinCode)}
           </p>
           {!entrance.managedByMe && (
             <button
@@ -101,7 +117,9 @@ function EntranceRow({ entrance, onNotice }: { entrance: CreatedEntrance; onNoti
               {t.create.inviteManager}
             </button>
           )}
-          {invite.isError && <p className="type-caption mt-1 text-danger">{errorMessage(invite.error)}</p>}
+          {invite.isError && (
+            <p className="type-caption mt-1 text-danger">{errorMessage(invite.error)}</p>
+          )}
         </div>
         <span
           className={`type-caption-strong shrink-0 rounded-pill px-2.5 py-1 ${

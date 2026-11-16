@@ -1,3 +1,4 @@
+import { joinLink } from '../../config';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -10,7 +11,15 @@ import { t } from '../../strings/bg';
 import { overviewKey } from '../buildings/buildings-api';
 import { shareOrCopy } from '../buildings/create/create-api';
 import { BackButton, Group } from './HelpScreen';
-import { BuildingHome, decideRequest, fetchHome, fetchIncoming, homeKey, incomingKey, IncomingRequest } from './home-api';
+import {
+  BuildingHome,
+  decideRequest,
+  fetchHome,
+  fetchIncoming,
+  homeKey,
+  incomingKey,
+  IncomingRequest,
+} from './home-api';
 
 function useHome() {
   const { buildingId = '' } = useParams();
@@ -20,7 +29,9 @@ function useHome() {
 
 function managerRole(home: BuildingHome): string {
   const mine = home.management?.entrances.filter((e) => e.managedByMe).map((e) => e.name) ?? [];
-  return home.managementMode === 'TOGETHER' ? 'домоуправител' : `домоуправител на Вход ${mine.join(', ')}`;
+  return home.managementMode === 'TOGETHER'
+    ? 'домоуправител'
+    : `домоуправител на Вход ${mine.join(', ')}`;
 }
 
 /** "Управление на сградата" (Figma 724:7787). Rows for modules not built yet are left out. */
@@ -47,7 +58,11 @@ export function ManagementScreen() {
             <Row
               to={`/buildings/${buildingId}/manage/requests`}
               label={t.manage.joinRequests}
-              value={management.pendingRequests ? t.manage.waiting(management.pendingRequests) : t.manage.none}
+              value={
+                management.pendingRequests
+                  ? t.manage.waiting(management.pendingRequests)
+                  : t.manage.none
+              }
               tone={management.pendingRequests ? 'warning' : 'muted'}
             />
             <Row label={t.manage.unconfirmedOwners} value={String(management.unconfirmedOwners)} />
@@ -62,14 +77,22 @@ export function ManagementScreen() {
             />
             <Row label={t.manage.houseBook} value={t.manage.owners(management.owners)} />
             {management.bankAccount && (
-              <Row label={t.manage.bankAccount} value={t.manage.iban(management.bankAccount.ibanLast4)} />
+              <Row
+                label={t.manage.bankAccount}
+                value={t.manage.iban(management.bankAccount.ibanLast4)}
+              />
             )}
             {myCode?.joinCode && (
               <Row
                 label={t.manage.inviteCode}
-                value={t.manage.codeValue(data.managementMode === 'TOGETHER' ? null : myCode.name, myCode.joinCode)}
+                value={t.manage.codeValue(
+                  data.managementMode === 'TOGETHER' ? null : myCode.name,
+                  myCode.joinCode,
+                )}
                 onClick={async () => {
-                  const how = await shareOrCopy(t.create.shareText(data.building.name, myCode.joinCode!));
+                  const how = await shareOrCopy(
+                    t.create.shareText(data.building.name, joinLink(myCode.joinCode!)),
+                  );
                   setNotice(how === 'copied' ? t.manage.codeCopied : null);
                 }}
               />
@@ -82,13 +105,31 @@ export function ManagementScreen() {
   );
 }
 
-function Row(props: { label: string; value?: string; tone?: 'muted' | 'warning' | 'danger'; to?: string; onClick?: () => void }) {
-  const color = props.tone === 'warning' ? 'text-warning' : props.tone === 'danger' ? 'text-danger' : 'text-text-muted';
+function Row(props: {
+  label: string;
+  value?: string;
+  tone?: 'muted' | 'warning' | 'danger';
+  to?: string;
+  onClick?: () => void;
+}) {
+  const color =
+    props.tone === 'warning'
+      ? 'text-warning'
+      : props.tone === 'danger'
+        ? 'text-danger'
+        : 'text-text-muted';
   const content: ReactNode = (
     <>
       <span className="type-body min-w-0 flex-1 text-text">{props.label}</span>
       {props.value && <span className={`type-caption shrink-0 ${color}`}>{props.value}</span>}
-      {(props.to || props.onClick) && <ChevronRight size={18} strokeWidth={2} className="shrink-0 text-text-muted" aria-hidden="true" />}
+      {(props.to || props.onClick) && (
+        <ChevronRight
+          size={18}
+          strokeWidth={2}
+          className="shrink-0 text-text-muted"
+          aria-hidden="true"
+        />
+      )}
     </>
   );
   const className = 'flex w-full items-center gap-3 py-4 text-left';
@@ -119,9 +160,12 @@ export function JoinRequestsScreen() {
   const requests = incoming.data?.filter((r) => r.buildingId === buildingId) ?? [];
 
   const decide = useMutation({
-    mutationFn: ({ request, approve }: { request: IncomingRequest; approve: boolean }) => decideRequest(request.id, approve),
+    mutationFn: ({ request, approve }: { request: IncomingRequest; approve: boolean }) =>
+      decideRequest(request.id, approve),
     onSuccess: async (_, { request, approve }) => {
-      setNotice(approve ? t.manage.approved(request.fullName) : t.manage.rejected(request.fullName));
+      setNotice(
+        approve ? t.manage.approved(request.fullName) : t.manage.rejected(request.fullName),
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: incomingKey }),
         queryClient.invalidateQueries({ queryKey: homeKey(buildingId) }),
@@ -152,7 +196,8 @@ export function JoinRequestsScreen() {
             <p className="type-title-3 text-text">{request.fullName}</p>
             <p className="type-caption mt-0.5 break-all text-text-muted">{request.email}</p>
             <p className="type-body mt-2 text-text">
-              {t.buildings.unitIn(request.unit, request.entrance)} · {request.role === 'OWNER' ? t.manage.asOwner : t.manage.asTenant}
+              {t.buildings.unitIn(request.unit, request.entrance)} ·{' '}
+              {request.role === 'OWNER' ? t.manage.asOwner : t.manage.asTenant}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <Button
@@ -164,7 +209,11 @@ export function JoinRequestsScreen() {
               >
                 {t.manage.reject}
               </Button>
-              <Button size="regular" disabled={decide.isPending} onClick={() => decide.mutate({ request, approve: true })}>
+              <Button
+                size="regular"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ request, approve: true })}
+              >
                 {t.manage.approve}
               </Button>
             </div>
@@ -187,7 +236,11 @@ export function EntrancesScreen() {
     <AppLayout
       leading={<BackButton onClick={() => navigate(-1)} />}
       title={t.manage.entrancesTitle}
-      description={data ? `${data.building.name} · ${data.managementMode === 'TOGETHER' ? t.manage.together : t.manage.separate}` : undefined}
+      description={
+        data
+          ? `${data.building.name} · ${data.managementMode === 'TOGETHER' ? t.manage.together : t.manage.separate}`
+          : undefined
+      }
     >
       <ul className="divide-y divide-border rounded-xl bg-surface px-4">
         {entrances.map((entrance) => {
@@ -212,7 +265,10 @@ export function EntrancesScreen() {
               : t.manage.otherManager(entrance.unitCount);
           return (
             <li key={entrance.name} className="flex items-center gap-3 py-4">
-              <span className={`type-body-strong flex size-10 shrink-0 items-center justify-center rounded-pill ${tone}`} aria-hidden="true">
+              <span
+                className={`type-body-strong flex size-10 shrink-0 items-center justify-center rounded-pill ${tone}`}
+                aria-hidden="true"
+              >
                 {entrance.name}
               </span>
               <div className="min-w-0 flex-1">
@@ -234,7 +290,10 @@ export function EntrancesScreen() {
       {disputed.map((entrance) => (
         <section key={entrance.name} className="mt-4 rounded-xl bg-surface p-4">
           <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger" aria-hidden="true">
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger"
+              aria-hidden="true"
+            >
               <AlertTriangle size={20} strokeWidth={1.8} />
             </span>
             <div>

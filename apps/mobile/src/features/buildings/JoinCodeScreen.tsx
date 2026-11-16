@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Building } from 'lucide-react';
-import { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
@@ -14,13 +14,24 @@ import { lookupCode } from './buildings-api';
 /** Step 1 of joining: type the code from the manager (Figma 714:4002, wrong code 714:4019). */
 export function JoinCodeScreen() {
   const navigate = useNavigate();
-  const [code, setCode] = useState('');
+  // Opened from a shared link (/join?code=…): the code is filled in and looked up at once.
+  const [params] = useSearchParams();
+  const linked = (params.get('code') ?? '').replace(/\s+/g, '').toUpperCase();
+  const [code, setCode] = useState(linked);
   const [missing, setMissing] = useState(false);
+  const lookedUp = useRef(false);
 
   const lookup = useMutation({
     mutationFn: (value: string) => lookupCode(value),
     onSuccess: (result, value) => navigate('/join/request', { state: { code: value, result } }),
   });
+
+  useEffect(() => {
+    if (linked && !lookedUp.current) {
+      lookedUp.current = true;
+      lookup.mutate(linked);
+    }
+  }, [linked, lookup]);
 
   function submit(event: FormEvent) {
     event.preventDefault();

@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { ReactNode, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './features/auth/auth-context';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
@@ -18,7 +18,7 @@ import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
 import { EntrancesScreen, JoinRequestsScreen, ManagementScreen } from './features/home/ManagementScreens';
 import { DeleteAccountInfoScreen, PrivacyScreen, TermsScreen } from './features/legal/LegalScreens';
-import { peekReturnTo } from './lib/return-to';
+import { clearReturnTo, peekReturnTo, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
 export function App() {
@@ -68,5 +68,17 @@ function SignedOutOnly({ children }: { children: ReactNode }) {
 
 function SignedInOnly({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  return auth.status === 'signedIn' ? children : <Navigate to="/login" replace />;
+  const location = useLocation();
+  const here = location.pathname + location.search;
+  const signedIn = auth.status === 'signedIn';
+
+  // Back where a shared link pointed: the remembered address has done its job.
+  useEffect(() => {
+    if (signedIn && peekReturnTo() === here) clearReturnTo();
+  }, [signedIn, here]);
+
+  if (signedIn) return children;
+  // A link opened while signed out (e.g. a join link) continues after sign-in.
+  if (here !== '/home') rememberReturnTo(here);
+  return <Navigate to="/login" replace />;
 }

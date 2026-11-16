@@ -121,3 +121,18 @@ test('a manager sees both buildings with roles; a tenant sees home and the waiti
   await expect(page.getByText('Очаква одобрение')).toBeVisible();
   await shot(page, 'my-buildings-tenant');
 });
+
+test('a shared join link opens the building straight away, even after signing in first', async ({ page }) => {
+  // The link a manager shares (see joinLink in src/config.ts), opened while signed out.
+  await page.goto('/join?code=LIPITEB7');
+  await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
+  await page.getByLabel('Имейл').fill('bez.sgrada@example.com');
+  await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Влез' }).click();
+
+  // No typing: the code from the link is looked up at once.
+  await expect(page.getByRole('heading', { name: 'Твоята сграда' })).toBeVisible();
+  await expect(page.getByText('Сграда „Липите“')).toBeVisible();
+  await expect(page.getByText('Сградата е намерена')).toBeVisible();
+  await shot(page, 'join-from-link');
+});
