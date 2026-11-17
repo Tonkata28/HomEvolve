@@ -63,17 +63,22 @@ function ErrorMessage({ text }: { text: string }) {
     </p>
   ) : null;
 }
-function Layout({ title, children }: { title: string; children: ReactNode }) {
+/** Back consumes history; it never pushes another copy of the parent screen. */
+function useProfileBack(fallback: string) {
   const navigate = useNavigate();
   const location = useLocation();
+  return () => {
+    if (location.key === 'default') navigate(fallback, { replace: true });
+    else navigate(-1);
+  };
+}
+function Layout({ title, children }: { title: string; children: ReactNode }) {
+  const back = useProfileBack('/profile');
   return (
     <AppLayout
       title={title}
       leading={
-        <RoundButton
-          label="Назад"
-          onClick={() => navigate(location.pathname === '/profile' ? '/home' : '/profile')}
-        >
+        <RoundButton label="Назад" onClick={back}>
           <ArrowLeft size={22} />
         </RoundButton>
       }
@@ -122,6 +127,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 export function ProfileScreen() {
   const q = useProfile();
   const navigate = useNavigate();
+  const back = useProfileBack('/home');
   const [language, setLanguage] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -158,7 +164,7 @@ export function ProfileScreen() {
     <div className="app-column flex flex-col">
       <PhotoBand />
       <main className="profile-main">
-        <RoundButton label="Назад" onClick={() => navigate(-1)}>
+        <RoundButton label="Назад" onClick={back}>
           <ArrowLeft size={22} />
         </RoundButton>
         <div className="profile-identity">
@@ -276,7 +282,7 @@ export function EditProfileScreen() {
       const challenge = await api<Challenge>('POST', '/profile/changes', { kind, value, password });
       setPassword('');
       sessionStorage.setItem('profile-change', JSON.stringify(challenge));
-      navigate('/profile/verify');
+      navigate('/profile/verify', { state: { profileFlow: true } });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -429,6 +435,7 @@ export function VerifyProfileScreen() {
   const [now, setNow] = useState(Date.now());
   const [success, setSuccess] = useState(false);
   const nav = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -494,7 +501,13 @@ export function VerifyProfileScreen() {
               ? 'Телефонният номер е потвърден и запазен.'
               : 'Името ти е обновено.'}
           </p>
-          <Button onClick={() => nav('/profile')}>Към профила</Button>
+          <Button
+            onClick={() =>
+              location.state?.profileFlow ? nav(-2) : nav('/profile', { replace: true })
+            }
+          >
+            Към профила
+          </Button>
         </div>
       </Layout>
     );

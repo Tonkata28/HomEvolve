@@ -5,7 +5,16 @@
  */
 const KEY = 'homevolve.returnTo';
 
+/** Account settings are opened explicitly, never resumed automatically after sign-in. */
+function isProfilePath(path: string): boolean {
+  return /^\/profile(?:[/?#]|$)/.test(path);
+}
+
 export function rememberReturnTo(path: string): void {
+  if (isProfilePath(path)) {
+    clearReturnTo();
+    return;
+  }
   try {
     sessionStorage.setItem(KEY, path);
   } catch {
@@ -16,6 +25,11 @@ export function rememberReturnTo(path: string): void {
 export function peekReturnTo(): string | null {
   try {
     const path = sessionStorage.getItem(KEY);
+    // Discard settings remembered by an older version as well.
+    if (path && isProfilePath(path)) {
+      clearReturnTo();
+      return null;
+    }
     // Only our own paths; never a full URL to somewhere else.
     return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
   } catch {
