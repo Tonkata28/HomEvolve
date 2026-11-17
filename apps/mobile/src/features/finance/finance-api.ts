@@ -1,0 +1,195 @@
+import { api } from '../../lib/api-client';
+import { t } from '../../strings/bg';
+
+/** Shapes and calls of the finance endpoints (apps/api/app/finance). Money is always whole cents. */
+
+export type FeeCategory =
+  'CLEANING' | 'ELECTRICITY' | 'ELEVATOR' | 'MANAGEMENT' | 'MAINTENANCE' | 'REPAIR_FUND' | 'EXTRA';
+export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY';
+
+export const CATEGORIES: FeeCategory[] = [
+  'CLEANING',
+  'ELECTRICITY',
+  'ELEVATOR',
+  'MANAGEMENT',
+  'MAINTENANCE',
+  'REPAIR_FUND',
+  'EXTRA',
+];
+
+export interface ChargeItem {
+  id: string;
+  category: FeeCategory;
+  amountCents: number;
+  paidCents: number;
+  dueCents: number;
+}
+
+export interface FinanceMonth {
+  period: string; // "2026-11-01"
+  dueDate: string;
+  overdue: boolean;
+  dueCents: number;
+  items: ChargeItem[];
+}
+
+export interface UnitFinance {
+  unitId: string;
+  unitLabel: string;
+  condominiumId: string;
+  dueCents: number;
+  overdueMonths: number;
+  months: FinanceMonth[];
+  lastPayment: { amountCents: number; confirmedAt: string } | null;
+  collection: { paidUnits: number; totalUnits: number };
+}
+
+export interface CategoryTotal {
+  category: FeeCategory;
+  chargedCents: number;
+  collectedCents: number;
+}
+
+export interface UnpaidUnit {
+  unitId: string;
+  unitNumber: string;
+  unitLabel: string;
+  months: string[];
+  dueCents: number;
+}
+
+export interface ManagementFinance {
+  condominiumId: string;
+  condominiums: { id: string; label: string }[];
+  period: string;
+  dueDate: string | null;
+  chargedCents: number;
+  collectedCents: number;
+  paidUnits: number;
+  totalUnits: number;
+  categories: CategoryTotal[];
+  unpaid: UnpaidUnit[];
+  hasRules: boolean;
+  nextMonth: string;
+  nextMonthCharged: boolean;
+}
+
+export interface History {
+  funds: { fund: 'REPAIR' | 'MAINTENANCE'; balanceCents: number }[];
+  months: { period: string; chargedCents: number; collectedCents: number }[];
+}
+
+export interface Report {
+  period: string;
+  chargedCents: number;
+  collectedCents: number;
+  categories: CategoryTotal[];
+  periods: string[];
+}
+
+export interface FeeRule {
+  id: string;
+  category: FeeCategory;
+  basis: FeeBasis;
+  amountCents: number;
+  dueDay: number;
+  starts: string;
+  ends: string | null;
+}
+
+export type FeeRuleInput = Omit<FeeRule, 'id' | 'ends'>;
+
+export interface PaymentStatus {
+  id: string;
+  status: 'CREATED' | 'CONFIRMED' | 'FAILED';
+  amountCents: number;
+  unitId: string;
+  buildingId: string;
+  confirmedAt: string | null;
+}
+
+export const financeKey = (buildingId: string) => ['finance', buildingId] as const;
+
+export const fetchMyFinance = (buildingId: string) =>
+  api<{ units: UnitFinance[] }>('GET', `/buildings/${buildingId}/finance/me`);
+
+export const fetchManagement = (buildingId: string, condominiumId?: string) =>
+  api<ManagementFinance>(
+    'GET',
+    `/buildings/${buildingId}/finance/manage${condominiumId ? `?condominiumId=${condominiumId}` : ''}`,
+  );
+
+export const fetchHistory = (buildingId: string, condominiumId: string) =>
+  api<History>('GET', `/buildings/${buildingId}/finance/history?condominiumId=${condominiumId}`);
+
+export const fetchReport = (buildingId: string, condominiumId: string, month?: string) =>
+  api<Report>(
+    'GET',
+    `/buildings/${buildingId}/finance/report?condominiumId=${condominiumId}${month ? `&month=${month}` : ''}`,
+  );
+
+export const fetchRules = (condominiumId: string) =>
+  api<FeeRule[]>('GET', `/condominiums/${condominiumId}/fee-rules`);
+
+export const saveRule = (condominiumId: string, rule: FeeRuleInput) =>
+  api<FeeRule>('POST', `/condominiums/${condominiumId}/fee-rules`, rule);
+
+export const stopRule = (ruleId: string) => api<void>('DELETE', `/fee-rules/${ruleId}`);
+
+export const generateMonth = (condominiumId: string, month: string) =>
+  api<{ created: number }>('POST', `/condominiums/${condominiumId}/charges/generate`, { month });
+
+/** Starts a payment; the answer is the address of Stripe's payment page. */
+export const startPayment = (unitId: string, chargeIds: string[]) =>
+  api<{ paymentId: string; checkoutUrl: string }>('POST', '/payments', {
+    unitId,
+    chargeIds,
+    returnOrigin: window.location.origin,
+  });
+
+export const fetchPayment = (paymentId: string) =>
+  api<PaymentStatus>('GET', `/payments/${paymentId}`);
+
+/** 6867 → "68,67 €" (Bulgarian format: comma, space before the sign, thin groups). */
+export function euro(cents: number): string {
+  return `${(cents / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+}
+
+/** "2026-11-01" → a Date at local midnight (no time-zone shift). */
+export function day(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+
+/** "68,67" or "68.67" → 6867; null when it is not a sum of money. */
+export function parseEuro(text: string): number | null {
+  const clean = text.replace(/\s/g, '').replace('€', '').replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
+}
+
+/** "2026-11-01" → "ноември"; with `capital`, "Ноември". */
+export function monthName(iso: string, capital = false): string {
+  const name = t.home.months[day(iso).getMonth()]!;
+  return capital ? name[0]!.toUpperCase() + name.slice(1) : name;
+}
+
+/** "2026-11-10" → "10 ноември". */
+export function dayMonth(iso: string): string {
+  return `${day(iso).getDate()} ${monthName(iso)}`;
+}
+
+/** The first day of the current month, as the server writes it ("2026-11-01"). */
+export function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
+/** Whole euros without decimals when they are round: "810 / 1 080 €" as in the design. */
+export function euroShort(cents: number): string {
+  return cents % 100 === 0 ? `${(cents / 100).toLocaleString('bg-BG')} €` : euro(cents);
+}
+
+export function percent(part: number, whole: number): number {
+  return whole ? Math.round((part / whole) * 100) : 0;
+}

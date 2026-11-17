@@ -1,0 +1,168 @@
+"""Request and response shapes of the finance endpoints. Money is always whole cents."""
+
+import uuid
+from datetime import date, datetime
+
+from pydantic import Field, field_validator
+from pydantic_core import PydanticCustomError
+
+from app.auth.schemas import CamelModel
+from app.finance.models import FeeBasis, FeeCategory, PaymentStatus
+
+MAX_AMOUNT_CENTS = 10_000_000  # 100 000 €: far above any monthly fee, stops typing mistakes
+
+
+class FeeRuleIn(CamelModel):
+    category: FeeCategory
+    basis: FeeBasis
+    amount_cents: int = Field(gt=0, le=MAX_AMOUNT_CENTS)
+    due_day: int = Field(default=10, ge=1, le=28)  # 28: every month has that day
+    starts: date
+
+    @field_validator("starts")
+    @classmethod
+    def first_of_month(cls, value: date) -> date:
+        if value.day != 1:
+            raise PydanticCustomError("invalid", "Правилото започва от първо число на месеца")
+        return value
+
+
+class FeeRuleOut(CamelModel):
+    id: uuid.UUID
+    category: FeeCategory
+    basis: FeeBasis
+    amount_cents: int
+    due_day: int
+    starts: date
+    ends: date | None
+
+
+class GenerateIn(CamelModel):
+    month: date
+
+
+class GeneratedOut(CamelModel):
+    created: int
+
+
+class ChargeOut(CamelModel):
+    id: uuid.UUID
+    category: FeeCategory
+    amount_cents: int
+    paid_cents: int
+    due_cents: int
+
+
+class MonthOut(CamelModel):
+    period: date
+    due_date: date
+    overdue: bool
+    due_cents: int
+    items: list[ChargeOut]
+
+
+class LastPaymentOut(CamelModel):
+    amount_cents: int
+    confirmed_at: datetime
+
+
+class CollectionOut(CamelModel):
+    """How many apartments of the condominium have paid this month (the progress bar)."""
+
+    paid_units: int
+    total_units: int
+
+
+class UnitFinanceOut(CamelModel):
+    unit_id: uuid.UUID
+    unit_label: str  # "Ап. 7 · Вход А"
+    condominium_id: uuid.UUID
+    due_cents: int
+    overdue_months: int
+    months: list[MonthOut]  # the current month and unpaid older ones, newest first
+    last_payment: LastPaymentOut | None
+    collection: CollectionOut
+
+
+class MyFinanceOut(CamelModel):
+    units: list[UnitFinanceOut]
+
+
+class PaymentIn(CamelModel):
+    unit_id: uuid.UUID
+    charge_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    # Where the app runs (the site or the Android app); checked against the allowed list.
+    return_origin: str | None = Field(default=None, max_length=200)
+
+
+class CheckoutOut(CamelModel):
+    payment_id: uuid.UUID
+    checkout_url: str
+
+
+class PaymentOut(CamelModel):
+    id: uuid.UUID
+    status: PaymentStatus
+    amount_cents: int
+    unit_id: uuid.UUID
+    building_id: uuid.UUID
+    confirmed_at: datetime | None
+
+
+class CondominiumChoiceOut(CamelModel):
+    id: uuid.UUID
+    label: str  # "Цялата сграда" or "Вход Б"
+
+
+class CategoryTotalOut(CamelModel):
+    category: FeeCategory
+    charged_cents: int
+    collected_cents: int
+
+
+class UnpaidUnitOut(CamelModel):
+    unit_id: uuid.UUID
+    unit_number: str
+    unit_label: str
+    months: list[date]
+    due_cents: int
+
+
+class ManagementFinanceOut(CamelModel):
+    condominium_id: uuid.UUID
+    condominiums: list[CondominiumChoiceOut]  # every condominium I manage in this building
+    period: date
+    due_date: date | None
+    charged_cents: int
+    collected_cents: int
+    paid_units: int
+    total_units: int
+    categories: list[CategoryTotalOut]
+    unpaid: list[UnpaidUnitOut]
+    has_rules: bool
+    next_month: date
+    next_month_charged: bool
+
+
+class FundOut(CamelModel):
+    fund: str  # "REPAIR" (special purpose, FIN06) or "MAINTENANCE" (everything else)
+    balance_cents: int
+
+
+class MonthTotalOut(CamelModel):
+    period: date
+    charged_cents: int
+    collected_cents: int
+
+
+class HistoryOut(CamelModel):
+    funds: list[FundOut]
+    months: list[MonthTotalOut]
+
+
+class ReportOut(CamelModel):
+    period: date
+    charged_cents: int
+    collected_cents: int
+    categories: list[CategoryTotalOut]
+    periods: list[date]  # months that have charges, for the month picker

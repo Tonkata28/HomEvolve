@@ -80,13 +80,35 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     return await rawRequest<T>(method, path, body, accessToken);
   } catch (error) {
     const expired =
-      error instanceof ApiRequestError && error.code === ErrorCode.UNAUTHENTICATED && accessToken !== null;
+      error instanceof ApiRequestError &&
+      error.code === ErrorCode.UNAUTHENTICATED &&
+      accessToken !== null;
     if (!expired) throw error;
 
     const session = await refreshSession();
     if (!session) throw error;
     return rawRequest<T>(method, path, body, session.accessToken);
   }
+}
+
+/** Downloads a file (e.g. the CSV report) with the same sign-in and token refresh as api(). */
+export async function apiFile(path: string): Promise<Blob> {
+  const send = async (token: string | null) => {
+    try {
+      return await fetch(`${config.apiUrl}${path}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    } catch {
+      throw new ApiRequestError(0, 'NETWORK');
+    }
+  };
+  let response = await send(accessToken);
+  if (response.status === 401 && accessToken !== null) {
+    const session = await refreshSession();
+    if (session) response = await send(session.accessToken);
+  }
+  if (!response.ok) throw new ApiRequestError(response.status, ErrorCode.INTERNAL);
+  return response.blob();
 }
 
 async function rawRequest<T>(
@@ -115,5 +137,9 @@ async function rawRequest<T>(
   }
 
   const errorBody = (await response.json().catch(() => null)) as ApiErrorBody | null;
-  throw new ApiRequestError(response.status, errorBody?.code ?? ErrorCode.INTERNAL, errorBody?.fields);
+  throw new ApiRequestError(
+    response.status,
+    errorBody?.code ?? ErrorCode.INTERNAL,
+    errorBody?.fields,
+  );
 }

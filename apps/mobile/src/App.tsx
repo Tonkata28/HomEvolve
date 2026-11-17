@@ -14,6 +14,10 @@ import { InviteScreen } from './features/buildings/create/InviteScreen';
 import { JoinCodeScreen } from './features/buildings/JoinCodeScreen';
 import { JoinRequestScreen } from './features/buildings/JoinRequestScreen';
 import { MyBuildingsScreen } from './features/buildings/MyBuildingsScreen';
+import { FeeRuleEditScreen, FeeRulesScreen } from './features/finance/FeeRulesScreens';
+import { HistoryScreen, ReportsScreen, UnpaidScreen } from './features/finance/FinanceSubScreens';
+import { FinanceScreen } from './features/finance/FinanceScreen';
+import { PaymentReturnScreen, PayScreen } from './features/finance/PaymentScreens';
 import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
 import {
@@ -216,6 +220,70 @@ export function App() {
         element={
           <SignedInOnly>
             <EntrancesScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance"
+        element={
+          <SignedInOnly>
+            <FinanceScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/pay"
+        element={
+          <SignedInOnly>
+            <PayScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/unpaid"
+        element={
+          <SignedInOnly>
+            <UnpaidScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/history"
+        element={
+          <SignedInOnly>
+            <HistoryScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/reports"
+        element={
+          <SignedInOnly>
+            <ReportsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/rules"
+        element={
+          <SignedInOnly>
+            <FeeRulesScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/rules/edit"
+        element={
+          <SignedInOnly>
+            <FeeRuleEditScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/payments/:paymentId"
+        element={
+          <SignedInOnly>
+            <PaymentReturnScreen />
           </SignedInOnly>
         }
       />

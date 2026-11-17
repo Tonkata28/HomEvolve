@@ -11,7 +11,15 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
-from app.buildings.models import JoinRequest, JoinRole, MemberRole, Membership, Ownership, Person
+from app.buildings.models import (
+    JoinRequest,
+    JoinRole,
+    MemberRole,
+    Membership,
+    Occupancy,
+    Ownership,
+    Person,
+)
 
 
 def person_for(db: DbSession, user: User) -> Person:
@@ -53,6 +61,27 @@ def owns_unit(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:
             )
         )
     )
+
+
+def lives_in(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:
+    """A tenant or a family member of the unit (not its owner)."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    Occupancy.unit_id == unit_id,
+                    Occupancy.ended_at.is_(None),
+                    Occupancy.person_id == Person.id,
+                    Person.user_id == user.id,
+                )
+            )
+        )
+    )
+
+
+def can_pay(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:
+    """Sees and pays the fees of a unit: its owner or someone who lives there."""
+    return owns_unit(db, user, unit_id) or lives_in(db, user, unit_id)
 
 
 def unit_has_registered_owner(db: DbSession, unit_id: uuid.UUID) -> bool:

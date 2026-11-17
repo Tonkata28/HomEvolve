@@ -1,5 +1,14 @@
-import { Building2, CreditCard, House, LucideIcon, MessageSquareText, MoreHorizontal, X } from 'lucide-react';
+import {
+  Building2,
+  CreditCard,
+  House,
+  LucideIcon,
+  MessageSquareText,
+  MoreHorizontal,
+  X,
+} from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { t } from '../strings/bg';
 
 export interface MoreItem {
@@ -13,7 +22,15 @@ export interface MoreItem {
  * up to four pills above the button, no dimmed background; the icon turns into X.
  * Sections that are not built yet are shown muted and cannot be pressed.
  */
-export function BottomNav({ more }: { more: MoreItem[] }) {
+export function BottomNav({
+  more,
+  buildingId,
+  active,
+}: {
+  more: MoreItem[];
+  buildingId: string;
+  active: 'home' | 'finance';
+}) {
   const [open, setOpen] = useState(false);
 
   // Closes on Escape, like any menu.
@@ -29,7 +46,12 @@ export function BottomNav({ more }: { more: MoreItem[] }) {
       {open && (
         <>
           {/* Tapping anywhere outside the pills closes the menu; the screen is not dimmed. */}
-          <button type="button" aria-label={t.home.moreClose} className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
+          <button
+            type="button"
+            aria-label={t.home.moreClose}
+            className="fixed inset-0 z-30 cursor-default"
+            onClick={() => setOpen(false)}
+          />
           <ul className="fixed right-[max(16px,calc((100vw-var(--app-max-width))/2+16px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3">
             {more.map((item) => (
               <li key={item.label}>
@@ -41,7 +63,10 @@ export function BottomNav({ more }: { more: MoreItem[] }) {
                   }}
                   className="type-body-strong flex h-[50px] w-[172px] items-center gap-3 rounded-pill bg-surface pr-5 pl-2 text-text shadow-speed-dial"
                 >
-                  <span className="flex size-9 items-center justify-center rounded-pill bg-action-soft text-action" aria-hidden="true">
+                  <span
+                    className="flex size-9 items-center justify-center rounded-pill bg-action-soft text-action"
+                    aria-hidden="true"
+                  >
                     <item.icon size={18} strokeWidth={1.8} />
                   </span>
                   {item.label}
@@ -58,16 +83,22 @@ export function BottomNav({ more }: { more: MoreItem[] }) {
       >
         <div className="relative flex h-[66px] items-end justify-between rounded-xl bg-surface px-2 pb-2 shadow-bottom-bar">
           <NavItem icon={<Building2 size={22} strokeWidth={1.6} />} label={t.home.nav.building} />
-          <NavItem icon={<CreditCard size={22} strokeWidth={1.6} />} label={t.home.nav.finance} />
-          <div className="flex w-16 flex-col items-center">
-            <span className="-mt-7 flex size-[52px] items-center justify-center rounded-pill bg-action-soft text-action ring-4 ring-surface" aria-hidden="true">
-              <House size={24} strokeWidth={1.7} />
-            </span>
-            <span className="type-micro mt-1 text-action" aria-current="page">
-              {t.home.nav.home}
-            </span>
-          </div>
-          <NavItem icon={<MessageSquareText size={22} strokeWidth={1.6} />} label={t.home.nav.community} />
+          <Tab
+            to={`/buildings/${buildingId}/finance`}
+            active={active === 'finance'}
+            icon={(size) => <CreditCard size={size} strokeWidth={1.7} />}
+            label={t.home.nav.finance}
+          />
+          <Tab
+            to={`/buildings/${buildingId}`}
+            active={active === 'home'}
+            icon={(size) => <House size={size} strokeWidth={1.7} />}
+            label={t.home.nav.home}
+          />
+          <NavItem
+            icon={<MessageSquareText size={22} strokeWidth={1.6} />}
+            label={t.home.nav.community}
+          />
           <button
             type="button"
             aria-expanded={open}
@@ -90,10 +121,47 @@ export function BottomNav({ more }: { more: MoreItem[] }) {
   );
 }
 
+/** A working section. The current one is lifted into a circle above the bar (Figma 706:2408). */
+function Tab({
+  to,
+  active,
+  icon,
+  label,
+}: {
+  to: string;
+  active: boolean;
+  icon: (size: number) => ReactNode;
+  label: string;
+}) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className="flex w-16 flex-col items-center text-action"
+    >
+      {active ? (
+        <span
+          className="-mt-7 flex size-[52px] items-center justify-center rounded-pill bg-action-soft ring-4 ring-surface"
+          aria-hidden="true"
+        >
+          {icon(24)}
+        </span>
+      ) : (
+        <span aria-hidden="true">{icon(22)}</span>
+      )}
+      <span className="type-micro mt-1">{label}</span>
+    </Link>
+  );
+}
+
 /** A section that comes later: visible, so the app's shape is clear, but not pressable. */
 function NavItem({ icon, label }: { icon: ReactNode; label: string }) {
   return (
-    <span className="flex w-16 flex-col items-center text-text-muted opacity-50" aria-disabled="true" title={t.home.soon}>
+    <span
+      className="flex w-16 flex-col items-center text-text-muted opacity-50"
+      aria-disabled="true"
+      title={t.home.soon}
+    >
       {icon}
       <span className="type-micro mt-1">{label}</span>
     </span>

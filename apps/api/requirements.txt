@@ -15,8 +15,12 @@ argon2-cffi==25.1.0
     # via homevolve-api
 argon2-cffi-bindings==26.2.0
     # via argon2-cffi
+certifi==2026.10.23
+    # via requests
 cffi==2.1.1
     # via argon2-cffi-bindings
+charset-normalizer==3.5.2
+    # via requests
 click==8.5.1
     # via uvicorn
 dnspython==2.9.2
@@ -33,6 +37,7 @@ idna==3.20
     # via
     #   anyio
     #   email-validator
+    #   requests
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
@@ -62,12 +67,16 @@ python-dotenv==1.2.4
     #   uvicorn
 pyyaml==6.0.3
     # via uvicorn
+requests==2.34.2
+    # via stripe
 sqlalchemy==2.1.8
     # via
     #   alembic
     #   homevolve-api
 starlette==1.10.0
     # via fastapi
+stripe==17.0.0
+    # via homevolve-api
 typing-extensions==4.16.0
     # via
     #   alembic
@@ -78,6 +87,7 @@ typing-extensions==4.16.0
     #   pydantic-core
     #   pydantic-settings
     #   sqlalchemy
+    #   stripe
     #   typing-inspection
 typing-inspection==0.4.5
     # via
@@ -86,6 +96,8 @@ typing-inspection==0.4.5
     #   pydantic-settings
 tzdata==2026.6 ; sys_platform == 'win32'
     # via psycopg
+urllib3==2.8.0
+    # via requests
 uvicorn==0.54.0
     # via homevolve-api
 uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'

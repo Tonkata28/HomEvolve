@@ -13,6 +13,9 @@ Test accounts (password for all: DEMO_PASSWORD below):
     bez.sgrada@example.com   registered, no building yet
 """
 
+import uuid
+from datetime import date, timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
@@ -34,6 +37,17 @@ from app.buildings.models import (
 )
 from app.buildings.setup import create_structure, find_unit, make_manager
 from app.db import get_session_factory, utcnow
+from app.finance.charges import generate_month, this_month, units_of
+from app.finance.models import (
+    Charge,
+    FeeBasis,
+    FeeCategory,
+    FeeRule,
+    Payment,
+    PaymentAllocation,
+    PaymentStatus,
+)
+from app.finance.payments import settle
 
 DEMO_PASSWORD = "HomEvolve-Demo-2026"  # noqa: S105  (public demo accounts, synthetic data only)
 
@@ -137,10 +151,77 @@ def seed(db: DbSession) -> bool:
     return True
 
 
+DEMO_FEES = (
+    (FeeCategory.CLEANING, 500),
+    (FeeCategory.ELECTRICITY, 500),
+    (FeeCategory.ELEVATOR, 800),
+    (FeeCategory.MANAGEMENT, 1200),
+    (FeeCategory.REPAIR_FUND, 1500),
+)
+
+
+def seed_finance(db: DbSession) -> bool:
+    """Fees from last month for the demo buildings, with some apartments already paid.
+
+    Separate from `seed`, so databases created before the finance module get it too.
+    """
+    izgrev = db.scalar(select(Condominium).where(Condominium.join_code == "IZGREV55"))
+    lipite_b = db.scalar(select(Condominium).where(Condominium.join_code == "LIPITEB7"))
+    if izgrev is None or db.scalar(select(FeeRule.id).where(FeeRule.condominium_id == izgrev.id)):
+        return False
+    last_month = (this_month() - timedelta(days=1)).replace(day=1)
+    for condominium in (izgrev, lipite_b):
+        if condominium is None:
+            continue
+        for category, cents in DEMO_FEES:
+            db.add(
+                FeeRule(
+                    condominium_id=condominium.id,
+                    category=category,
+                    basis=FeeBasis.PER_UNIT,
+                    amount_cents=cents,
+                    due_day=10,
+                    starts=last_month,
+                )
+            )
+        db.flush()
+        for month in (last_month, this_month()):
+            generate_month(db, condominium.id, month)
+        db.flush()
+        # Most apartments paid last month; the first two still owe it (they show as "не са платили").
+        for unit in units_of(db, condominium.id)[2:]:
+            _demo_payment(db, unit.id, last_month)
+    db.commit()
+    return True
+
+
+def _demo_payment(db: DbSession, unit_id: uuid.UUID, month: date) -> None:
+    """A finished card payment, as if made through the app (the journal gets it too)."""
+    charges = db.scalars(select(Charge).where(Charge.unit_id == unit_id, Charge.period == month)).all()
+    payment = Payment(
+        unit_id=unit_id,
+        amount_cents=sum(c.amount_cents for c in charges),
+        status=PaymentStatus.CREATED,
+        provider="seed",
+        provider_ref=f"seed_{unit_id}_{month:%Y%m}",
+    )
+    db.add(payment)
+    db.flush()
+    for charge in charges:
+        db.add(
+            PaymentAllocation(payment_id=payment.id, charge_id=charge.id, amount_cents=charge.amount_cents)
+        )
+    db.flush()
+    settle(db, payment.provider_ref, "paid")
+
+
 def main() -> None:
     with get_session_factory()() as db:
         created = seed(db)
+        fees = seed_finance(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
+    if fees:
+        print("Demo fees created.")
 
 
 if __name__ == "__main__":

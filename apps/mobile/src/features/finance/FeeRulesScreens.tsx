@@ -1,0 +1,311 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight, Plus } from 'lucide-react';
+import { FormEvent, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { AppLayout } from '../../components/AppLayout';
+import { Button } from '../../components/Button';
+import { FormMessage } from '../../components/FormMessage';
+import { TextField } from '../../components/TextField';
+import { ApiRequestError } from '../../lib/api-client';
+import { errorMessage } from '../../lib/error-message';
+import { t } from '../../strings/bg';
+import { BackButton, Group } from '../home/HelpScreen';
+import {
+  CATEGORIES,
+  currentMonth,
+  euro,
+  FeeBasis,
+  FeeCategory,
+  FeeRule,
+  fetchRules,
+  financeKey,
+  monthName,
+  parseEuro,
+  saveRule,
+  stopRule,
+} from './finance-api';
+
+/**
+ * "Правила за разпределение": the fees of a condominium. No Figma frame yet; it follows the
+ * card-and-row grammar of the other management screens. Reached from 740:1204.
+ */
+export function FeeRulesScreen() {
+  const { buildingId = '' } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const condominiumId = params.get('condominium') ?? '';
+  const rules = useQuery({
+    queryKey: rulesKey(condominiumId),
+    queryFn: () => fetchRules(condominiumId),
+  });
+  const base = `/buildings/${buildingId}/finance/rules`;
+
+  return (
+    <AppLayout
+      leading={
+        <BackButton onClick={() => navigate(`/buildings/${buildingId}/finance?view=management`)} />
+      }
+      title={t.finance.rules}
+      description={t.finance.rulesHint}
+    >
+      {rules.isError && <FormMessage kind="error">{errorMessage(rules.error)}</FormMessage>}
+      {rules.data && rules.data.length > 0 && (
+        <Group title={t.finance.category}>
+          {rules.data.map((rule) => (
+            <li key={rule.id}>
+              <Link
+                to={`${base}/edit?condominium=${condominiumId}&rule=${rule.id}`}
+                className="flex items-center gap-3 py-3.5"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="type-body-strong block text-text">
+                    {t.finance.categories[rule.category]}
+                  </span>
+                  <span className="type-caption block text-text-muted">{describe(rule)}</span>
+                </span>
+                <ChevronRight
+                  size={18}
+                  strokeWidth={2}
+                  className="text-text-muted"
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+        </Group>
+      )}
+      {rules.data && rules.data.length === 0 && (
+        <p className="type-body mb-5 text-text-muted">{t.finance.noRulesHint}</p>
+      )}
+      <Link to={`${base}/edit?condominium=${condominiumId}`} className="mt-auto">
+        <Button tabIndex={-1}>
+          <Plus size={20} aria-hidden="true" />
+          {t.finance.addRule}
+        </Button>
+      </Link>
+    </AppLayout>
+  );
+}
+
+/** Adding a category, or a new version of one (the old version ends where the new one starts). */
+export function FeeRuleEditScreen() {
+  const { buildingId = '' } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const condominiumId = params.get('condominium') ?? '';
+  const ruleId = params.get('rule');
+  const rules = useQuery({
+    queryKey: rulesKey(condominiumId),
+    queryFn: () => fetchRules(condominiumId),
+  });
+  const existing = rules.data?.find((rule) => rule.id === ruleId);
+  const back = () =>
+    navigate(`/buildings/${buildingId}/finance/rules?condominium=${condominiumId}`);
+
+  if (ruleId && !existing) {
+    return (
+      <AppLayout leading={<BackButton onClick={back} />} title={t.finance.editRule}>
+        {rules.isError ? (
+          <FormMessage kind="error">{errorMessage(rules.error)}</FormMessage>
+        ) : (
+          <p className="type-body text-text-muted">{t.common.loading}</p>
+        )}
+      </AppLayout>
+    );
+  }
+  return (
+    <RuleForm
+      key={existing?.id ?? 'new'}
+      rule={existing}
+      onBack={back}
+      onSaved={() => {
+        queryClient.invalidateQueries({ queryKey: financeKey(buildingId) });
+        queryClient.invalidateQueries({ queryKey: rulesKey(condominiumId) });
+        back();
+      }}
+      condominiumId={condominiumId}
+    />
+  );
+}
+
+function RuleForm({
+  rule,
+  condominiumId,
+  onBack,
+  onSaved,
+}: {
+  rule: FeeRule | undefined;
+  condominiumId: string;
+  onBack: () => void;
+  onSaved: () => void;
+}) {
+  const [category, setCategory] = useState<FeeCategory>(rule?.category ?? 'CLEANING');
+  const [basis, setBasis] = useState<FeeBasis>(rule?.basis ?? 'PER_UNIT');
+  const [amount, setAmount] = useState(
+    rule ? (rule.amountCents / 100).toFixed(2).replace('.', ',') : '',
+  );
+  const [dueDay, setDueDay] = useState(String(rule?.dueDay ?? 10));
+  const months = nextMonths(3);
+  const [starts, setStarts] = useState(months[rule ? 1 : 0]!);
+  const [checked, setChecked] = useState(false);
+  const cents = parseEuro(amount);
+  const day = Number(dueDay);
+  const dayValid = Number.isInteger(day) && day >= 1 && day <= 28;
+
+  const save = useMutation({
+    mutationFn: () =>
+      saveRule(condominiumId, { category, basis, amountCents: cents!, dueDay: day, starts }),
+    onSuccess: onSaved,
+  });
+  const stop = useMutation({ mutationFn: () => stopRule(rule!.id), onSuccess: onSaved });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setChecked(true);
+    if (cents && cents > 0 && dayValid) save.mutate();
+  }
+
+  const error = save.error ?? stop.error;
+  return (
+    <AppLayout
+      leading={<BackButton onClick={onBack} />}
+      title={rule ? t.finance.editRule : t.finance.newRule}
+    >
+      <form noValidate onSubmit={submit} className="flex flex-1 flex-col gap-5">
+        <fieldset>
+          <legend className="type-label mb-2 text-text">{t.finance.category}</legend>
+          <div className="flex flex-wrap gap-2">
+            {CATEGORIES.map((value) => (
+              <Chip
+                key={value}
+                selected={category === value}
+                disabled={Boolean(rule)}
+                onClick={() => setCategory(value)}
+              >
+                {t.finance.categories[value]}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="type-label mb-2 text-text">{t.finance.basis}</legend>
+          <div className="flex rounded-pill bg-action-soft p-1">
+            {(['PER_UNIT', 'SPLIT_EQUALLY'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={basis === value}
+                onClick={() => setBasis(value)}
+                className={`type-caption-strong h-[34px] flex-1 rounded-pill ${basis === value ? 'bg-surface text-text' : 'text-action'}`}
+              >
+                {t.finance.bases[value]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <TextField
+          label={t.finance.amount}
+          inputMode="decimal"
+          placeholder={t.finance.amountPlaceholder}
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          error={checked && !(cents && cents > 0) ? t.finance.amountInvalid : undefined}
+        />
+        <TextField
+          label={t.finance.dueDayLabel}
+          inputMode="numeric"
+          value={dueDay}
+          onChange={(event) => setDueDay(event.target.value.replace(/\D/g, '').slice(0, 2))}
+          error={checked && !dayValid ? t.finance.dueDayInvalid : undefined}
+        />
+        <label className="flex flex-col gap-2">
+          <span className="type-label text-text">{t.finance.startsLabel}</span>
+          <select
+            value={starts}
+            onChange={(event) => setStarts(event.target.value)}
+            className="type-input h-(--control-height) rounded-md border border-border-strong bg-surface px-4 text-text"
+          >
+            {months.map((month) => (
+              <option key={month} value={month}>
+                {monthName(month, true)} {month.slice(0, 4)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {error ? <FormMessage kind="error">{fieldMessage(error)}</FormMessage> : null}
+        <div className="mt-auto flex flex-col gap-3">
+          <Button type="submit" loading={save.isPending}>
+            {t.finance.save}
+          </Button>
+          {rule && (
+            <Button
+              variant="secondary"
+              className="text-danger"
+              loading={stop.isPending}
+              onClick={() => window.confirm(t.finance.stopConfirm) && stop.mutate()}
+            >
+              {t.finance.stop}
+            </Button>
+          )}
+        </div>
+      </form>
+    </AppLayout>
+  );
+}
+
+function Chip({
+  selected,
+  disabled,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      disabled={disabled && !selected}
+      onClick={onClick}
+      className={`type-caption-strong h-8 rounded-pill px-3 disabled:opacity-40 ${selected ? 'bg-action text-action-text' : 'bg-surface text-action'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const rulesKey = (condominiumId: string) => ['fee-rules', condominiumId] as const;
+
+function describe(rule: FeeRule): string {
+  const amount = euro(rule.amountCents);
+  const parts = [
+    rule.basis === 'PER_UNIT' ? t.finance.perUnit(amount) : t.finance.splitTotal(amount),
+    t.finance.fromMonth(`${monthName(rule.starts)} ${rule.starts.slice(0, 4)}`),
+  ];
+  if (rule.ends) {
+    const last = new Date(Number(rule.ends.slice(0, 4)), Number(rule.ends.slice(5, 7)) - 2, 1);
+    parts.push(t.finance.untilMonth(t.home.months[last.getMonth()]!));
+  }
+  parts.push(t.finance.dueDay(rule.dueDay));
+  return parts.join(' · ');
+}
+
+/** This month and the next ones, as "YYYY-MM-01". The server refuses a month that is already charged. */
+function nextMonths(count: number): string[] {
+  const [year, month] = currentMonth().split('-').map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(year!, month! - 1 + i, 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+}
+
+function fieldMessage(error: unknown): string {
+  if (error instanceof ApiRequestError && Object.keys(error.fields).length) {
+    return Object.values(error.fields)[0]!;
+  }
+  return errorMessage(error);
+}

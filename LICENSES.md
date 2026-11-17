@@ -10,6 +10,7 @@
 | Python, uv, Ruff | свободни (PSF / MIT / Apache 2.0) |
 | Android Studio, Android SDK | безплатни, условия на Google |
 | Figma | безплатен план |
+| Stripe | платежна услуга (Checkout); засега в тестов режим, без реални пари. Условия на Stripe |
 | Claude Code (Anthropic) | AI помощник за писане на код; решенията, прегледът и тестването са на авторите (`docs/decisions.md`). Условия на Anthropic |
 | Codex (OpenAI) | AI помощник за писане на код (първата версия на екрана „Профил“); прегледан и преработен от авторите. Условия на OpenAI |
 | ChatGPT (OpenAI) | генериране на снимката за фона (виж „Ресурси“). Условия на OpenAI |
@@ -30,6 +31,7 @@
 | FastAPI, Starlette, Uvicorn | сървър | MIT / BSD-3-Clause |
 | Pydantic, pydantic-settings, email-validator | проверка на данни и настройки | MIT / Unlicense |
 | SQLAlchemy, Alembic, psycopg | достъп до базата и миграции | MIT / LGPL-3.0 |
+| stripe (Python) | връзка със Stripe за плащанията | MIT |
 | argon2-cffi | хеширане на пароли | MIT |
 | PyJWT | токени за достъп | MIT |
 | pytest, httpx, Vitest, Playwright | тестове | MIT / BSD-3-Clause / Apache 2.0 |

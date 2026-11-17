@@ -7,6 +7,8 @@ Run locally:  uv run uvicorn app.main:app --reload --port 3000
 """
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -17,8 +19,10 @@ from sqlalchemy.orm import Session as DbSession
 from app.auth.router import router as auth_router
 from app.buildings.router import router as buildings_router
 from app.config import get_settings
-from app.db import get_db
+from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
+from app.finance.charges import generate_current_month
+from app.finance.router import router as finance_router
 from app.profile.router import router as profile_router
 from app.rate_limit import DEFAULT_LIMIT, check
 
@@ -45,6 +49,18 @@ def health(db: Annotated[DbSession, Depends(get_db)]) -> dict[str, str]:
     return {"status": "ok"}
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """On start-up: charge the current month (FIN03). Safe to repeat; a failure must not stop the API."""
+    if get_settings().app_env != "test":
+        try:
+            with get_session_factory()() as db:
+                generate_current_month(db)
+        except Exception:
+            logging.getLogger("homevolve").exception("Monthly charges failed at start-up")
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     # The interactive API documentation is handy locally but not published in production.
@@ -54,6 +70,7 @@ def create_app() -> FastAPI:
         docs_url="/api/docs" if docs else None,
         redoc_url=None,
         openapi_url="/api/openapi.json" if docs else None,
+        lifespan=lifespan,
     )
     install_error_handlers(app)
 
@@ -84,6 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     app.include_router(profile_router, prefix="/api")
     app.include_router(buildings_router, prefix="/api")
+    app.include_router(finance_router, prefix="/api")
     return app
 
 

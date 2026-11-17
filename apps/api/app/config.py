@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Browser test suites sign in many times a minute; they may switch the limiter off.
     # Ignored in production no matter what (see rate_limit.py).
     rate_limit_disabled: bool = False
+    # Stripe (payments). Test keys (sk_test_…) take test cards only and move no real money.
+    # Without a key, development and tests use a stand-in that pays at once; production refuses.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
 
     @field_validator("database_url")
     @classmethod

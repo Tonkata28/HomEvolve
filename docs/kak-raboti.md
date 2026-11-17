@@ -42,6 +42,7 @@
 | `app/rate_limit.py` | Колко заявки на минута може да прати един адрес (120 общо, 10 за вход и кодове) |
 | `app/auth/` | Модулът за профили. `models.py` (таблици), `schemas.py` (проверка на входа), `service.py` (логиката), `sessions.py` (токени), `router.py` (адресите) |
 | `app/profile/` | Профилът: смяна на име, имейл (с код по имейл), телефон и парола; настройки на известията по сграда. Същото деление: `models.py`, `schemas.py`, `service.py`, `router.py` |
+| `app/finance/` | Такси, месечни начисления, плащания през Stripe и журнал. `charges.py` (правила и начисляване), `payments.py` (Stripe), `reports.py` (екраните и отчетите), `labels.py` (текстове за Stripe и CSV) |
 | `app/buildings/` | Сгради, входове, апартаменти, хора и заявки за присъединяване. `access.py` решава кой какво може в коя сграда |
 | `app/seed.py` | Тестовите сгради и акаунти (`pnpm db:seed`); списъкът е в README |
 | `app/mail/` | Изпращане на имейли и текстовете им |
@@ -144,6 +145,7 @@ pnpm --filter @homevolve/mobile android:sync
 | Базата | PostgreSQL в облака (`DATABASE_URL` в Render) | — |
 
 - **CORS** е списъкът `CORS_ORIGINS` на сървъра: кои сайтове браузърът има право да пуска към API-то. Сайтът и Android приложението (`https://localhost`) трябва да са в него.
+- **Плащанията** минават през Stripe Checkout: приложението отваря страницата на Stripe, а Stripe връща човека на `/payments/<id>`. Ключовете са `STRIPE_SECRET_KEY` и `STRIPE_WEBHOOK_SECRET` в Render. Webhook-ът в Stripe сочи към `https://homevolve.onrender.com/api/payments/stripe-webhook` и слуша `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` и `checkout.session.async_payment_failed`. Тестова карта: `4242 4242 4242 4242`, произволна бъдеща дата и CVC.
 - **Безплатният план на Render** заспива след 15 минути без заявки. Първото отваряне след това чака 30–60 секунди.
 
 ## 7. Проверките
