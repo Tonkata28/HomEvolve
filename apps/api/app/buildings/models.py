@@ -111,6 +111,8 @@ class Condominium(Base):
     status: Mapped[CondominiumStatus] = mapped_column(Enum(CondominiumStatus, name="CondominiumStatus"))
     # Residents type this to find the building. Many uses; every request still needs approval.
     join_code: Mapped[str] = mapped_column(String, unique=True)
+    # The last cash receipt number given out; the next receipt takes this + 1 (no gaps, FIN10).
+    last_receipt_number: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = _created_at()
 
     building: Mapped[Building] = relationship()

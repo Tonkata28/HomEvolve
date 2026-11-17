@@ -72,6 +72,8 @@ export interface ManagementFinance {
   hasRules: boolean;
   nextMonth: string;
   nextMonthCharged: boolean;
+  cashBalanceCents: number;
+  awaitingController: number;
 }
 
 export interface History {
@@ -84,6 +86,8 @@ export interface Report {
   chargedCents: number;
   collectedCents: number;
   categories: CategoryTotal[];
+  expensesCents: number;
+  expenses: { category: FeeCategory; amountCents: number }[];
   periods: string[];
 }
 
@@ -152,6 +156,8 @@ export const fetchPayment = (paymentId: string) =>
 
 /** 6867 → "68,67 €" (Bulgarian format: comma, space before the sign, thin groups). */
 export function euro(cents: number): string {
+  // A real minus sign (−), as in the cash book design, not a hyphen.
+  if (cents < 0) return `−${euro(-cents)}`;
   return `${(cents / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 

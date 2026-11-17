@@ -1,4 +1,5 @@
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
+import { expectNoHorizontalOverflow, newBuilding, shot, signInWith } from './finance-helpers';
 import { MailCatcher } from './mail-catcher';
 
 /**
@@ -7,66 +8,10 @@ import { MailCatcher } from './mail-catcher';
  * which returns at once as paid, so the whole flow runs locally. Every run builds a fresh building.
  */
 
-const API = 'http://localhost:3000/api';
-const PASSWORD = 'finance-test-password';
 const mail = new MailCatcher();
 
 test.beforeAll(() => mail.start());
 test.afterAll(() => mail.stop());
-
-async function shot(page: Page, name: string): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
-}
-
-async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-}
-
-/** A new manager who owns apartment 1 in a new building of four apartments. */
-async function newBuilding(
-  request: APIRequestContext,
-): Promise<{ buildingId: string; refreshToken: string }> {
-  const email = `finance-${test.info().project.name}-${Date.now()}@example.com`;
-  await request.post(`${API}/auth/register`, {
-    data: { fullName: 'Мария Касиерова', email, password: PASSWORD, acceptedTerms: true },
-  });
-  const message = await mail.waitFor(email, 'Потвърди');
-  const token = decodeURIComponent(message.text.match(/token=([\w%-]+)/)?.[1] ?? '');
-  const session = await (
-    await request.post(`${API}/auth/verify-email`, { data: { token } })
-  ).json();
-  const created = await request.post(`${API}/buildings`, {
-    headers: { Authorization: `Bearer ${session.accessToken}` },
-    data: {
-      name: 'Блок „Финанси“',
-      city: 'София',
-      address: 'ул. Касата 4',
-      managementMode: 'TOGETHER',
-      entrances: [
-        {
-          name: 'А',
-          floors: 2,
-          units: ['1', '2', '3', '4'].map((number, i) => ({
-            number,
-            floor: Math.floor(i / 2) + 1,
-          })),
-        },
-      ],
-      myUnit: { entrance: 'А', number: '1' },
-      bankAccount: { holder: 'ЕС ул. Касата 4', iban: 'BG80BNBG96611020345678', bankName: 'ОББ' },
-    },
-  });
-  expect(created.status()).toBe(201);
-  // A sign-in of its own for the browser: the refresh token above was already used once.
-  const login = await (
-    await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } })
-  ).json();
-  return { buildingId: (await created.json()).buildingId, refreshToken: login.refreshToken };
-}
 
 async function addRule(page: Page, category: string, basis: string, amount: string): Promise<void> {
   await page.getByRole('button', { name: 'Добави перо' }).click();
@@ -82,11 +27,8 @@ test('a manager sets the fees and pays for their apartment in two parts', async 
   page,
   request,
 }) => {
-  const { buildingId, refreshToken } = await newBuilding(request);
-  await page.addInitScript((token: string) => {
-    if (!localStorage.getItem('homevolve.refreshToken'))
-      localStorage.setItem('homevolve.refreshToken', token);
-  }, refreshToken);
+  const { buildingId, refreshToken } = await newBuilding(request, mail, 'finance');
+  await signInWith(page, refreshToken);
 
   // Management view: no fees yet.
   await page.goto(`/buildings/${buildingId}/finance?view=management`);

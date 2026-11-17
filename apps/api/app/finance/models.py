@@ -52,6 +52,7 @@ class PaymentStatus(enum.StrEnum):
 class JournalKind(enum.StrEnum):
     CHARGE = "CHARGE"
     PAYMENT = "PAYMENT"
+    REVERSAL = "REVERSAL"  # a cancelled cash receipt: the charges it paid are owed again
 
 
 class FeeRule(Base):

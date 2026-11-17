@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import stripe
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
@@ -232,22 +232,27 @@ def settle(db: DbSession, ref: str, outcome: Outcome) -> None:
     if outcome == "failed":
         payment.status = PaymentStatus.FAILED
     else:
-        payment.status = PaymentStatus.CONFIRMED
-        payment.confirmed_at = utcnow()
-        for allocation in payment.allocations:
-            charge = allocation.charge
-            db.add(
-                JournalEntry(
-                    condominium_id=charge.condominium_id,
-                    unit_id=payment.unit_id,
-                    kind=JournalKind.PAYMENT,
-                    category=charge.category,
-                    amount_cents=allocation.amount_cents,
-                    charge_id=charge.id,
-                    payment_id=payment.id,
-                )
-            )
+        confirm(db, payment)
     db.commit()
+
+
+def confirm(db: DbSession, payment: Payment) -> None:
+    """Marks a payment confirmed and writes each covered charge into the journal. Does not commit."""
+    payment.status = PaymentStatus.CONFIRMED
+    payment.confirmed_at = utcnow()
+    for allocation in payment.allocations:
+        charge = allocation.charge
+        db.add(
+            JournalEntry(
+                condominium_id=charge.condominium_id,
+                unit_id=payment.unit_id,
+                kind=JournalKind.PAYMENT,
+                category=charge.category,
+                amount_cents=allocation.amount_cents,
+                charge_id=charge.id,
+                payment_id=payment.id,
+            )
+        )
 
 
 def paid_by_charge(db: DbSession, charge_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
@@ -257,10 +262,20 @@ def paid_by_charge(db: DbSession, charge_ids: list[uuid.UUID]) -> dict[uuid.UUID
     rows = db.execute(
         select(PaymentAllocation.charge_id, func.sum(PaymentAllocation.amount_cents))
         .join(Payment, Payment.id == PaymentAllocation.payment_id)
-        .where(PaymentAllocation.charge_id.in_(charge_ids), Payment.status == PaymentStatus.CONFIRMED)
+        .where(PaymentAllocation.charge_id.in_(charge_ids), counted())
         .group_by(PaymentAllocation.charge_id)
     ).all()
     return {charge_id: int(total) for charge_id, total in rows}
+
+
+def counted():
+    """Condition for payments that count: confirmed, and not a cash receipt that was reversed."""
+    from app.cash.models import CashReceipt, Reversal  # the cash module builds on this one
+
+    reversed_receipt = exists().where(
+        CashReceipt.payment_id == Payment.id, Reversal.receipt_id == CashReceipt.id
+    )
+    return (Payment.status == PaymentStatus.CONFIRMED) & ~reversed_receipt
 
 
 def _return_origin(requested: str | None) -> str:

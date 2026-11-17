@@ -20,13 +20,14 @@ from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import next_month, this_month, units_of
 from app.finance.labels import CATEGORY_NAMES, unit_label
-from app.finance.models import Charge, FeeCategory, FeeRule, Payment, PaymentStatus
-from app.finance.payments import paid_by_charge
+from app.finance.models import Charge, FeeCategory, FeeRule, Payment
+from app.finance.payments import counted, paid_by_charge
 from app.finance.schemas import (
     CategoryTotalOut,
     ChargeOut,
     CollectionOut,
     CondominiumChoiceOut,
+    ExpenseTotalOut,
     FundOut,
     HistoryOut,
     LastPaymentOut,
@@ -40,6 +41,24 @@ from app.finance.schemas import (
 )
 
 HISTORY_MONTHS = 6
+
+
+class _Cash:
+    """The cash module builds on this one, so it is imported only when first used (no import loop)."""
+
+    def __getattr__(self, name: str):
+        from app.cash import service
+
+        return getattr(service, name)
+
+
+cash = _Cash()
+
+
+def e_decided(db: DbSession, expense_id: uuid.UUID) -> bool:
+    from app.cash.models import ExpenseDecision
+
+    return bool(db.scalar(select(exists().where(ExpenseDecision.expense_id == expense_id))))
 
 
 def my_finance(db: DbSession, user: User, building_id: uuid.UUID) -> MyFinanceOut:
@@ -94,6 +113,10 @@ def management(
         ),
         next_month=next_month(month),
         next_month_charged=bool(_charges(db, condominium.id, next_month(month))),
+        cash_balance_cents=cash.cash_balance(db, condominium.id),
+        awaiting_controller=sum(
+            1 for e in cash.expenses_of(db, condominium.id) if e.needs_controller and not e_decided(db, e.id)
+        ),
     )
 
 
@@ -109,6 +132,11 @@ def history(db: DbSession, user: User, building_id: uuid.UUID, condominium_id: u
         funds["REPAIR" if charge.category == FeeCategory.REPAIR_FUND else "MAINTENANCE"] += collected
         by_month[charge.period][0] += charge.amount_cents
         by_month[charge.period][1] += collected
+    # FIN06: spending from the repair fund comes out of the repair fund only.
+    for expense in cash.expenses_of(db, condominium.id):
+        funds["REPAIR" if expense.category == FeeCategory.REPAIR_FUND else "MAINTENANCE"] -= (
+            expense.amount_cents
+        )
     months = sorted(by_month, reverse=True)[:HISTORY_MONTHS]
     return HistoryOut(
         funds=[FundOut(fund=name, balance_cents=total) for name, total in funds.items()],
@@ -135,11 +163,20 @@ def report(
     month = month or (periods[0] if periods else this_month())
     charges = _charges(db, condominium.id, month)
     totals = _category_totals(charges, paid_by_charge(db, [c.id for c in charges]))
+    spent: dict[FeeCategory, int] = defaultdict(int)
+    for expense in cash.expenses_of(db, condominium.id, month):
+        spent[expense.category] += expense.amount_cents
+    order = list(FeeCategory)
     return ReportOut(
         period=month,
         charged_cents=sum(t.charged_cents for t in totals),
         collected_cents=sum(t.collected_cents for t in totals),
         categories=totals,
+        expenses_cents=sum(spent.values()),
+        expenses=[
+            ExpenseTotalOut(category=c, amount_cents=a)
+            for c, a in sorted(spent.items(), key=lambda i: order.index(i[0]))
+        ],
         periods=periods,
     )
 
@@ -200,9 +237,7 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
         )
 
     last = db.scalar(
-        select(Payment)
-        .where(Payment.unit_id == unit.id, Payment.status == PaymentStatus.CONFIRMED)
-        .order_by(Payment.confirmed_at.desc())
+        select(Payment).where(Payment.unit_id == unit.id, counted()).order_by(Payment.confirmed_at.desc())
     )
     return UnitFinanceOut(
         unit_id=unit.id,

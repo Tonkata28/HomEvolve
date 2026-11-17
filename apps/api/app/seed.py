@@ -8,11 +8,12 @@ All names and addresses are invented. Running it again changes nothing.
 Test accounts (password for all: DEMO_PASSWORD below):
     upravitel@example.com    manager of „Липите“ entrance Б and of „Изгрев“, owner of ап. 7 in entrance А
     upravitel.a@example.com  manager of „Липите“ entrance А
-    sobstvenik@example.com   owner of ап. 12 in „Липите“ А and of ап. 3 in „Изгрев“
+    sobstvenik@example.com   owner of ап. 12 in „Липите“ А and of ап. 3 in „Изгрев“; „Изгрев“ cash controller
     naematel@example.com     tenant in ап. 3 in „Изгрев“; waiting for approval for ап. 5 in „Липите“ А
     bez.sgrada@example.com   registered, no building yet
 """
 
+import base64
 import uuid
 from datetime import date, timedelta
 
@@ -215,13 +216,94 @@ def _demo_payment(db: DbSession, unit_id: uuid.UUID, month: date) -> None:
     settle(db, payment.provider_ref, "paid")
 
 
+# A tiny but valid PDF, so the demo invoice opens in any viewer.
+DEMO_INVOICE = (
+    b"%PDF-1.4 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
+    b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj trailer<</Root 1 0 R>> %%EOF"
+)
+
+
+def seed_cash(db: DbSession) -> bool:
+    """The cash book of „Изгрев“: a receipt, an invoice, a craftsman without one, and a controller."""
+    from app.cash import service as cash
+    from app.cash.models import CashReceipt
+    from app.cash.schemas import ControllerIn, DocumentIn, ExpenseIn, IncomeIn
+
+    izgrev = db.scalar(select(Condominium).where(Condominium.join_code == "IZGREV55"))
+    maria = db.scalar(select(User).where(User.email == "upravitel@example.com"))
+    if (
+        izgrev is None
+        or maria is None
+        or db.scalar(select(CashReceipt.id).where(CashReceipt.condominium_id == izgrev.id))
+    ):
+        return False
+    # Калоян (ап. 1, no account) pays last month in cash.
+    unit = find_unit(db, izgrev, "А", "1")
+    owed = [
+        c.id for c in db.scalars(select(Charge).where(Charge.unit_id == unit.id)) if c.period < this_month()
+    ]
+    if owed:
+        cash.record_income(db, maria, izgrev.id, IncomeIn(unit_id=unit.id, charge_ids=owed))
+    invoice = cash.upload_document(
+        db,
+        maria,
+        izgrev.id,
+        DocumentIn(
+            filename="Фактура_0000004182.pdf",
+            content_type="application/pdf",
+            data=base64.b64encode(DEMO_INVOICE).decode(),
+        ),
+    )
+    today = utcnow().date()
+    cash.record_expense(
+        db,
+        maria,
+        izgrev.id,
+        ExpenseIn(
+            amount_cents=2400,
+            spent_on=today,
+            category=FeeCategory.MAINTENANCE,
+            supplier="Електро Сервиз ЕООД",
+            eik="204581337",
+            document_no="0000004182",
+            document_id=invoice.id,
+            description="Крушки за стълбището",
+        ),
+    )
+    cash.record_expense(
+        db,
+        maria,
+        izgrev.id,
+        ExpenseIn(
+            amount_cents=3500,
+            spent_on=today,
+            category=FeeCategory.MAINTENANCE,
+            supplier="Георги Колев · ел. техник",
+            description="Смяна на ключ в мазето",
+            no_document=True,
+            no_document_reason="Майстор без бележка",
+            craftsman_phone="0888123456",
+        ),
+    )
+    # Георги (owner of ап. 3) checks expenses without a document.
+    georgi = db.scalar(
+        select(Person).join(User, User.id == Person.user_id).where(User.email == "sobstvenik@example.com")
+    )
+    if georgi is not None:
+        cash.set_controller(db, maria, izgrev.id, ControllerIn(person_id=georgi.id))
+    return True
+
+
 def main() -> None:
     with get_session_factory()() as db:
         created = seed(db)
         fees = seed_finance(db)
+        cash = seed_cash(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
+    if cash:
+        print("Demo cash book created.")
 
 
 if __name__ == "__main__":

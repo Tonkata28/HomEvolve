@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.buildings.models import (
+    Entrance,
     JoinRequest,
     JoinRole,
     MemberRole,
@@ -19,6 +20,7 @@ from app.buildings.models import (
     Occupancy,
     Ownership,
     Person,
+    Unit,
 )
 
 
@@ -107,3 +109,54 @@ def can_decide(db: DbSession, user: User, request: JoinRequest) -> bool:
     if unit_has_registered_owner(db, request.unit_id):
         return owns_unit(db, user, request.unit_id)
     return is_manager(db, user, request.condominium_id)
+
+
+def is_controller(db: DbSession, user: User, condominium_id: uuid.UUID) -> bool:
+    """The owner chosen to check the manager's expenses without a document (FIN10)."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    Membership.condominium_id == condominium_id,
+                    Membership.role == MemberRole.CONTROLLER,
+                    Membership.ended_at.is_(None),
+                    Membership.person_id == Person.id,
+                    Person.user_id == user.id,
+                )
+            )
+        )
+    )
+
+
+def owns_in(db: DbSession, user: User, condominium_id: uuid.UUID) -> bool:
+    """Owns at least one unit in the condominium."""
+    return _linked_in(db, user, condominium_id, Ownership)
+
+
+def is_member(db: DbSession, user: User, condominium_id: uuid.UUID) -> bool:
+    """Anyone who belongs to the condominium: manager, controller, owner or resident."""
+    return (
+        is_manager(db, user, condominium_id)
+        or is_controller(db, user, condominium_id)
+        or _linked_in(db, user, condominium_id, Ownership)
+        or _linked_in(db, user, condominium_id, Occupancy)
+    )
+
+
+def _linked_in(
+    db: DbSession, user: User, condominium_id: uuid.UUID, table: type[Ownership] | type[Occupancy]
+) -> bool:
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    table.unit_id == Unit.id,
+                    Unit.entrance_id == Entrance.id,
+                    Entrance.condominium_id == condominium_id,
+                    table.ended_at.is_(None),
+                    table.person_id == Person.id,
+                    Person.user_id == user.id,
+                )
+            )
+        )
+    )

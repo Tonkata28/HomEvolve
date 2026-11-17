@@ -10,3 +10,11 @@ export function errorMessage(error: unknown): string {
   }
   return t.errors.unknown;
 }
+
+/** Like errorMessage, but a form error from the server ("Попълни …") is shown as it came. */
+export function fieldErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError && Object.keys(error.fields).length) {
+    return Object.values(error.fields)[0]!;
+  }
+  return errorMessage(error);
+}

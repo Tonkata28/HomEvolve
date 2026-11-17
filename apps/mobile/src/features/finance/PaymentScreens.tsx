@@ -127,9 +127,9 @@ export function PayScreen() {
   );
 }
 
-type Toggle = (ids: string[], on: boolean) => void;
+export type Toggle = (ids: string[], on: boolean) => void;
 
-function ItemizedMonth({
+export function ItemizedMonth({
   month,
   chosen,
   onToggle,
@@ -167,7 +167,7 @@ function ItemizedMonth({
   );
 }
 
-function WholeMonth({
+export function WholeMonth({
   month,
   chosen,
   onToggle,

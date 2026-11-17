@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import router as auth_router
 from app.buildings.router import router as buildings_router
+from app.cash.router import router as cash_router
 from app.config import get_settings
 from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
@@ -102,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(profile_router, prefix="/api")
     app.include_router(buildings_router, prefix="/api")
     app.include_router(finance_router, prefix="/api")
+    app.include_router(cash_router, prefix="/api")
     return app
 
 

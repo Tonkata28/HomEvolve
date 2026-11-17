@@ -14,6 +14,13 @@ import { InviteScreen } from './features/buildings/create/InviteScreen';
 import { JoinCodeScreen } from './features/buildings/JoinCodeScreen';
 import { JoinRequestScreen } from './features/buildings/JoinRequestScreen';
 import { MyBuildingsScreen } from './features/buildings/MyBuildingsScreen';
+import {
+  CashBookScreen,
+  CashExpenseScreen,
+  CashIncomeScreen,
+  ReceiptScreen,
+} from './features/finance/CashScreens';
+import { ControllerScreen, ExpenseScreen } from './features/finance/ExpenseScreens';
 import { FeeRuleEditScreen, FeeRulesScreen } from './features/finance/FeeRulesScreens';
 import { HistoryScreen, ReportsScreen, UnpaidScreen } from './features/finance/FinanceSubScreens';
 import { FinanceScreen } from './features/finance/FinanceScreen';
@@ -284,6 +291,54 @@ export function App() {
         element={
           <SignedInOnly>
             <PaymentReturnScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/cash"
+        element={
+          <SignedInOnly>
+            <CashBookScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/cash/income"
+        element={
+          <SignedInOnly>
+            <CashIncomeScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/cash/expense"
+        element={
+          <SignedInOnly>
+            <CashExpenseScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/cash/receipts/:receiptId"
+        element={
+          <SignedInOnly>
+            <ReceiptScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/expenses/:expenseId"
+        element={
+          <SignedInOnly>
+            <ExpenseScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/manage/controller"
+        element={
+          <SignedInOnly>
+            <ControllerScreen />
           </SignedInOnly>
         }
       />

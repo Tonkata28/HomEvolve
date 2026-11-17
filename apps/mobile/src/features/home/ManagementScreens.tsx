@@ -98,6 +98,20 @@ export function ManagementScreen() {
               />
             )}
           </Group>
+
+          <Group title={t.cash.book}>
+            {management.entrances
+              .filter((e, i, all) => e.managedByMe && all.findIndex((x) => x.condominiumId === e.condominiumId) === i)
+              .map((e) => (
+                <Row
+                  key={e.condominiumId}
+                  to={`/buildings/${buildingId}/manage/controller?condominium=${e.condominiumId}`}
+                  label={
+                    data.managementMode === 'TOGETHER' ? t.cash.controller : `${t.cash.controller} · Вход ${e.name}`
+                  }
+                />
+              ))}
+          </Group>
           {notice && <FormMessage kind="success">{notice}</FormMessage>}
         </>
       )}

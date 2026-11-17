@@ -18,7 +18,36 @@ import {
   financeKey,
   monthName,
 } from './finance-api';
+import { fetchExpenses } from './cash-api';
+import { ExpenseLink } from './ExpenseScreens';
 import { UnpaidRow } from './FinanceScreen';
+
+/** The month's expenses, open to every owner (FIN10). Each opens its document and can be disputed. */
+function MonthExpenses({
+  buildingId,
+  condominiumId,
+  month,
+}: {
+  buildingId: string;
+  condominiumId: string;
+  month: string;
+}) {
+  const query = useQuery({
+    queryKey: [...financeKey(buildingId), 'expenses', condominiumId, month],
+    queryFn: () => fetchExpenses(buildingId, condominiumId, month),
+  });
+  if (!query.data?.length) return null;
+  return (
+    <section className="rounded-xl bg-surface px-4 py-2">
+      <h2 className="type-body-strong py-2 text-text">{t.cash.monthExpenses}</h2>
+      <ul>
+        {query.data.map((row) => (
+          <ExpenseLink key={row.id} row={row} buildingId={buildingId} />
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function useIds() {
   const { buildingId = '' } = useParams();
@@ -185,10 +214,34 @@ export function ReportsScreen() {
             <p className="type-caption text-text-muted">
               {t.finance.collectedInBuilding(monthName(report.period))}
             </p>
-            <p className="type-display mt-1 text-action">
-              {euroShort(report.collectedCents).replace(' €', '')} /{' '}
-              {euroShort(report.chargedCents)}
-            </p>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p className="type-display text-action">
+                {euroShort(report.collectedCents).replace(' €', '')} /{' '}
+                {euroShort(report.chargedCents)}
+              </p>
+              {report.expensesCents > 0 && (
+                <span className="type-caption-strong rounded-pill bg-action-soft px-3 py-1 text-action">
+                  {t.cash.expensesBadge(euroShort(report.expensesCents))}
+                </span>
+              )}
+            </div>
+            <p className="type-caption-strong mt-4 text-action">{t.cash.expensesByCategory}</p>
+            {report.expenses.length === 0 ? (
+              <p className="type-body py-1.5 text-text-muted">{t.cash.noExpenses}</p>
+            ) : (
+              <ul className="mt-1">
+                {report.expenses.map((e) => (
+                  <li key={e.category} className="type-body flex justify-between py-1.5 text-text">
+                    <span>{t.finance.categories[e.category]}</span>
+                    <span>{euro(e.amountCents)}</span>
+                  </li>
+                ))}
+                <li className="type-body-strong flex justify-between pt-2 text-text">
+                  <span>{t.cash.expensesTotal}</span>
+                  <span>{euro(report.expensesCents)}</span>
+                </li>
+              </ul>
+            )}
             <p className="type-caption-strong mt-4 text-action">{t.finance.byCategory}</p>
             <ul className="mt-1">
               {report.categories.map((c) => (
@@ -199,6 +252,11 @@ export function ReportsScreen() {
               ))}
             </ul>
           </section>
+          <MonthExpenses
+            buildingId={buildingId}
+            condominiumId={condominiumId}
+            month={report.period}
+          />
           {asManager && (
             <button
               type="button"

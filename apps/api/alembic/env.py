@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from alembic import context
 from app.auth import models as _auth_models  # noqa: F401  (registers the tables)
 from app.buildings import models as _building_models  # noqa: F401
+from app.cash import models as _cash_models  # noqa: F401
 from app.config import get_settings
 from app.db import Base
 from app.finance import models as _finance_models  # noqa: F401

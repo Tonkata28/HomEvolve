@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, HelpCircle, ReceiptText, SlidersHorizontal } from 'lucide-react';
+import {
+  Banknote,
+  ChevronRight,
+  HelpCircle,
+  Minus,
+  Plus,
+  ReceiptText,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BottomNav, MoreItem } from '../../components/BottomNav';
@@ -10,6 +18,7 @@ import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { fetchHome, homeKey } from '../home/home-api';
+import { AwaitingCard } from './ExpenseScreens';
 import {
   currentMonth,
   dayMonth,
@@ -82,6 +91,9 @@ export function FinanceScreen() {
                 onChange={(value) => setParams({ view: value }, { replace: true })}
               />
             )}
+            <div className="mt-4">
+              <AwaitingCard buildingId={buildingId} />
+            </div>
             {view === 'personal' ? (
               <PersonalFinance buildingId={buildingId} />
             ) : (
@@ -408,6 +420,12 @@ function ManagementFinanceView({ buildingId }: { buildingId: string }) {
           </section>
         )}
 
+        <CashCard
+          to={`${base}/cash?${condo}`}
+          balance={data.cashBalanceCents}
+          awaiting={data.awaitingController}
+        />
+
         <h2 className="type-title-3 mt-1 text-text">{t.finance.notPaid}</h2>
         <section className="rounded-xl bg-surface px-4 py-2">
           {data.unpaid.length === 0 ? (
@@ -452,6 +470,46 @@ function ManagementFinanceView({ buildingId }: { buildingId: string }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** "Каса · в брой" with the two quick actions (Figma 740:1204). */
+function CashCard({ to, balance, awaiting }: { to: string; balance: number; awaiting: number }) {
+  const [path, query] = to.split('?');
+  return (
+    <section className="rounded-xl bg-surface p-3.5">
+      <div className="flex items-center gap-3">
+        <Link to={to} className="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
+            aria-hidden="true"
+          >
+            <Banknote size={22} strokeWidth={1.7} />
+          </span>
+          <span className="min-w-0">
+            <span className="type-caption block text-text-muted">{t.cash.card}</span>
+            <span className="type-body-strong block text-text">{euro(balance)}</span>
+          </span>
+        </Link>
+        <Link
+          to={`${path}/income?${query}`}
+          className="type-caption-strong flex h-9 items-center gap-1 rounded-pill bg-action-soft px-3 text-action"
+        >
+          <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+          {t.cash.income}
+        </Link>
+        <Link
+          to={`${path}/expense?${query}`}
+          className="type-caption-strong flex h-9 items-center gap-1 rounded-pill bg-action-soft px-3 text-action"
+        >
+          <Minus size={15} strokeWidth={2.4} aria-hidden="true" />
+          {t.cash.expense}
+        </Link>
+      </div>
+      {awaiting > 0 && (
+        <p className="type-caption mt-2 text-warning">{t.cash.awaitingCount(awaiting)}</p>
+      )}
+    </section>
   );
 }
 

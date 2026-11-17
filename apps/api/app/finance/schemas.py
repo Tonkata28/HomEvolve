@@ -142,6 +142,8 @@ class ManagementFinanceOut(CamelModel):
     has_rules: bool
     next_month: date
     next_month_charged: bool
+    cash_balance_cents: int
+    awaiting_controller: int  # expenses without a document waiting for the controller
 
 
 class FundOut(CamelModel):
@@ -160,9 +162,16 @@ class HistoryOut(CamelModel):
     months: list[MonthTotalOut]
 
 
+class ExpenseTotalOut(CamelModel):
+    category: FeeCategory
+    amount_cents: int
+
+
 class ReportOut(CamelModel):
     period: date
     charged_cents: int
     collected_cents: int
     categories: list[CategoryTotalOut]
+    expenses_cents: int
+    expenses: list[ExpenseTotalOut]  # by category; reversed expenses do not count
     periods: list[date]  # months that have charges, for the month picker
