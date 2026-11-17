@@ -19,6 +19,7 @@ from app.buildings.router import router as buildings_router
 from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError, error_response, install_error_handlers
+from app.profile.router import router as profile_router
 from app.rate_limit import DEFAULT_LIMIT, check
 
 logging.basicConfig(level=logging.INFO)
@@ -81,6 +82,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+    app.include_router(profile_router, prefix="/api")
+    app.include_router(profile_router, prefix="/api")
     app.include_router(buildings_router, prefix="/api")
     return app
 

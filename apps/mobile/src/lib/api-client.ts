@@ -35,6 +35,7 @@ export async function adoptSession(session: SessionDto): Promise<void> {
 }
 
 export async function dropSession(): Promise<void> {
+  window.sessionStorage.removeItem('profile-change');
   accessToken = null;
   await tokenStore.clear();
   sessionListener(null);

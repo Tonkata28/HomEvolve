@@ -139,6 +139,7 @@ def reset_password(db: DbSession, data: ResetPasswordIn) -> None:
         raise ApiError.token_invalid()
 
     user.password_hash = hash_password(data.new_password)
+    user.password_changed_at = utcnow()
     # Receiving the code proves control of the mailbox, which is what verification means.
     if user.email_verified_at is None:
         user.email_verified_at = utcnow()

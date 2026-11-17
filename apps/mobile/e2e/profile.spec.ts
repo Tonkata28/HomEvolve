@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test';
+import { MailCatcher } from './mail-catcher';
+
+const mail = new MailCatcher();
+const apiUrl = process.env.PROFILE_API_URL ?? 'http://localhost:3000';
+const password = 'profile-test-password';
+test.beforeAll(() => mail.start());
+test.afterAll(() => mail.stop());
+
+test('profile changes require proof and save through the real API', async ({ page, request }) => {
+  const email = `profile-${test.info().project.name}-${Date.now()}@example.com`;
+  const register = await request.post(`${apiUrl}/api/auth/register`, {
+    data: { fullName: 'Мария Иванова', email, password, acceptedTerms: true },
+  });
+  expect(register.status()).toBe(201);
+  const verification = await mail.waitFor(email, 'Потвърди');
+  const token = new URL(verification.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token');
+  const session = await request.post(`${apiUrl}/api/auth/verify-email`, {
+    data: { token },
+  });
+  expect(session.ok()).toBeTruthy();
+  const body = await session.json();
+  await page.addInitScript((refreshToken: string) => {
+    if (!localStorage.getItem('homevolve.refreshToken'))
+      localStorage.setItem('homevolve.refreshToken', refreshToken);
+  }, body.refreshToken);
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'Лични данни' })).toBeVisible();
+  await page.getByRole('button', { name: /Език/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Разбрах' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('link', { name: /^Име / }).click();
+  await page.getByLabel('Име и фамилия').fill('Мария Петрова');
+  await page.getByLabel('Текуща парола').fill('wrong');
+  await page.getByRole('button', { name: 'Изпрати код' }).click();
+  await expect(page.getByRole('alert')).toContainText('неправилна');
+  await page.getByLabel('Текуща парола').fill(password);
+  await page.getByRole('button', { name: 'Изпрати код' }).click();
+  await expect(page.getByRole('heading', { name: 'Въведи кода' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Потвърди' })).toBeDisabled();
+  const code = (await mail.waitFor(email, 'Код за промяна')).text.match(/\d{6}/)![0];
+  await page.getByLabel('Шестцифрен код').fill(code);
+  await page.getByRole('button', { name: 'Потвърди' }).click();
+  await expect(page.getByRole('heading', { name: 'Промяната е запазена' })).toBeVisible();
+  await page.getByRole('button', { name: 'Към профила' }).click();
+  await expect(page.getByRole('heading', { name: 'Мария Петрова', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Мария Петрова', exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('profile.png'), fullPage: true });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+});

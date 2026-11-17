@@ -28,7 +28,7 @@ class MailService:
         # Messages captured during automated tests.
         self.outbox: list[OutgoingMail] = []
 
-    def send(self, mail: OutgoingMail) -> None:
+    def send(self, mail: OutgoingMail, *, strict: bool = False) -> None:
         settings = get_settings()
         if settings.app_env == "test":
             self.outbox.append(mail)
@@ -52,6 +52,8 @@ class MailService:
                     server.login(settings.smtp_user, settings.smtp_password)
                 server.send_message(message)
         except (OSError, smtplib.SMTPException) as error:
+            if strict and settings.app_env == "production":
+                raise
             # A mail outage must not reveal anything to the caller or break registration;
             # the person can ask for the message again.
             logger.error('Could not send "%s": %s', mail.subject, error)

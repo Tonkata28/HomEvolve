@@ -1,3 +1,4 @@
+import { ProfileScreen, PasswordScreen, EditProfileScreen, VerifyProfileScreen, NotificationSettingsScreen } from './features/profile/ProfileScreens';
 import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './features/auth/auth-context';
@@ -44,6 +45,11 @@ export function App() {
       <Route path="/terms" element={<TermsScreen />} />
       <Route path="/delete-account" element={<DeleteAccountInfoScreen />} />
 
+      <Route path="/profile" element={<SignedInOnly><ProfileScreen /></SignedInOnly>} />
+      <Route path="/profile/password" element={<SignedInOnly><PasswordScreen /></SignedInOnly>} />
+      <Route path="/profile/verify" element={<SignedInOnly><VerifyProfileScreen /></SignedInOnly>} />
+      <Route path="/profile/notifications" element={<SignedInOnly><NotificationSettingsScreen /></SignedInOnly>} />
+      <Route path="/profile/:field" element={<SignedInOnly><EditProfileScreen /></SignedInOnly>} />
       <Route path="/home" element={<SignedInOnly><MyBuildingsScreen /></SignedInOnly>} />
       <Route path="/join" element={<SignedInOnly><JoinCodeScreen /></SignedInOnly>} />
       <Route path="/join/request" element={<SignedInOnly><JoinRequestScreen /></SignedInOnly>} />
