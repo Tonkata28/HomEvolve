@@ -1,4 +1,3 @@
-import { ProfileScreen, PasswordScreen, EditProfileScreen, VerifyProfileScreen, NotificationSettingsScreen } from './features/profile/ProfileScreens';
 import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './features/auth/auth-context';
@@ -17,8 +16,20 @@ import { JoinRequestScreen } from './features/buildings/JoinRequestScreen';
 import { MyBuildingsScreen } from './features/buildings/MyBuildingsScreen';
 import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
-import { EntrancesScreen, JoinRequestsScreen, ManagementScreen } from './features/home/ManagementScreens';
+import {
+  EntrancesScreen,
+  JoinRequestsScreen,
+  ManagementScreen,
+} from './features/home/ManagementScreens';
 import { DeleteAccountInfoScreen, PrivacyScreen, TermsScreen } from './features/legal/LegalScreens';
+import {
+  EditProfileScreen,
+  NotificationSettingsScreen,
+  PasswordScreen,
+  PhoneScreen,
+  ProfileScreen,
+  VerifyProfileScreen,
+} from './features/profile/ProfileScreens';
 import { clearReturnTo, peekReturnTo, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
@@ -31,11 +42,46 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={<SignedOutOnly><LoginScreen /></SignedOutOnly>} />
-      <Route path="/register" element={<SignedOutOnly><RegisterScreen /></SignedOutOnly>} />
-      <Route path="/verify-email-sent" element={<SignedOutOnly><VerifyEmailSentScreen /></SignedOutOnly>} />
-      <Route path="/forgot-password" element={<SignedOutOnly><ForgotPasswordScreen /></SignedOutOnly>} />
-      <Route path="/reset-password" element={<SignedOutOnly><ResetPasswordScreen /></SignedOutOnly>} />
+      <Route
+        path="/login"
+        element={
+          <SignedOutOnly>
+            <LoginScreen />
+          </SignedOutOnly>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <SignedOutOnly>
+            <RegisterScreen />
+          </SignedOutOnly>
+        }
+      />
+      <Route
+        path="/verify-email-sent"
+        element={
+          <SignedOutOnly>
+            <VerifyEmailSentScreen />
+          </SignedOutOnly>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <SignedOutOnly>
+            <ForgotPasswordScreen />
+          </SignedOutOnly>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          <SignedOutOnly>
+            <ResetPasswordScreen />
+          </SignedOutOnly>
+        }
+      />
 
       {/* Opened from the e-mail link; works whether or not someone is signed in. */}
       <Route path="/verify-email" element={<VerifyEmailLinkScreen />} />
@@ -45,31 +91,151 @@ export function App() {
       <Route path="/terms" element={<TermsScreen />} />
       <Route path="/delete-account" element={<DeleteAccountInfoScreen />} />
 
-      <Route path="/profile" element={<SignedInOnly><ProfileScreen /></SignedInOnly>} />
-      <Route path="/profile/password" element={<SignedInOnly><PasswordScreen /></SignedInOnly>} />
-      <Route path="/profile/verify" element={<SignedInOnly><VerifyProfileScreen /></SignedInOnly>} />
-      <Route path="/profile/notifications" element={<SignedInOnly><NotificationSettingsScreen /></SignedInOnly>} />
-      <Route path="/profile/:field" element={<SignedInOnly><EditProfileScreen /></SignedInOnly>} />
-      <Route path="/home" element={<SignedInOnly><MyBuildingsScreen /></SignedInOnly>} />
-      <Route path="/join" element={<SignedInOnly><JoinCodeScreen /></SignedInOnly>} />
-      <Route path="/join/request" element={<SignedInOnly><JoinRequestScreen /></SignedInOnly>} />
-      <Route path="/buildings/new" element={<SignedInOnly><CreateBuildingScreen /></SignedInOnly>} />
-      <Route path="/buildings/created" element={<SignedInOnly><BuildingCreatedScreen /></SignedInOnly>} />
-      <Route path="/buildings/:buildingId" element={<SignedInOnly><BuildingHomeScreen /></SignedInOnly>} />
-      <Route path="/buildings/:buildingId/help" element={<SignedInOnly><HelpScreen /></SignedInOnly>} />
-      <Route path="/buildings/:buildingId/manage" element={<SignedInOnly><ManagementScreen /></SignedInOnly>} />
-      <Route path="/buildings/:buildingId/manage/requests" element={<SignedInOnly><JoinRequestsScreen /></SignedInOnly>} />
-      <Route path="/buildings/:buildingId/manage/entrances" element={<SignedInOnly><EntrancesScreen /></SignedInOnly>} />
+      <Route
+        path="/profile"
+        element={
+          <SignedInOnly>
+            <ProfileScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/password"
+        element={
+          <SignedInOnly>
+            <PasswordScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/phone"
+        element={
+          <SignedInOnly>
+            <PhoneScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/verify"
+        element={
+          <SignedInOnly>
+            <VerifyProfileScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/notifications"
+        element={
+          <SignedInOnly>
+            <NotificationSettingsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/:field"
+        element={
+          <SignedInOnly>
+            <EditProfileScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/home"
+        element={
+          <SignedInOnly>
+            <MyBuildingsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/join"
+        element={
+          <SignedInOnly>
+            <JoinCodeScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/join/request"
+        element={
+          <SignedInOnly>
+            <JoinRequestScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/new"
+        element={
+          <SignedInOnly>
+            <CreateBuildingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/created"
+        element={
+          <SignedInOnly>
+            <BuildingCreatedScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId"
+        element={
+          <SignedInOnly>
+            <BuildingHomeScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/help"
+        element={
+          <SignedInOnly>
+            <HelpScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/manage"
+        element={
+          <SignedInOnly>
+            <ManagementScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/manage/requests"
+        element={
+          <SignedInOnly>
+            <JoinRequestsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/manage/entrances"
+        element={
+          <SignedInOnly>
+            <EntrancesScreen />
+          </SignedInOnly>
+        }
+      />
       {/* A manager invite link works signed in or out (it asks to sign in first). */}
       <Route path="/invite/:token" element={<InviteScreen />} />
-      <Route path="*" element={<Navigate to={auth.status === 'signedIn' ? '/home' : '/login'} replace />} />
+      <Route
+        path="*"
+        element={<Navigate to={auth.status === 'signedIn' ? '/home' : '/login'} replace />}
+      />
     </Routes>
   );
 }
 
 function SignedOutOnly({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  return auth.status === 'signedIn' ? <Navigate to={peekReturnTo() ?? '/home'} replace /> : children;
+  return auth.status === 'signedIn' ? (
+    <Navigate to={peekReturnTo() ?? '/home'} replace />
+  ) : (
+    children
+  );
 }
 
 function SignedInOnly({ children }: { children: ReactNode }) {

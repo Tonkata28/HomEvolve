@@ -22,16 +22,11 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String)
     password_hash: Mapped[str] = mapped_column(String)
     email_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
-    phone: Mapped[str | None] = mapped_column(String)
-    phone_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    phone: Mapped[str | None] = mapped_column(String)  # contact for neighbours, not used to sign in
     password_changed_at: Mapped[datetime | None] = mapped_column(Timestamp)
     terms_accepted_at: Mapped[datetime] = mapped_column(Timestamp)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.current_timestamp())
     updated_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow, onupdate=utcnow)
-
-    phone: Mapped[str | None] = mapped_column(String)
-    phone_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
-    password_changed_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
     # Deleting a user deletes their sessions and tokens too (ON DELETE CASCADE in the database).
     sessions: Mapped[list["Session"]] = relationship(back_populates="user", passive_deletes=True)

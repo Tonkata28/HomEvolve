@@ -50,3 +50,45 @@ def reset_password_mail(to: str, code: str) -> OutgoingMail:
        <p style="font-size:13px;line-height:18px;color:#5b6e7c">Важи 15 минути. Ако не си го поискал, не прави нищо; паролата ти остава същата.</p>""",
         ),
     )
+
+
+def profile_code_mail(to: str, code: str) -> OutgoingMail:
+    return OutgoingMail(
+        to=to,
+        subject="Код за промяна в HomEvolve",
+        text=f"Кодът ти за промяна на профила е: {code}\n\nВажи 10 минути. Ако не си го поискал, не прави нищо.",
+        html=_layout(
+            "Код за промяна на профила",
+            f"""<p style="font-size:15px;line-height:22px">Въведи този код в приложението:</p>
+       <p style="margin:16px 0;font-size:32px;font-weight:600;letter-spacing:6px;color:#0a4e81">{escape(code)}</p>
+       <p style="font-size:13px;line-height:18px;color:#5b6e7c">Важи 10 минути. Ако не си го поискал, не прави нищо.</p>""",
+        ),
+    )
+
+
+def _security_notice(to: str, subject: str, title: str, text: str) -> OutgoingMail:
+    """A short "this changed on your account" message, sent after the change is saved."""
+    return OutgoingMail(
+        to=to,
+        subject=subject,
+        text=f"{text} Ако не си ти, свържи се с поддръжката.",
+        html=_layout(
+            title,
+            f"""<p style="font-size:15px;line-height:22px">{escape(text)} Ако не си ти, свържи се с поддръжката.</p>""",
+        ),
+    )
+
+
+def email_changed_mail(old_email: str) -> OutgoingMail:
+    return _security_notice(
+        old_email,
+        "Имейлът ти в HomEvolve е променен",
+        "Имейлът е променен",
+        "Имейлът за вход в профила ти беше променен.",
+    )
+
+
+def password_changed_mail(to: str) -> OutgoingMail:
+    return _security_notice(
+        to, "Паролата ти в HomEvolve е променена", "Паролата е променена", "Паролата ти беше променена."
+    )

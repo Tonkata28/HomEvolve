@@ -35,6 +35,9 @@
   --color-success-bg: #e6f4ec;
   --color-pay-button: #000000;
 
+  /* Colour: dims the screen behind a dialog */
+  --color-scrim: rgb(9 42 67 / 0.42);
+
   /* Typography: Sofia Sans only (bundled with the app, Cyrillic included). */
   --font-sans: 'Sofia Sans Variable', 'Sofia Sans', sans-serif;
 

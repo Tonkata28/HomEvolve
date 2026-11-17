@@ -1,4 +1,4 @@
-"""Profile change challenges and per-building communication preferences."""
+"""Pending profile changes (name or e-mail waiting for a code) and notification settings per building."""
 
 import uuid
 from datetime import datetime

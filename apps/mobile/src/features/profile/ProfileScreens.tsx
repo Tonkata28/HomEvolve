@@ -8,6 +8,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { RoundButton } from '../../components/RoundButton';
 import { Button } from '../../components/Button';
 import { TextField } from '../../components/TextField';
+import { t } from '../../strings/bg';
 import { useAuth } from '../auth/auth-context';
 import './profile.css';
 
@@ -16,7 +17,6 @@ type Profile = {
   fullName: string;
   email: string;
   phone: string | null;
-  phoneVerified: boolean;
   passwordChangedAt: string | null;
   buildings: Building[];
 };
@@ -39,22 +39,10 @@ function useProfile() {
 function message(error: unknown): string {
   if (error instanceof ApiRequestError) {
     if (Object.keys(error.fields).length)
-      return Object.values(error.fields)[0] ?? 'Невалидни данни.';
-    const messages: Record<string, string> = {
-      INVALID_CREDENTIALS: 'Текущата парола е неправилна.',
-      EMAIL_TAKEN: 'Този имейл вече се използва.',
-      TOKEN_INVALID:
-        'Кодът е грешен, изтекъл или вече използван. След 5 неуспешни опита започни промяната отначало.',
-      RATE_LIMITED: 'Изчакай малко преди следващия опит.',
-      NETWORK: 'Няма връзка със сървъра. Опитай отново.',
-      UNAUTHENTICATED: 'Влез отново в профила си.',
-      EMAIL_NOT_VERIFIED: 'Първо потвърди текущия си имейл.',
-      INTERNAL:
-        'Не успяхме да завършим действието. При изпращане на код провери настройките на доставчика и опитай отново.',
-    };
-    return messages[error.code] ?? 'Не успяхме да запазим промяната.';
+      return Object.values(error.fields)[0] ?? t.profile.errors.invalid!;
+    return t.profile.errors[error.code] ?? t.profile.errors.fallback!;
   }
-  return 'Възникна грешка. Опитай отново.';
+  return t.profile.errors.unknown!;
 }
 function ErrorMessage({ text }: { text: string }) {
   return text ? (
@@ -78,7 +66,7 @@ function Layout({ title, children }: { title: string; children: ReactNode }) {
     <AppLayout
       title={title}
       leading={
-        <RoundButton label="Назад" onClick={back}>
+        <RoundButton label={t.common.back} onClick={back}>
           <ArrowLeft size={22} />
         </RoundButton>
       }
@@ -142,29 +130,23 @@ export function ProfileScreen() {
   const p = q.data;
   if (!p)
     return (
-      <Layout title="Моят профил">
+      <Layout title={t.profile.title}>
         <ErrorMessage text={q.error ? message(q.error) : ''} />
         {q.isPending ? (
-          <p role="status">Зареждане…</p>
+          <p role="status">{t.common.loading}</p>
         ) : (
-          <Button onClick={() => q.refetch()}>Опитай отново</Button>
+          <Button onClick={() => q.refetch()}>{t.profile.retry}</Button>
         )}
       </Layout>
     );
-  const labels: Record<string, string> = {
-    OWNER: 'Собственик',
-    MANAGER: 'Домоуправител',
-    TENANT: 'Наемател',
-    RESIDENT: 'Обитател',
-  };
   const roles = [
-    ...new Set(p.buildings.flatMap((b) => b.roles.map((r) => labels[r.kind] ?? r.kind))),
+    ...new Set(p.buildings.flatMap((b) => b.roles.map((r) => t.profile.roles[r.kind] ?? r.kind))),
   ].join(' · ');
   return (
     <div className="app-column flex flex-col">
       <PhotoBand />
       <main className="profile-main">
-        <RoundButton label="Назад" onClick={back}>
+        <RoundButton label={t.common.back} onClick={back}>
           <ArrowLeft size={22} />
         </RoundButton>
         <div className="profile-identity">
@@ -177,36 +159,43 @@ export function ProfileScreen() {
           </span>
           <div>
             <h1 className="profile-name">{p.fullName}</h1>
-            <p>{roles || 'Личен профил'}</p>
+            <p>{roles || t.profile.personalFallback}</p>
           </div>
         </div>
-        <Group title="Лични данни">
-          <Row label="Име" value={p.fullName} to="/profile/name" />
-          <Row label="Имейл" value={p.email} to="/profile/email" />
+        <Group title={t.profile.personal}>
+          <Row label={t.profile.name} value={p.fullName} to="/profile/name" />
+          <Row label={t.profile.email} value={p.email} to="/profile/email" />
           <Row
-            label="Парола"
+            label={t.profile.password}
             value={
               p.passwordChangedAt
-                ? `Сменена на ${new Date(p.passwordChangedAt + 'Z').toLocaleDateString('bg-BG')}`
-                : 'Промени паролата'
+                ? t.profile.passwordChangedOn(
+                    new Date(p.passwordChangedAt).toLocaleDateString('bg-BG'),
+                  )
+                : t.profile.changePassword
             }
             to="/profile/password"
           />
+          <Row label={t.profile.phone} value={p.phone ?? t.profile.addPhone} to="/profile/phone" />
+        </Group>
+        <Group title={t.profile.preferences}>
           <Row
-            label="Телефон"
-            value={p.phone ? `${p.phone}${p.phoneVerified ? ' ✓' : ''}` : 'Добави номер'}
-            to="/profile/phone"
+            label={t.profile.language}
+            value={t.profile.bulgarian}
+            onClick={() => setLanguage(true)}
           />
+          <Row
+            label={t.profile.notifications}
+            value={t.profile.byBuilding}
+            to="/profile/notifications"
+          />
+          <Row label={t.profile.privacy} to="/privacy" />
         </Group>
-        <Group title="Предпочитания">
-          <Row label="Език" value="Български" onClick={() => setLanguage(true)} />
-          <Row label="Известия" value="По сгради" to="/profile/notifications" />
-          <Row label="Поверителност и сигурност" to="/privacy" />
-        </Group>
-        <Group title="Друго">
-          <Row label="Условия за ползване" to="/terms" />
+        <Group title={t.profile.other}>
+          <Row label={t.profile.terms} to="/terms" />
           <div className="profile-row">
-            Версия<span className="profile-row-value">{__APP_VERSION__}</span>
+            {t.profile.version}
+            <span className="profile-row-value">{__APP_VERSION__}</span>
           </div>
         </Group>
         <ErrorMessage text={error} />
@@ -226,7 +215,7 @@ export function ProfileScreen() {
             }
           }}
         >
-          Изход от профила
+          {t.profile.signOut}
         </Button>
         {language && (
           <div className="profile-backdrop" onClick={() => setLanguage(false)}>
@@ -238,14 +227,14 @@ export function ProfileScreen() {
               onClick={(e) => e.stopPropagation()}
             >
               <Globe aria-hidden="true" />
-              <h2 id="language-title">Език на приложението</h2>
+              <h2 id="language-title">{t.profile.languageTitle}</h2>
               <p className="profile-language">
-                <span>Български</span>
-                <Check aria-label="Избран" />
+                <span>{t.profile.bulgarian}</span>
+                <Check aria-label={t.profile.languageSelected} />
               </p>
-              <p>Засега приложението е достъпно само на български.</p>
+              <p>{t.profile.languageOnlyBulgarian}</p>
               <Button autoFocus onClick={() => setLanguage(false)}>
-                Разбрах
+                {t.profile.understood}
               </Button>
             </div>
           </div>
@@ -256,13 +245,9 @@ export function ProfileScreen() {
 }
 
 export function EditProfileScreen() {
-  const { field = 'name' } = useParams();
-  const kind = ['name', 'phone', 'email'].includes(field) ? field : 'name';
-  const titles: Record<string, string> = {
-    name: 'Промяна на име',
-    phone: 'Смяна на телефон',
-    email: 'Смяна на имейл',
-  };
+  const { field } = useParams();
+  const kind = field === 'email' ? 'email' : 'name';
+  const text = t.profile.edit[kind];
   const q = useProfile();
   const navigate = useNavigate();
   const [value, setValue] = useState('');
@@ -290,51 +275,27 @@ export function EditProfileScreen() {
     }
   }
   return (
-    <Layout title={titles[kind] ?? 'Промяна на профила'}>
+    <Layout title={text.title}>
       <form onSubmit={submit} className="profile-form">
         <TextField
-          label={
-            kind === 'name'
-              ? 'Име и фамилия'
-              : kind === 'phone'
-                ? 'Нов телефонен номер'
-                : 'Нов имейл'
-          }
-          type={kind === 'email' ? 'email' : kind === 'phone' ? 'tel' : 'text'}
-          autoComplete={kind === 'email' ? 'email' : kind === 'phone' ? 'tel' : 'name'}
+          label={text.label}
+          type={kind === 'email' ? 'email' : 'text'}
+          autoComplete={kind === 'email' ? 'email' : 'name'}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={
-            kind === 'phone'
-              ? '+359888123456'
-              : kind === 'email'
-                ? 'name@example.com'
-                : 'Име и фамилия'
-          }
+          placeholder={text.placeholder}
           required
           maxLength={kind === 'name' ? 120 : 254}
         />
         <TextField
-          label="Текуща парола"
+          label={t.profile.currentPassword}
           type="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <p className="profile-hint">
-          {kind === 'phone'
-            ? 'Ще потвърдиш новия номер с код по SMS. Дотогава остава старият.'
-            : kind === 'email'
-              ? 'Ще изпратим код на новия имейл. Дотогава остава старият.'
-              : 'Ще изпратим код на текущия ти потвърден имейл, преди да запазим новото име.'}
-        </p>
-        {kind === 'phone' && import.meta.env.DEV && (
-          <p className="profile-test">
-            Локална демонстрация: SMS не се изпраща до телефон. Тестовият код се записва само в
-            терминала на бекенда.
-          </p>
-        )}
+        <p className="profile-hint">{text.hint}</p>
         <ErrorMessage text={error} />
         <Button
           type="submit"
@@ -342,7 +303,64 @@ export function EditProfileScreen() {
           loading={busy}
           disabled={!value.trim() || !password}
         >
-          Изпрати код
+          {t.profile.sendCode}
+        </Button>
+      </form>
+    </Layout>
+  );
+}
+
+/** The phone is only a contact for neighbours, so the password is enough: no SMS code. */
+export function PhoneScreen() {
+  const q = useProfile();
+  const qc = useQueryClient();
+  const back = useProfileBack('/profile');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setPhone(q.data?.phone ?? '');
+  }, [q.data?.phone]);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api('PUT', '/profile/phone', { phone, password });
+      await qc.invalidateQueries({ queryKey: profileKey });
+      back();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Layout title={t.profile.phoneScreen.title}>
+      <form onSubmit={submit} className="profile-form">
+        <TextField
+          label={t.profile.phoneScreen.label}
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder={t.profile.phoneScreen.placeholder}
+          maxLength={32}
+        />
+        <TextField
+          label={t.profile.currentPassword}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <p className="profile-hint">{t.profile.phoneScreen.hint}</p>
+        <ErrorMessage text={error} />
+        <Button type="submit" className="profile-submit" loading={busy} disabled={!password}>
+          {t.profile.save}
         </Button>
       </form>
     </Layout>
@@ -360,14 +378,14 @@ export function PasswordScreen() {
     e.preventDefault();
     setError('');
     if (newPassword !== repeatPassword) {
-      setError('Паролите не съвпадат.');
+      setError(t.profile.passwordScreen.mismatch);
       return;
     }
     setBusy(true);
     try {
       await api('POST', '/profile/password', { currentPassword, newPassword, repeatPassword });
       await dropSession();
-      nav('/login', { state: { notice: 'Промяната е запазена. Влез отново с новите данни.' } });
+      nav('/login', { state: { notice: t.profile.signInAgain } });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -375,10 +393,10 @@ export function PasswordScreen() {
     }
   }
   return (
-    <Layout title="Смяна на парола">
+    <Layout title={t.profile.passwordScreen.title}>
       <form onSubmit={submit} className="profile-form">
         <TextField
-          label="Текуща парола"
+          label={t.profile.currentPassword}
           type="password"
           autoComplete="current-password"
           value={currentPassword}
@@ -386,7 +404,7 @@ export function PasswordScreen() {
           required
         />
         <TextField
-          label="Нова парола"
+          label={t.profile.passwordScreen.newPassword}
           type="password"
           autoComplete="new-password"
           minLength={8}
@@ -396,16 +414,14 @@ export function PasswordScreen() {
           required
         />
         <TextField
-          label="Повтори новата парола"
+          label={t.profile.passwordScreen.repeat}
           type="password"
           autoComplete="new-password"
           value={repeatPassword}
           onChange={(e) => setRepeat(e.target.value)}
           required
         />
-        <p className="profile-hint">
-          Поне 8 символа. След запазване ще прекратим сесиите и ще трябва да влезеш с новата парола.
-        </p>
+        <p className="profile-hint">{t.profile.passwordScreen.hint}</p>
         <ErrorMessage text={error} />
         <Button
           type="submit"
@@ -413,7 +429,7 @@ export function PasswordScreen() {
           loading={busy}
           disabled={!currentPassword || newPassword.length < 8 || !repeatPassword}
         >
-          Запази
+          {t.profile.save}
         </Button>
       </form>
     </Layout>
@@ -443,9 +459,9 @@ export function VerifyProfileScreen() {
   }, []);
   if (!challenge)
     return (
-      <Layout title="Въведи кода">
-        <p>Няма чакаща промяна. Започни от профила.</p>
-        <Link to="/profile">Към профила</Link>
+      <Layout title={t.profile.verify.title}>
+        <p>{t.profile.verify.noPending}</p>
+        <Link to="/profile">{t.profile.verify.toProfile}</Link>
       </Layout>
     );
   const expired = now >= Date.parse(challenge.expiresAt);
@@ -465,7 +481,7 @@ export function VerifyProfileScreen() {
       qc.removeQueries({ queryKey: profileKey });
       if (result.signInRequired) {
         await dropSession();
-        nav('/login', { state: { notice: 'Промяната е запазена. Влез отново с новите данни.' } });
+        nav('/login', { state: { notice: t.profile.signInAgain } });
       } else {
         await refreshSession();
         setSuccess(true);
@@ -493,42 +509,31 @@ export function VerifyProfileScreen() {
   }
   if (success)
     return (
-      <Layout title="Промяната е запазена">
+      <Layout title={t.profile.verify.savedTitle}>
         <div className="profile-success" role="status">
           <Check size={40} />
-          <p>
-            {challenge.kind === 'phone'
-              ? 'Телефонният номер е потвърден и запазен.'
-              : 'Името ти е обновено.'}
-          </p>
+          <p>{t.profile.verify.nameSaved}</p>
           <Button
             onClick={() =>
               location.state?.profileFlow ? nav(-2) : nav('/profile', { replace: true })
             }
           >
-            Към профила
+            {t.profile.verify.toProfile}
           </Button>
         </div>
       </Layout>
     );
   return (
-    <Layout title="Въведи кода">
+    <Layout title={t.profile.verify.title}>
       <form className="profile-form" onSubmit={confirm}>
         <p className="profile-hint">
-          {challenge.testDelivery ? 'Тестова доставка до' : 'Изпратихме 6-цифрен код на'}{' '}
+          {challenge.testDelivery ? t.profile.verify.testSentTo : t.profile.verify.sentTo}{' '}
           {challenge.target}.
         </p>
-        {challenge.testDelivery && (
-          <p className="profile-test">
-            Локален тест:{' '}
-            {challenge.kind === 'phone'
-              ? 'SMS не е изпратен. Кодът е в терминала на бекенда.'
-              : 'При липса на настроена поща кодът е в терминала на бекенда.'}
-          </p>
-        )}
+        {challenge.testDelivery && <p className="profile-test">{t.profile.verify.testNote}</p>}
         <div className="profile-code">
           <input
-            aria-label="Шестцифрен код"
+            aria-label={t.profile.verify.codeLabel}
             autoFocus
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -551,12 +556,12 @@ export function VerifyProfileScreen() {
           disabled={remaining > 0 || busy || expired}
           onClick={resend}
         >
-          {remaining ? `Изпрати отново след ${remaining} сек.` : 'Изпрати отново'}
+          {remaining ? t.profile.verify.resendIn(remaining) : t.profile.verify.resend}
         </button>
         {expired && (
           <p role="alert">
-            Кодът е изтекъл.{' '}
-            <Link to={`/profile/${challenge.kind}`}>Започни промяната отначало.</Link>
+            {t.profile.verify.expired}{' '}
+            <Link to={`/profile/${challenge.kind}`}>{t.profile.verify.restart}</Link>
           </p>
         )}
         <ErrorMessage text={error} />
@@ -566,7 +571,7 @@ export function VerifyProfileScreen() {
           loading={busy}
           disabled={code.length !== 6 || expired}
         >
-          Потвърди
+          {t.profile.verify.confirm}
         </Button>
       </form>
     </Layout>
@@ -583,12 +588,12 @@ type Prefs = {
   muteChat: boolean;
 };
 const preferenceLabels: [keyof Prefs, string][] = [
-  ['chat', 'Чат и споменавания'],
-  ['polls', 'Анкети и срокове'],
-  ['meetings', 'Събрания и протоколи'],
-  ['issues', 'Сигнали'],
-  ['finance', 'Финанси и плащания'],
-  ['important', 'Важни съобщения от управлението'],
+  ['chat', t.profile.prefs.chat],
+  ['polls', t.profile.prefs.polls],
+  ['meetings', t.profile.prefs.meetings],
+  ['issues', t.profile.prefs.issues],
+  ['finance', t.profile.prefs.finance],
+  ['important', t.profile.prefs.important],
 ];
 export function NotificationSettingsScreen() {
   const p = useProfile();
@@ -635,20 +640,20 @@ export function NotificationSettingsScreen() {
     }
   }
   return (
-    <Layout title="Настройки на известията">
+    <Layout title={t.profile.prefs.title}>
       {p.isPending ? (
-        <p role="status">Зареждане…</p>
+        <p role="status">{t.common.loading}</p>
       ) : p.error ? (
         <>
           <ErrorMessage text={message(p.error)} />
-          <Button onClick={() => p.refetch()}>Опитай отново</Button>
+          <Button onClick={() => p.refetch()}>{t.profile.retry}</Button>
         </>
       ) : !p.data?.buildings.length ? (
-        <p>Настройките ще са достъпни след одобрено присъединяване към сграда.</p>
+        <p>{t.profile.prefs.noBuildings}</p>
       ) : (
         <>
           <label className="profile-hint" htmlFor="notification-building">
-            Сграда
+            {t.profile.prefs.building}
           </label>
           <select
             id="notification-building"
@@ -656,7 +661,7 @@ export function NotificationSettingsScreen() {
             value={building}
             disabled={busy}
             onChange={(e) => {
-              if (!dirty || window.confirm('Имаш незапазени настройки. Да ги отхвърлим ли?'))
+              if (!dirty || window.confirm(t.profile.prefs.discardConfirm))
                 setBuilding(e.target.value);
             }}
           >
@@ -667,11 +672,11 @@ export function NotificationSettingsScreen() {
             ))}
           </select>
           {q.isPending ? (
-            <p role="status">Зареждане…</p>
+            <p role="status">{t.common.loading}</p>
           ) : q.error ? (
             <>
               <ErrorMessage text={message(q.error)} />
-              <Button onClick={() => q.refetch()}>Опитай отново</Button>
+              <Button onClick={() => q.refetch()}>{t.profile.retry}</Button>
             </>
           ) : (
             prefs && (
@@ -683,29 +688,29 @@ export function NotificationSettingsScreen() {
                       label={label}
                       checked={prefs[key]}
                       disabled={key === 'important' || busy}
-                      hint={key === 'important' ? 'Винаги включени' : undefined}
+                      hint={key === 'important' ? t.profile.prefs.alwaysOn : undefined}
                       onClick={() => toggle(key)}
                     />
                   ))}
                 </div>
                 <div className="profile-card profile-mute">
                   <Switch
-                    label="Заглуши общия чат"
-                    hint="Споменаванията продължават да идват"
+                    label={t.profile.prefs.muteChat}
+                    hint={t.profile.prefs.muteChatHint}
                     checked={prefs.muteChat}
                     disabled={busy}
                     onClick={() => toggle('muteChat')}
                   />
                 </div>
-                <p className="profile-hint">Настройките са отделни за всяка сграда.</p>
+                <p className="profile-hint">{t.profile.prefs.perBuilding}</p>
                 <ErrorMessage text={error} />
                 {saved && (
                   <p role="status" className="profile-saved">
-                    Настройките са запазени.
+                    {t.profile.prefs.saved}
                   </p>
                 )}
                 <Button className="mt-6" loading={busy} disabled={!dirty} onClick={save}>
-                  Запази
+                  {t.profile.save}
                 </Button>
               </>
             )

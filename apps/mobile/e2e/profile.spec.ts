@@ -7,7 +7,10 @@ const password = 'profile-test-password';
 test.beforeAll(() => mail.start());
 test.afterAll(() => mail.stop());
 
-test('profile changes require proof and save through the real API', async ({ page, request }) => {
+test('profile changes need the password, name and e-mail also a code', async ({
+  page,
+  request,
+}) => {
   const email = `profile-${test.info().project.name}-${Date.now()}@example.com`;
   const register = await request.post(`${apiUrl}/api/auth/register`, {
     data: { fullName: 'Мария Иванова', email, password, acceptedTerms: true },
@@ -47,6 +50,15 @@ test('profile changes require proof and save through the real API', async ({ pag
   await expect(page.getByRole('heading', { name: 'Мария Петрова', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Мария Петрова', exact: true })).toBeVisible();
+  // The phone is a plain contact: the password is enough, no code.
+  await page.getByRole('link', { name: /^Телефон / }).click();
+  await page.getByLabel('Телефонен номер').fill('0888 123 456');
+  await page.getByLabel('Текуща парола').fill(password);
+  await page.getByRole('button', { name: 'Запази' }).click();
+  await expect(page.getByRole('alert')).toContainText('международен код');
+  await page.getByLabel('Телефонен номер').fill('+359 888 123 456');
+  await page.getByRole('button', { name: 'Запази' }).click();
+  await expect(page.getByRole('link', { name: /^Телефон \+359888123456/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('profile.png'), fullPage: true });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
