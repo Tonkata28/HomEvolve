@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, Index, String, func
+from sqlalchemy import Boolean, Enum, ForeignKey, Index, String, func
 from sqlalchemy.dialects.postgresql import TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +23,11 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String)
     email_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
     phone: Mapped[str | None] = mapped_column(String)  # contact for neighbours, not used to sign in
+    # CONTACTS01: what neighbours in my buildings may see. Private until switched on.
+    share_entrance: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    share_unit: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    share_phone: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    share_email: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     password_changed_at: Mapped[datetime | None] = mapped_column(Timestamp)
     terms_accepted_at: Mapped[datetime] = mapped_column(Timestamp)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.current_timestamp())

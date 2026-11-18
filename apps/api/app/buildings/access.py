@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.buildings.models import (
+    Condominium,
     Entrance,
     JoinRequest,
     JoinRole,
@@ -160,3 +161,34 @@ def _linked_in(
             )
         )
     )
+
+
+def building_user_ids(db: DbSession, building_id: uuid.UUID) -> set[uuid.UUID]:
+    """Every account that currently belongs to the building: owners, residents, managers, controllers.
+
+    The building chat and the contact list follow this, so a person who leaves loses access at once.
+    """
+    in_units = (
+        select(Person.user_id)
+        .join(table, table.person_id == Person.id)
+        .join(Unit, Unit.id == table.unit_id)
+        .join(Entrance, Entrance.id == Unit.entrance_id)
+        .where(Entrance.building_id == building_id, table.ended_at.is_(None), Person.user_id.is_not(None))
+        for table in (Ownership, Occupancy)
+    )
+    roles = (
+        select(Person.user_id)
+        .join(Membership, Membership.person_id == Person.id)
+        .join(Condominium, Condominium.id == Membership.condominium_id)
+        .where(
+            Condominium.building_id == building_id, Membership.ended_at.is_(None), Person.user_id.is_not(None)
+        )
+    )
+    ids: set[uuid.UUID] = set()
+    for query in (*in_units, roles):
+        ids.update(db.scalars(query))
+    return ids
+
+
+def in_building(db: DbSession, user: User, building_id: uuid.UUID) -> bool:
+    return user.id in building_user_ids(db, building_id)
