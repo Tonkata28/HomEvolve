@@ -27,6 +27,22 @@ export function onSessionChange(listener: SessionListener): void {
   sessionListener = listener;
 }
 
+/**
+ * The current access token for the real-time line (lib/realtime.ts), refreshed first if missing.
+ * Returns null when signed out.
+ */
+export async function currentAccessToken(): Promise<string | null> {
+  if (accessToken) return accessToken;
+  const session = await refreshSession().catch(() => null);
+  return session?.accessToken ?? null;
+}
+
+/** Called when the real-time line says the token expired: get a fresh one. */
+export async function renewAccessToken(): Promise<string | null> {
+  const session = await refreshSession().catch(() => null);
+  return session?.accessToken ?? null;
+}
+
 /** Remembers a session returned by login, verification or refresh. */
 export async function adoptSession(session: SessionDto): Promise<void> {
   accessToken = session.accessToken;

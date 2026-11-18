@@ -30,7 +30,9 @@ class User(Base):
     share_email: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     password_changed_at: Mapped[datetime | None] = mapped_column(Timestamp)
     terms_accepted_at: Mapped[datetime] = mapped_column(Timestamp)
-    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.current_timestamp())
+    created_at: Mapped[datetime] = mapped_column(
+        Timestamp, default=utcnow, server_default=func.current_timestamp()
+    )
     updated_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow, onupdate=utcnow)
 
     # Deleting a user deletes their sessions and tokens too (ON DELETE CASCADE in the database).
@@ -52,8 +54,12 @@ class Session(Base):
     user_agent: Mapped[str | None] = mapped_column(String)
     expires_at: Mapped[datetime] = mapped_column(Timestamp)
     revoked_at: Mapped[datetime | None] = mapped_column(Timestamp)
-    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.current_timestamp())
-    last_used_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.current_timestamp())
+    created_at: Mapped[datetime] = mapped_column(
+        Timestamp, default=utcnow, server_default=func.current_timestamp()
+    )
+    last_used_at: Mapped[datetime] = mapped_column(
+        Timestamp, default=utcnow, server_default=func.current_timestamp()
+    )
 
     user: Mapped[User] = relationship(back_populates="sessions")
 
@@ -86,6 +92,8 @@ class EmailToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(Timestamp)
     # Wrong guesses so far; the token is dead after too many.
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.current_timestamp())
+    created_at: Mapped[datetime] = mapped_column(
+        Timestamp, default=utcnow, server_default=func.current_timestamp()
+    )
 
     user: Mapped[User] = relationship()

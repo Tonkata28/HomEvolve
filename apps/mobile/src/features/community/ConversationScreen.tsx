@@ -1,0 +1,1280 @@
+import {
+  InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Bell,
+  BellOff,
+  Camera,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Copy,
+  FileText,
+  Image as ImageIcon,
+  Info,
+  Mail,
+  Megaphone,
+  MessageCircle,
+  MoreVertical,
+  Phone,
+  Plus,
+  Search,
+  SendHorizontal,
+  X,
+} from 'lucide-react';
+import {
+  ChangeEvent,
+  FormEvent,
+  Fragment,
+  ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { Navigate, useNavigate, useParams } from 'react-router';
+import { FormMessage } from '../../components/FormMessage';
+import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
+import { t } from '../../strings/bg';
+import {
+  Attachment,
+  attachmentUrl,
+  chatKey,
+  clearConversation,
+  ConversationDetail,
+  conversationKey,
+  fetchAttachments,
+  fetchConversation,
+  fetchDirect,
+  fetchMessages,
+  leaveConversation,
+  markRead,
+  Message,
+  Mute,
+  newClientId,
+  searchMessages,
+  sendDirect,
+  sendMessage,
+  setBlocked,
+  updateState,
+  uploadAttachment,
+} from './chat-api';
+import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
+
+const PAGE = 50;
+
+/** /buildings/:buildingId/chat/direct/:userId — the existing chat with a neighbour, or a new empty one. */
+export function DirectChatScreen() {
+  const { buildingId = '', userId = '' } = useParams();
+  const direct = useQuery({
+    queryKey: ['chat', buildingId, 'direct', userId],
+    queryFn: () => fetchDirect(buildingId, userId),
+  });
+  if (direct.data?.conversationId) {
+    return <Navigate to={`/buildings/${buildingId}/chat/${direct.data.conversationId}`} replace />;
+  }
+  if (!direct.data) {
+    return (
+      <Frame>
+        {direct.isError ? (
+          <FormMessage kind="error">{errorMessage(direct.error)}</FormMessage>
+        ) : (
+          <p className="type-body text-text-muted">{t.common.loading}</p>
+        )}
+      </Frame>
+    );
+  }
+  // Nothing exists yet: the first message creates the chat (CHAT02), then we move to its address.
+  return <Conversation buildingId={buildingId} draftFor={direct.data.contact} />;
+}
+
+/** /buildings/:buildingId/chat/:conversationId */
+export function ConversationScreen() {
+  const { buildingId = '', conversationId = '' } = useParams();
+  return (
+    <Conversation key={conversationId} buildingId={buildingId} conversationId={conversationId} />
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="app-column flex min-h-dvh flex-col bg-gradient-to-b from-[#E6F0F9] via-[#F5F9FC] to-[#EEF4FA]">
+      {children}
+    </div>
+  );
+}
+
+function Conversation({
+  buildingId,
+  conversationId,
+  draftFor,
+}: {
+  buildingId: string;
+  conversationId?: string;
+  draftFor?: ConversationDetail['contact'];
+}) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [toast, showToast] = useToast();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [panel, setPanel] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const back = `/buildings/${buildingId}/community`;
+
+  const detail = useQuery({
+    queryKey: conversationKey(conversationId ?? 'draft'),
+    queryFn: () => fetchConversation(conversationId!),
+    enabled: Boolean(conversationId),
+  });
+  const pages = useInfiniteQuery({
+    queryKey: [...conversationKey(conversationId ?? 'draft'), 'messages'],
+    queryFn: ({ pageParam }) => fetchMessages(conversationId!, pageParam, PAGE),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last.length === PAGE ? last[0]!.createdAt : undefined),
+    enabled: Boolean(conversationId),
+  });
+  const messages = useMemo(() => [...(pages.data?.pages ?? [])].reverse().flat(), [pages.data]);
+
+  // Opening the chat, and every new message while it is open, marks it read.
+  const newest = messages.at(-1)?.id;
+  useEffect(() => {
+    if (!conversationId || !newest) return;
+    markRead(conversationId).then(() =>
+      queryClient.invalidateQueries({ queryKey: chatKey(buildingId) }),
+    );
+  }, [conversationId, newest, buildingId, queryClient]);
+
+  const conversation = detail.data?.conversation;
+  const title = conversation?.title ?? draftFor?.fullName ?? '';
+  const group = conversation ? conversation.kind !== 'DIRECT' : false;
+  const subtitle = conversation && group ? t.chat.members(conversation.memberCount) : undefined;
+
+  const state = useMutation({
+    mutationFn: (mute: Mute) => updateState(conversationId!, { mute }),
+    onSuccess: (_, mute) => {
+      queryClient.invalidateQueries({ queryKey: conversationKey(conversationId!) });
+      queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
+      showToast(mute === 'off' ? t.chat.unmutedToast : t.chat.mutedToast);
+    },
+  });
+
+  if (detail.isError) {
+    return (
+      <Frame>
+        <div className="p-6">
+          <FormMessage kind="error">{errorMessage(detail.error)}</FormMessage>
+        </div>
+      </Frame>
+    );
+  }
+
+  return (
+    <Frame>
+      <header className="sticky top-0 z-20 px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-2">
+        {searchOpen && conversationId ? (
+          <SearchBar
+            conversationId={conversationId}
+            messages={messages}
+            loadOlder={() => pages.fetchNextPage()}
+            hasOlder={Boolean(pages.hasNextPage)}
+            onClose={() => setSearchOpen(false)}
+          />
+        ) : (
+          <div className="flex items-center gap-3 rounded-[24px] bg-surface px-3 py-2.5">
+            <button
+              type="button"
+              aria-label={t.chat.back}
+              onClick={() => navigate(back)}
+              className="p-1.5 text-action"
+            >
+              <ArrowLeft size={22} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              disabled={!conversationId}
+              onClick={() => setPanel(true)}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <Avatar name={title} photoId={conversation?.photoId} group={group} size={40} />
+              <span className="min-w-0">
+                <span className="type-body-strong block truncate text-[17px] text-text">
+                  {title}
+                </span>
+                {subtitle && <span className="type-caption block text-text-muted">{subtitle}</span>}
+              </span>
+            </button>
+            {conversation?.muted && (
+              <BellOff size={16} className="text-text-muted" aria-label={t.chat.mutedLabel} />
+            )}
+            {conversationId && (
+              <button
+                type="button"
+                aria-label={t.chat.more}
+                aria-haspopup="menu"
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setMenu({ x: rect.right - 240, y: rect.bottom + 6 });
+                }}
+                className="p-1.5 text-action"
+              >
+                <MoreVertical size={22} />
+              </button>
+            )}
+          </div>
+        )}
+      </header>
+
+      <MessageList
+        messages={messages}
+        group={group}
+        loadingOlder={pages.isFetchingNextPage}
+        hasOlder={Boolean(pages.hasNextPage)}
+        onOlder={() => pages.fetchNextPage()}
+        empty={!conversationId || (pages.isSuccess && messages.length === 0)}
+      />
+
+      {detail.data?.blocked ? (
+        <p className="type-caption mx-[18px] mb-[max(16px,env(safe-area-inset-bottom))] rounded-lg bg-surface p-3 text-center text-text-muted">
+          {t.chat.blockedNote}
+        </p>
+      ) : (
+        <Composer
+          buildingId={buildingId}
+          conversationId={conversationId}
+          draftUserId={draftFor?.userId}
+          onCreated={(id) => navigate(`/buildings/${buildingId}/chat/${id}`, { replace: true })}
+        />
+      )}
+
+      {menu && conversation && (
+        <OverflowMenu
+          anchor={menu}
+          muted={conversation.muted}
+          onClose={() => setMenu(null)}
+          onMute={(mute) => state.mutate(mute)}
+          onSearch={() => setSearchOpen(true)}
+          onInfo={() => setPanel(true)}
+        />
+      )}
+      {panel && detail.data && (
+        <InfoPanel
+          detail={detail.data}
+          buildingId={buildingId}
+          onClose={() => setPanel(false)}
+          onToast={showToast}
+          onGone={() => navigate(back, { replace: true })}
+        />
+      )}
+      {toast}
+    </Frame>
+  );
+}
+
+/** Three-dot menu (Figma 536:2500). „Заглуши известията ›“ swaps the menu for the durations. */
+function OverflowMenu({
+  anchor,
+  muted,
+  onClose,
+  onMute,
+  onSearch,
+  onInfo,
+}: {
+  anchor: { x: number; y: number };
+  muted: boolean;
+  onClose: () => void;
+  onMute: (mute: Mute) => void;
+  onSearch: () => void;
+  onInfo: () => void;
+}) {
+  const [durations, setDurations] = useState(false);
+  const pick = (fn: () => void) => () => {
+    onClose();
+    fn();
+  };
+  return (
+    <Popover anchor={anchor} onClose={onClose} label={t.chat.more}>
+      {durations ? (
+        <div className="motion-safe:animate-[fade-in_120ms_ease-out]">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => setDurations(false)}
+            className="type-caption-strong flex min-h-11 w-full items-center gap-2 px-4 text-[14px] text-text-muted"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            {t.chat.muteFor}
+          </button>
+          {(['8h', '1w', 'forever'] as const).map((value) => (
+            <MenuItem
+              key={value}
+              icon={<span className="block w-[18px]" />}
+              onClick={pick(() => onMute(value))}
+            >
+              {value === '8h' ? t.chat.mute8h : value === '1w' ? t.chat.mute1w : t.chat.muteForever}
+            </MenuItem>
+          ))}
+        </div>
+      ) : (
+        <>
+          {muted ? (
+            <MenuItem icon={<Bell size={18} />} onClick={pick(() => onMute('off'))}>
+              {t.chat.unmute}
+            </MenuItem>
+          ) : (
+            <MenuItem
+              icon={<BellOff size={18} />}
+              onClick={() => setDurations(true)}
+              trailing={<ChevronRight size={16} />}
+            >
+              {t.chat.mute}
+            </MenuItem>
+          )}
+          <MenuItem icon={<Search size={18} />} onClick={pick(onSearch)}>
+            {t.chat.searchInChat}
+          </MenuItem>
+          <MenuItem icon={<Info size={18} />} onClick={pick(onInfo)}>
+            {t.chat.info}
+          </MenuItem>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+/** In-chat search: the header becomes a search field with previous / next (overflow menu §4). */
+function SearchBar({
+  conversationId,
+  messages,
+  loadOlder,
+  hasOlder,
+  onClose,
+}: {
+  conversationId: string;
+  messages: Message[];
+  loadOlder: () => Promise<unknown>;
+  hasOlder: boolean;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const hits = useQuery({
+    queryKey: [...conversationKey(conversationId), 'search', debounced],
+    queryFn: () => searchMessages(conversationId, debounced),
+    enabled: debounced.length >= 2,
+  });
+  const found = useMemo(() => hits.data ?? [], [hits.data]);
+  const current = found[index];
+
+  // Mark matches in the visible messages, and bring the current one into view (loading older pages if needed).
+  useEffect(() => {
+    document.querySelectorAll('[data-hit]').forEach((el) => el.removeAttribute('data-hit'));
+    found.forEach((hit) =>
+      document
+        .getElementById(`m-${hit.id}`)
+        ?.setAttribute('data-hit', hit.id === current?.id ? 'current' : 'yes'),
+    );
+    if (!current) return;
+    const el = document.getElementById(`m-${current.id}`);
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else if (hasOlder) loadOlder();
+  }, [found, current, messages, hasOlder, loadOlder]);
+  useEffect(
+    () => () =>
+      document.querySelectorAll('[data-hit]').forEach((el) => el.removeAttribute('data-hit')),
+    [],
+  );
+  useEffect(() => setIndex(0), [debounced]);
+
+  return (
+    <div className="rounded-[24px] bg-surface px-3 py-2">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={t.chat.close}
+          onClick={onClose}
+          className="p-1.5 text-action"
+        >
+          <ArrowLeft size={22} />
+        </button>
+        <input
+          autoFocus
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t.chat.searchPlaceholder}
+          aria-label={t.chat.searchPlaceholder}
+          className="type-body min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+        />
+        {query && (
+          <button
+            type="button"
+            aria-label={t.chat.clearSearch}
+            onClick={() => setQuery('')}
+            className="p-1 text-text-muted"
+          >
+            <X size={18} />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={t.chat.previous}
+          disabled={index >= found.length - 1}
+          onClick={() => setIndex((i) => i + 1)}
+          className="p-1 text-action disabled:text-text-muted"
+        >
+          <ChevronUp size={20} />
+        </button>
+        <button
+          type="button"
+          aria-label={t.chat.next}
+          disabled={index <= 0}
+          onClick={() => setIndex((i) => i - 1)}
+          className="p-1 text-action disabled:text-text-muted"
+        >
+          <ChevronDown size={20} />
+        </button>
+      </div>
+      {debounced.length >= 2 && hits.isSuccess && (
+        <p role="status" className="type-micro px-2 pb-1 text-text-muted">
+          {found.length ? t.chat.resultOf(index + 1, found.length) : t.chat.noMessagesFound}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function MessageList({
+  messages,
+  group,
+  loadingOlder,
+  hasOlder,
+  onOlder,
+  empty,
+}: {
+  messages: Message[];
+  group: boolean;
+  loadingOlder: boolean;
+  hasOlder: boolean;
+  onOlder: () => void;
+  empty: boolean;
+}) {
+  const end = useRef<HTMLDivElement>(null);
+  const lastId = messages.at(-1)?.id;
+  // New messages scroll into view; loading older ones keeps the place.
+  useLayoutEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [lastId]);
+
+  return (
+    <div className="flex-1 overflow-y-auto px-[18px] pb-3" aria-live="polite">
+      {hasOlder && (
+        <div className="flex justify-center py-2">
+          <button
+            type="button"
+            disabled={loadingOlder}
+            onClick={onOlder}
+            className="type-caption-strong rounded-pill bg-surface px-3 py-1.5 text-action"
+          >
+            {loadingOlder ? t.common.loading : t.chat.olderMessages}
+          </button>
+        </div>
+      )}
+      {empty && <p className="type-caption mt-10 text-center text-text-muted">{t.chat.dayStart}</p>}
+      {messages.map((message, i) => {
+        const previous = messages[i - 1];
+        const newDay =
+          !previous ||
+          new Date(previous.createdAt).toDateString() !==
+            new Date(message.createdAt).toDateString();
+        const firstOfRun =
+          newDay ||
+          !previous ||
+          previous.senderId !== message.senderId ||
+          previous.kind !== message.kind;
+        return (
+          <Fragment key={message.id}>
+            {newDay && <DaySeparator iso={message.createdAt} />}
+            <Bubble message={message} group={group} showName={firstOfRun} />
+          </Fragment>
+        );
+      })}
+      <div ref={end} />
+    </div>
+  );
+}
+
+function DaySeparator({ iso }: { iso: string }) {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const label =
+    date.toDateString() === today.toDateString()
+      ? t.chat.today
+      : date.toDateString() === yesterday.toDateString()
+        ? t.chat.yesterday
+        : date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+  return <p className="type-caption my-3 text-center text-text-muted">{label}</p>;
+}
+
+function Bubble({
+  message,
+  group,
+  showName,
+}: {
+  message: Message;
+  group: boolean;
+  showName: boolean;
+}) {
+  const time = new Date(message.createdAt).toLocaleTimeString('bg-BG', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  if (message.kind === 'ANNOUNCEMENT') {
+    return (
+      <div
+        id={`m-${message.id}`}
+        className="my-3 rounded-xl bg-warning-bg p-3.5 data-[hit=current]:ring-2 data-[hit=current]:ring-action"
+      >
+        <p className="type-caption-strong flex items-center gap-1.5 text-warning">
+          <Megaphone size={15} aria-hidden="true" />
+          {t.chat.announcement} · {message.senderName}
+        </p>
+        <p className="type-body mt-1 whitespace-pre-wrap text-text">{message.text}</p>
+        <p className="mt-1 text-right text-[11px] text-text-muted">{time}</p>
+      </div>
+    );
+  }
+  const mine = message.mine;
+  return (
+    <div className={`flex gap-2 ${mine ? 'justify-end' : ''} ${showName ? 'mt-3' : 'mt-1'}`}>
+      {!mine && group && (
+        <span className="w-8 shrink-0">
+          {showName && <Avatar name={message.senderName} size={32} />}
+        </span>
+      )}
+      <div className={`flex max-w-[78%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
+        {!mine && group && showName && (
+          <span className="type-micro mb-1 text-action">{message.senderName}</span>
+        )}
+        <div
+          id={`m-${message.id}`}
+          className={`rounded-[18px] px-3.5 py-2.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
+            mine
+              ? 'rounded-br-[6px] bg-action text-action-text'
+              : 'rounded-bl-[6px] bg-surface text-text'
+          }`}
+        >
+          {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
+          {message.text && (
+            <p className="text-[15px] leading-[21px] break-words whitespace-pre-wrap">
+              {message.text}
+            </p>
+          )}
+          <p
+            className={`mt-0.5 text-right text-[11px] ${mine ? 'text-action-text/75' : 'text-text-muted'}`}
+          >
+            {time}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function useBlobUrl(id: string | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (id)
+      attachmentUrl(id)
+        .then((value) => alive && setUrl(value))
+        .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  return url;
+}
+
+function AttachmentView({ attachment, mine }: { attachment: Attachment; mine: boolean }) {
+  const url = useBlobUrl(attachment.id);
+  if (attachment.kind === 'IMAGE') {
+    return url ? (
+      <a href={url} target="_blank" rel="noreferrer" className="mb-1.5 block">
+        <img src={url} alt={attachment.filename} className="max-h-64 rounded-[12px] object-cover" />
+      </a>
+    ) : (
+      <div className="mb-1.5 h-40 w-56 animate-pulse rounded-[12px] bg-action-soft" />
+    );
+  }
+  if (attachment.kind === 'VIDEO') {
+    return url ? <video src={url} controls className="mb-1.5 max-h-64 rounded-[12px]" /> : null;
+  }
+  return (
+    <a
+      href={url ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      className={`mb-1.5 flex items-center gap-2.5 rounded-[12px] p-2 ${mine ? 'bg-white/15' : 'bg-action-soft'}`}
+    >
+      <FileText size={22} aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="type-caption-strong block truncate">{attachment.filename}</span>
+        <span className="text-[11px] opacity-75">{formatSize(attachment.size)}</span>
+      </span>
+    </a>
+  );
+}
+
+function formatSize(bytes: number): string {
+  return bytes > 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** [ + ] [ Напиши съобщение... ] [ Send ] — three separate controls (CHAT 13). */
+function Composer({
+  buildingId,
+  conversationId,
+  draftUserId,
+  onCreated,
+}: {
+  buildingId: string;
+  conversationId?: string;
+  draftUserId?: string;
+  onCreated: (id: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState('');
+  const [sheet, setSheet] = useState(false);
+  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  // One id per message being written: pressing Send twice, or retrying, cannot make two messages.
+  const [clientId, setClientId] = useState(newClientId);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const documents = useRef<HTMLInputElement>(null);
+
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadAttachment(buildingId, file),
+    onSuccess: setAttachment,
+  });
+  const send = useMutation({
+    mutationFn: async () => {
+      const body = { clientId, text, attachmentId: attachment?.id ?? null };
+      if (conversationId)
+        return { conversationId, message: await sendMessage(conversationId, body) };
+      return sendDirect(buildingId, draftUserId!, body);
+    },
+    onSuccess: (result) => {
+      setText('');
+      setAttachment(null);
+      setClientId(newClientId());
+      queryClient.setQueryData<InfiniteData<Message[]>>(
+        [...conversationKey(result.conversationId), 'messages'],
+        (data) =>
+          data && !data.pages.flat().some((m) => m.id === result.message.id)
+            ? { ...data, pages: [[...data.pages[0]!, result.message], ...data.pages.slice(1)] }
+            : data,
+      );
+      queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
+      if (!conversationId) onCreated(result.conversationId);
+    },
+  });
+
+  // The field grows with the text up to four lines, then scrolls.
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 4 * 21 + 26)}px`;
+  }, [text]);
+
+  const ready = (text.trim() !== '' || attachment !== null) && !upload.isPending;
+  function submit(event?: FormEvent) {
+    event?.preventDefault();
+    if (ready && !send.isPending) send.mutate();
+  }
+  function picked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    setSheet(false);
+    if (file) upload.mutate(file);
+  }
+
+  return (
+    <div className="sticky bottom-0 z-10 px-[18px] pt-2 pb-[max(14px,env(safe-area-inset-bottom))]">
+      {(attachment || upload.isPending) && (
+        <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-surface p-2.5">
+          <FileText size={20} className="text-action" aria-hidden="true" />
+          <span className="type-caption min-w-0 flex-1 truncate text-text">
+            {upload.isPending
+              ? t.chat.uploading
+              : `${attachment!.filename} · ${formatSize(attachment!.size)}`}
+          </span>
+          {attachment && (
+            <button
+              type="button"
+              aria-label={t.chat.removeAttachment}
+              onClick={() => setAttachment(null)}
+              className="p-1 text-text-muted"
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+      )}
+      {(upload.isError || send.isError) && (
+        <div className="mb-2">
+          <FormMessage kind="error">
+            {upload.isError ? fieldErrorMessage(upload.error) : t.chat.sendFailed}
+          </FormMessage>
+        </div>
+      )}
+      <form onSubmit={submit} className="flex items-end gap-2">
+        <button
+          type="button"
+          aria-label={sheet ? t.chat.closeAttach : t.chat.attach}
+          aria-expanded={sheet}
+          onClick={() => setSheet((open) => !open)}
+          className={`flex size-11 shrink-0 items-center justify-center rounded-[15px] ${sheet ? 'bg-surface' : 'bg-action-soft'} text-action`}
+        >
+          {sheet ? <X size={22} /> : <Plus size={22} />}
+        </button>
+        <textarea
+          ref={field}
+          rows={1}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter sends on a computer; Shift+Enter makes a new line. Phones use the button.
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              window.matchMedia('(pointer: fine)').matches
+            ) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+          placeholder={t.chat.write}
+          aria-label={t.chat.write}
+          className="type-body min-h-12 flex-1 resize-none rounded-[23px] bg-surface px-4 py-[13px] text-[15px] leading-[21px] outline-none placeholder:text-text-muted"
+        />
+        <button
+          type="submit"
+          aria-label={t.chat.send}
+          disabled={!ready || send.isPending}
+          className="flex size-11 shrink-0 items-center justify-center rounded-[15px] bg-action text-action-text disabled:bg-[#E7EBEF] disabled:text-[#9AA8B5]"
+        >
+          <SendHorizontal size={20} />
+        </button>
+      </form>
+      {sheet && (
+        <div
+          role="group"
+          aria-label={t.chat.attachTitle}
+          className="mt-3 grid grid-cols-3 gap-2 py-2"
+        >
+          <SheetAction
+            icon={<ImageIcon size={26} />}
+            label={t.chat.gallery}
+            onClick={() => gallery.current?.click()}
+          />
+          <SheetAction
+            icon={<Camera size={26} />}
+            label={t.chat.camera}
+            onClick={() => camera.current?.click()}
+          />
+          <SheetAction
+            icon={<FileText size={26} />}
+            label={t.chat.document}
+            onClick={() => documents.current?.click()}
+          />
+        </div>
+      )}
+      <input
+        ref={gallery}
+        type="file"
+        accept="image/*,video/*"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={picked}
+      />
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={picked}
+      />
+      <input
+        ref={documents}
+        type="file"
+        accept="application/pdf,.docx,.xlsx,.txt"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={picked}
+      />
+    </div>
+  );
+}
+
+function SheetAction({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-1.5 py-2 text-action"
+    >
+      <span aria-hidden="true">{icon}</span>
+      <span className="type-body text-text">{label}</span>
+    </button>
+  );
+}
+
+/** Information panel sliding in from the right (chat_information_side_panel.md). */
+function InfoPanel({
+  detail,
+  buildingId,
+  onClose,
+  onToast,
+  onGone,
+}: {
+  detail: ConversationDetail;
+  buildingId: string;
+  onClose: () => void;
+  onToast: (text: string) => void;
+  onGone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const conversation = detail.conversation;
+  const [confirm, setConfirm] = useState<'clear' | 'leave' | null>(null);
+  const [allMembers, setAllMembers] = useState(false);
+  const touch = useRef<number | null>(null);
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
+    queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
+  };
+  const change = useMutation({
+    mutationFn: (body: Parameters<typeof updateState>[1]) => updateState(conversation.id, body),
+    onSuccess: refresh,
+  });
+  const block = useMutation({
+    mutationFn: (on: boolean) => setBlocked(detail.contact!.userId, on),
+    onSuccess: (_, on) => {
+      refresh();
+      onToast(on ? t.chat.blockedToast : t.chat.unblockedToast);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      confirm === 'leave' ? leaveConversation(conversation.id) : clearConversation(conversation.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
+      onGone();
+    },
+  });
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [onClose]);
+
+  const contact = detail.contact;
+  const isGroup = conversation.kind !== 'DIRECT';
+  const muteValue: Mute = !conversation.muted ? 'off' : conversation.mutedUntil ? '8h' : 'forever';
+  const members = allMembers ? detail.members : detail.members.slice(0, 5);
+
+  return createPortal(
+    <div className="fixed inset-0 z-40">
+      <button
+        type="button"
+        aria-label={t.chat.close}
+        className="absolute inset-0 bg-scrim/60"
+        onClick={onClose}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.chat.info}
+        onTouchStart={(event) => (touch.current = event.touches[0]!.clientX)}
+        onTouchEnd={(event) => {
+          // Swiping the panel to the right closes it.
+          if (touch.current !== null && event.changedTouches[0]!.clientX - touch.current > 70)
+            onClose();
+          touch.current = null;
+        }}
+        className="absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg px-5 pt-[max(20px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t.chat.close}
+          className="self-start p-1 text-action"
+        >
+          <ArrowLeft size={22} />
+        </button>
+        <div className="mt-2 flex flex-col items-center text-center">
+          <Avatar
+            name={conversation.title}
+            photoId={conversation.photoId}
+            group={isGroup}
+            size={80}
+          />
+          <h2 className="type-title-2 mt-3 text-text">{conversation.title}</h2>
+          {isGroup && (
+            <p className="type-caption text-text-muted">
+              {t.chat.members(conversation.memberCount)}
+            </p>
+          )}
+          {conversation.kind === 'BUILDING' && (
+            <p className="type-micro mt-1 text-action">{t.chat.officialChat}</p>
+          )}
+        </div>
+
+        {contact ? (
+          <div className="mt-4 flex justify-center gap-6">
+            <Quick
+              icon={<MessageCircle size={20} />}
+              label={t.chat.messageAction}
+              onClick={onClose}
+            />
+            {contact.phone && (
+              <Quick icon={<Phone size={20} />} label={t.chat.call} href={`tel:${contact.phone}`} />
+            )}
+            {contact.email && (
+              <Quick
+                icon={<Mail size={20} />}
+                label={t.chat.email}
+                href={`mailto:${contact.email}`}
+              />
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            className="type-link mt-3 self-center text-action"
+          >
+            {t.chat.toConversation}
+          </button>
+        )}
+
+        {contact && (contact.phone || contact.email) && (
+          <Card>
+            {contact.phone && (
+              <CopyRow icon={<Phone size={18} />} value={contact.phone} onToast={onToast} />
+            )}
+            {contact.email && (
+              <CopyRow icon={<Mail size={18} />} value={contact.email} onToast={onToast} />
+            )}
+          </Card>
+        )}
+
+        <Files conversationId={conversation.id} />
+
+        {contact && contact.units.length > 0 && (
+          <Card title={t.chat.units}>
+            {contact.units.map((unit) => (
+              <p key={unit} className="type-body py-1 text-text">
+                {unit}
+              </p>
+            ))}
+          </Card>
+        )}
+
+        <Card title={t.chat.notifications}>
+          <select
+            value={muteValue}
+            onChange={(event) => change.mutate({ mute: event.target.value as Mute })}
+            aria-label={t.chat.notifications}
+            className="type-body h-11 w-full rounded-md bg-bg px-3 text-text"
+          >
+            {(['off', '8h', '1w', 'forever'] as const).map((value) => (
+              <option key={value} value={value}>
+                {t.chat.muteOptions[value]}
+              </option>
+            ))}
+          </select>
+          {conversation.mutedUntil && (
+            <p className="type-micro mt-1 text-text-muted">
+              {t.chat.mutedUntil(
+                new Date(conversation.mutedUntil).toLocaleString('bg-BG', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                }),
+              )}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => change.mutate({ pinned: !conversation.pinned })}
+            className="type-body-strong mt-2 py-2 text-action"
+          >
+            {conversation.pinned ? t.chat.unpinConversation : t.chat.pinConversation}
+          </button>
+          {change.isError && (
+            <FormMessage kind="error">{fieldErrorMessage(change.error)}</FormMessage>
+          )}
+        </Card>
+
+        {isGroup && (
+          <Card title={`${t.chat.participants} (${detail.members.length})`}>
+            <ul>
+              {members.map((member) => (
+                <li key={member.userId} className="flex items-center gap-3 py-1.5">
+                  <Avatar name={member.fullName} size={32} />
+                  <span className="type-body text-text">
+                    {member.fullName}
+                    {member.me ? ` (${t.chat.you})` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {detail.members.length > 5 && !allMembers && (
+              <button
+                type="button"
+                onClick={() => setAllMembers(true)}
+                className="type-link mt-1 text-action"
+              >
+                {t.chat.seeAllParticipants}
+              </button>
+            )}
+          </Card>
+        )}
+
+        <div className="mt-4 flex flex-col gap-1">
+          {contact && (
+            <button
+              type="button"
+              onClick={() => block.mutate(!contact.blockedByMe)}
+              className="type-body-strong py-2.5 text-left text-danger"
+            >
+              {contact.blockedByMe ? t.chat.unblock : t.chat.block}
+            </button>
+          )}
+          {detail.canClear && (
+            <button
+              type="button"
+              onClick={() => setConfirm('clear')}
+              className="type-body-strong py-2.5 text-left text-danger"
+            >
+              {t.chat.removeChat}
+            </button>
+          )}
+          {detail.canLeave && (
+            <button
+              type="button"
+              onClick={() => setConfirm('leave')}
+              className="type-body-strong py-2.5 text-left text-danger"
+            >
+              {t.chat.leave}
+            </button>
+          )}
+        </div>
+      </aside>
+      {confirm && (
+        <ConfirmDialog
+          title={confirm === 'leave' ? t.chat.leaveTitle : t.chat.deleteTitle}
+          text={confirm === 'leave' ? t.chat.leaveText : t.chat.deleteText}
+          confirm={confirm === 'leave' ? t.chat.leave : t.chat.removeChat}
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate()}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+function Card({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="mt-4 rounded-xl bg-surface p-4">
+      {title && <h3 className="type-body-strong mb-2 text-text">{title}</h3>}
+      {children}
+    </section>
+  );
+}
+
+function Quick({
+  icon,
+  label,
+  onClick,
+  href,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick?: () => void;
+  href?: string;
+}) {
+  const content = (
+    <>
+      <span
+        className="flex size-12 items-center justify-center rounded-lg bg-action-soft text-action"
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <span className="type-caption text-text">{label}</span>
+    </>
+  );
+  return href ? (
+    <a href={href} className="flex flex-col items-center gap-1.5">
+      {content}
+    </a>
+  ) : (
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-1.5">
+      {content}
+    </button>
+  );
+}
+
+function CopyRow({
+  icon,
+  value,
+  onToast,
+}: {
+  icon: ReactNode;
+  value: string;
+  onToast: (text: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 py-2">
+      <span className="text-action" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="type-body min-w-0 flex-1 break-all text-text">{value}</span>
+      <button
+        type="button"
+        aria-label={`${t.chat.copy} ${value}`}
+        onClick={() => navigator.clipboard.writeText(value).then(() => onToast(t.chat.copied))}
+        className="p-1 text-action"
+      >
+        <Copy size={18} />
+      </button>
+    </div>
+  );
+}
+
+/** „Снимки и файлове“: media in a grid, documents in a list. */
+function Files({ conversationId }: { conversationId: string }) {
+  const [tab, setTab] = useState<'media' | 'documents'>('media');
+  const [all, setAll] = useState(false);
+  const files = useQuery({
+    queryKey: [...conversationKey(conversationId), 'files'],
+    queryFn: () => fetchAttachments(conversationId),
+  });
+  const media = files.data?.filter((f) => f.kind !== 'DOCUMENT') ?? [];
+  const docs = files.data?.filter((f) => f.kind === 'DOCUMENT') ?? [];
+  const shown = (tab === 'media' ? media : docs).slice(
+    0,
+    all ? undefined : tab === 'media' ? 6 : 3,
+  );
+  return (
+    <Card title={t.chat.files}>
+      {files.data && files.data.length === 0 ? (
+        <p className="type-caption text-text-muted">{t.chat.noFiles}</p>
+      ) : (
+        <>
+          <div className="mb-3 flex gap-2">
+            {(['media', 'documents'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={tab === value}
+                onClick={() => setTab(value)}
+                className={`type-caption-strong h-8 rounded-pill px-3 ${tab === value ? 'bg-action-soft text-action' : 'text-text-muted'}`}
+              >
+                {value === 'media'
+                  ? `${t.chat.media} (${media.length})`
+                  : `${t.chat.documents} (${docs.length})`}
+              </button>
+            ))}
+          </div>
+          {tab === 'media' ? (
+            <div className="grid grid-cols-3 gap-1.5">
+              {shown.map((file) => (
+                <Thumb key={file.id} file={file} />
+              ))}
+            </div>
+          ) : (
+            <ul>
+              {shown.map((file) => (
+                <DocRow key={file.id} file={file} />
+              ))}
+            </ul>
+          )}
+          {(tab === 'media' ? media.length > 6 : docs.length > 3) && !all && (
+            <button
+              type="button"
+              onClick={() => setAll(true)}
+              className="type-link mt-2 text-action"
+            >
+              {t.chat.seeAll}
+            </button>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Thumb({ file }: { file: Attachment }) {
+  const url = useBlobUrl(file.id);
+  return (
+    <a
+      href={url ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      className="aspect-square overflow-hidden rounded-md bg-action-soft"
+    >
+      {url && file.kind === 'IMAGE' && (
+        <img src={url} alt={file.filename} className="size-full object-cover" />
+      )}
+      {url && file.kind === 'VIDEO' && <video src={url} className="size-full object-cover" />}
+    </a>
+  );
+}
+
+function DocRow({ file }: { file: Attachment }) {
+  const url = useBlobUrl(file.id);
+  return (
+    <li>
+      <a
+        href={url ?? undefined}
+        target="_blank"
+        rel="noreferrer"
+        className="flex items-center gap-2.5 py-1.5"
+      >
+        <FileText size={20} className="text-action" aria-hidden="true" />
+        <span className="type-caption min-w-0 flex-1 truncate text-text">{file.filename}</span>
+        <span className="type-micro text-text-muted">{formatSize(file.size)}</span>
+      </a>
+    </li>
+  );
+}

@@ -8,7 +8,9 @@ import {
   X,
 } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { chatKey, fetchConversations } from '../features/community/chat-api';
 import { t } from '../strings/bg';
 
 export interface MoreItem {
@@ -29,9 +31,18 @@ export function BottomNav({
 }: {
   more: MoreItem[];
   buildingId: string;
-  active: 'home' | 'finance';
+  active: 'home' | 'finance' | 'community';
 }) {
   const [open, setOpen] = useState(false);
+  // A dot on „Общност“ when a conversation has something unread (the list is shared with the chat tab).
+  const chats = useQuery({
+    queryKey: chatKey(buildingId),
+    queryFn: () => fetchConversations(buildingId),
+    staleTime: 30_000,
+  });
+  const unread = Boolean(
+    chats.data?.some((c) => !c.muted && (c.unreadCount > 0 || c.manualUnread)),
+  );
 
   // Closes on Escape, like any menu.
   useEffect(() => {
@@ -95,9 +106,12 @@ export function BottomNav({
             icon={(size) => <House size={size} strokeWidth={1.7} />}
             label={t.home.nav.home}
           />
-          <NavItem
-            icon={<MessageSquareText size={22} strokeWidth={1.6} />}
+          <Tab
+            to={`/buildings/${buildingId}/community`}
+            active={active === 'community'}
+            icon={(size) => <MessageSquareText size={size} strokeWidth={1.7} />}
             label={t.home.nav.community}
+            dot={unread}
           />
           <button
             type="button"
@@ -127,11 +141,13 @@ function Tab({
   active,
   icon,
   label,
+  dot = false,
 }: {
   to: string;
   active: boolean;
   icon: (size: number) => ReactNode;
   label: string;
+  dot?: boolean;
 }) {
   return (
     <Link
@@ -149,7 +165,15 @@ function Tab({
       ) : (
         <span aria-hidden="true">{icon(22)}</span>
       )}
-      <span className="type-micro mt-1">{label}</span>
+      <span className="type-micro relative mt-1">
+        {label}
+        {dot && (
+          <span
+            className="absolute -top-6 -right-1 size-2.5 rounded-pill bg-danger ring-2 ring-surface"
+            aria-hidden="true"
+          />
+        )}
+      </span>
     </Link>
   );
 }

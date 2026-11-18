@@ -25,6 +25,11 @@ import { FeeRuleEditScreen, FeeRulesScreen } from './features/finance/FeeRulesSc
 import { HistoryScreen, ReportsScreen, UnpaidScreen } from './features/finance/FinanceSubScreens';
 import { FinanceScreen } from './features/finance/FinanceScreen';
 import { PaymentReturnScreen, PayScreen } from './features/finance/PaymentScreens';
+import { CommunityScreen } from './features/community/CommunityScreen';
+import { ContactsScreen, NewConversationScreen } from './features/community/ContactsScreens';
+import { ConversationScreen, DirectChatScreen } from './features/community/ConversationScreen';
+import { CreateGroupScreen } from './features/community/CreateGroupScreen';
+import { SharingScreen } from './features/community/SharingScreen';
 import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
 import {
@@ -41,11 +46,14 @@ import {
   ProfileScreen,
   VerifyProfileScreen,
 } from './features/profile/ProfileScreens';
+import { useRealtime } from './lib/realtime';
 import { clearReturnTo, peekReturnTo, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
 export function App() {
   const auth = useAuth();
+  // The real-time line is open while someone is signed in (lib/realtime.ts).
+  useRealtime(auth.status === 'signedIn');
 
   if (auth.status === 'loading') {
     return <SplashScreen />;
@@ -339,6 +347,62 @@ export function App() {
         element={
           <SignedInOnly>
             <ControllerScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community"
+        element={
+          <SignedInOnly>
+            <CommunityScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/contacts"
+        element={
+          <SignedInOnly>
+            <ContactsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/new"
+        element={
+          <SignedInOnly>
+            <NewConversationScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/groups/new"
+        element={
+          <SignedInOnly>
+            <CreateGroupScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/chat/direct/:userId"
+        element={
+          <SignedInOnly>
+            <DirectChatScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/chat/:conversationId"
+        element={
+          <SignedInOnly>
+            <ConversationScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/sharing"
+        element={
+          <SignedInOnly>
+            <SharingScreen />
           </SignedInOnly>
         }
       />

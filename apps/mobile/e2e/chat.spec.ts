@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test';
+import {
+  addNeighbour,
+  expectNoHorizontalOverflow,
+  newBuilding,
+  shot,
+  signInWith,
+} from './finance-helpers';
+import { MailCatcher } from './mail-catcher';
+
+/**
+ * Community chat (Figma row 7): the building chat in real time between two browsers, a direct
+ * chat started from Contacts, the context and overflow menus, in-chat search and a new group.
+ */
+
+const mail = new MailCatcher();
+
+test.beforeAll(() => mail.start());
+test.afterAll(() => mail.stop());
+
+test('neighbours chat in real time', async ({ browser, page, request }) => {
+  const fresh = await newBuilding(request, mail, 'chat');
+  const georgi = await addNeighbour(request, mail, fresh, 'Георги Петров', '2');
+  await addNeighbour(request, mail, fresh, 'Елена Стоянова', '3');
+  await signInWith(page, fresh.refreshToken);
+  const community = `/buildings/${fresh.buildingId}/community`;
+
+  // Георги in his own browser, already in the building chat.
+  const other = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
+  const georgiPage = await other.newPage();
+  await signInWith(georgiPage, georgi.refreshToken);
+  await georgiPage.goto(community);
+  await georgiPage.getByRole('button', { name: /^Общ чат на сградата/ }).click();
+  await expect(georgiPage.getByText('Начало на разговора')).toBeVisible();
+
+  // The manager writes; Георги sees it without reloading (WebSocket).
+  await page.goto(community);
+  await expect(page.getByRole('heading', { name: 'Разговори' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'chat-list');
+  await page.getByRole('button', { name: /^Общ чат на сградата/ }).click();
+  const send = page.getByRole('button', { name: 'Изпрати' });
+  await expect(send).toBeDisabled();
+  await page.getByLabel('Напиши съобщение...').fill('Добре дошли в общия чат!');
+  await send.click();
+  await expect(page.getByText('Добре дошли в общия чат!')).toBeVisible();
+  await expect(georgiPage.getByText('Добре дошли в общия чат!')).toBeVisible({ timeout: 10_000 });
+  await shot(georgiPage, 'chat-realtime');
+
+  // Георги answers privately, starting from Contacts (the chat exists only after the first message).
+  await georgiPage.getByRole('button', { name: 'Назад' }).click();
+  await georgiPage.getByRole('link', { name: 'Контакти' }).click();
+  await georgiPage.getByRole('button', { name: /Мария Касиерова/ }).click();
+  await georgiPage.getByRole('button', { name: 'Напиши съобщение' }).click();
+  await georgiPage.getByLabel('Напиши съобщение...').fill('Здравей! Кога е събранието?');
+  await georgiPage.getByRole('button', { name: 'Изпрати' }).click();
+  await expect(georgiPage).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+  await other.close();
+
+  // The manager sees an unread direct chat; mutes it and searches inside it.
+  await page.getByRole('button', { name: 'Назад' }).click();
+  const row = page.getByRole('button', { name: /Георги Петров, 1 непрочетени/ });
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await shot(page, 'chat-context-menu');
+  await page.getByRole('menuitem', { name: 'Закачи' }).click();
+  await expect(page.getByLabel('Закачен')).toBeVisible();
+  await page.getByRole('button', { name: /^Георги Петров/ }).click();
+  await expect(page.getByText('Здравей! Кога е събранието?')).toBeVisible();
+  await page.getByRole('button', { name: 'Още действия' }).click();
+  await page.getByRole('menuitem', { name: 'Заглуши известията' }).click();
+  await page.getByRole('menuitem', { name: '8 часа' }).click();
+  await expect(page.getByText('Известията са заглушени.')).toBeVisible();
+  await page.getByRole('button', { name: 'Още действия' }).click();
+  await page.getByRole('menuitem', { name: 'Търси в съобщенията' }).click();
+  await page.getByLabel('Търси в съобщенията...').fill('събранието');
+  await expect(page.getByText('1 от 1')).toBeVisible();
+  await shot(page, 'chat-search');
+  await page.getByRole('button', { name: 'Затвори' }).first().click();
+  await page.getByRole('button', { name: /^Георги Петров$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Информация за чата' })).toBeVisible();
+  await page.waitForTimeout(400); // the panel slides in
+  const panel = await page.getByRole('dialog', { name: 'Информация за чата' }).boundingBox();
+  expect(panel!.x + panel!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await shot(page, 'chat-info');
+  await page.keyboard.press('Escape');
+
+  // A group needs two neighbours besides me.
+  await page.goto(`${community}/groups/new`);
+  const next = page.getByRole('button', { name: 'Напред →' });
+  await expect(next).toBeDisabled();
+  await page.getByRole('button', { name: 'Добави Георги Петров' }).click();
+  await page.getByRole('button', { name: 'Добави Елена Стоянова' }).click();
+  await shot(page, 'group-members');
+  await next.click();
+  await page.getByLabel('Име на групата *').fill('Вход А');
+  await page.getByRole('button', { name: 'Създай група' }).click();
+  await expect(page.getByText('3 участници')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

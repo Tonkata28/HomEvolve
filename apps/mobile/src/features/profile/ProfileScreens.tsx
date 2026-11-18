@@ -189,6 +189,7 @@ export function ProfileScreen() {
             value={t.profile.byBuilding}
             to="/profile/notifications"
           />
+          <Row label={t.chat.sharingRow} to="/profile/sharing" />
           <Row label={t.profile.privacy} to="/privacy" />
         </Group>
         <Group title={t.profile.other}>

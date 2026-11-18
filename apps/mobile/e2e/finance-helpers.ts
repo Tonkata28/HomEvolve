@@ -21,6 +21,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 export interface FreshBuilding {
   buildingId: string;
   condominiumId: string;
+  joinCode: string;
   accessToken: string;
   refreshToken: string;
 }
@@ -70,6 +71,7 @@ export async function newBuilding(
   return {
     buildingId: body.buildingId,
     condominiumId: body.entrances[0].condominiumId,
+    joinCode: body.entrances[0].joinCode,
     accessToken: login.accessToken,
     refreshToken: login.refreshToken,
   };
@@ -82,4 +84,44 @@ export async function signInWith(page: Page, refreshToken: string): Promise<void
       localStorage.setItem('homevolve.refreshToken', token);
     }
   }, refreshToken);
+}
+
+/** A new neighbour who owns `unit` in the fresh building, approved by its manager. Returns a refresh token. */
+export async function addNeighbour(
+  request: APIRequestContext,
+  mail: MailCatcher,
+  fresh: FreshBuilding,
+  fullName: string,
+  unit: string,
+): Promise<{ refreshToken: string; accessToken: string }> {
+  const email = `n${unit}-${test.info().project.name}-${Date.now()}@example.com`;
+  await request.post(`${API}/auth/register`, {
+    data: { fullName, email, password: PASSWORD, acceptedTerms: true },
+  });
+  const message = await mail.waitFor(email, 'Потвърди');
+  const token = decodeURIComponent(message.text.match(/token=([\w%-]+)/)?.[1] ?? '');
+  const session = await (
+    await request.post(`${API}/auth/verify-email`, { data: { token } })
+  ).json();
+  const headers = { Authorization: `Bearer ${session.accessToken}` };
+  const found = await (
+    await request.post(`${API}/join/lookup`, { headers, data: { code: fresh.joinCode } })
+  ).json();
+  const unitId = found.entrances[0].units.find((u: { number: string }) => u.number === unit).id;
+  await request.post(`${API}/join-requests`, {
+    headers,
+    data: { code: fresh.joinCode, role: 'OWNER', unitIds: [unitId] },
+  });
+  const manager = { Authorization: `Bearer ${fresh.accessToken}` };
+  const incoming = await (
+    await request.get(`${API}/join-requests/incoming`, { headers: manager })
+  ).json();
+  const mine = incoming.find((r: { email: string }) => r.email === email);
+  expect(
+    (await request.post(`${API}/join-requests/${mine.id}/approve`, { headers: manager })).status(),
+  ).toBe(204);
+  const login = await (
+    await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } })
+  ).json();
+  return { refreshToken: login.refreshToken, accessToken: login.accessToken };
 }

@@ -63,3 +63,15 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Small transitions of the chat menus and side panel; skipped with reduced motion (motion-safe:). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}

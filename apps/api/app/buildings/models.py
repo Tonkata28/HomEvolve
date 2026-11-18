@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import Timestamp
-from app.db import Base
+from app.db import Base, utcnow
 
 
 def _uuid_pk() -> Mapped[uuid.UUID]:
@@ -24,7 +24,9 @@ def _uuid_pk() -> Mapped[uuid.UUID]:
 
 
 def _created_at() -> Mapped[datetime]:
-    return mapped_column(Timestamp, server_default=func.current_timestamp())
+    # Python fills it in UTC. The database default stays for rows written by hand, but PostgreSQL's
+    # current_timestamp follows the server's time zone, which is not always UTC.
+    return mapped_column(Timestamp, default=utcnow, server_default=func.current_timestamp())
 
 
 class ManagementMode(enum.StrEnum):
