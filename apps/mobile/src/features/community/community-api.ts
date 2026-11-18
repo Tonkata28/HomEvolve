@@ -124,3 +124,30 @@ export function remaining(iso: string): string {
   const days = Math.round(hours / 24);
   return days === 1 ? 'Остава 1 ден' : `Остават ${days} дни`;
 }
+
+export interface CommunitySummary {
+  newIssues: number;
+  issuesInProgress: number;
+  withdrawals: number;
+  polls: {
+    id: string;
+    question: string;
+    votedUnits: number;
+    totalUnits: number;
+    closesAt: string;
+  }[];
+  protocols: {
+    meetingId: string;
+    kind: 'GENERAL' | 'EXTRAORDINARY' | 'DISCUSSION';
+    startsAt: string;
+    draft: boolean;
+  }[];
+  buildingChatId: string;
+  buildingChatMembers: number;
+}
+
+export const fetchSummary = (buildingId: string) =>
+  api<CommunitySummary>('GET', `/buildings/${buildingId}/community/summary`);
+
+export const postAnnouncement = (buildingId: string, text: string) =>
+  api<void>('POST', `/buildings/${buildingId}/announcements`, { text });

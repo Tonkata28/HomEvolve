@@ -119,6 +119,7 @@ def conversation(db: DbSession, user: User, conversation_id: uuid.UUID) -> Conve
         can_leave=conv.kind == ConversationKind.GROUP,
         can_hide=conv.kind == ConversationKind.GROUP,
         can_clear=conv.kind == ConversationKind.DIRECT,
+        can_moderate=conv.kind == ConversationKind.BUILDING and manages_building(db, user, conv.building_id),
     )
 
 
@@ -293,7 +294,9 @@ def search(db: DbSession, user: User, conversation_id: uuid.UUID, query: str) ->
     if len(text) < 2:
         return []
     state = _state_of(db, user, conv.id)
-    found = select(Message).where(Message.conversation_id == conv.id, Message.text != "")
+    found = select(Message).where(
+        Message.conversation_id == conv.id, Message.text != "", Message.hidden_at.is_(None)
+    )
     if state and state.cleared_at:
         found = found.where(Message.created_at > state.cleared_at)
     # Compared in Python: casefold() knows Cyrillic capitals everywhere, while the database's
@@ -457,7 +460,39 @@ def set_sharing(db: DbSession, user: User, data: SharingIn) -> SharingOut:
     return sharing(db, user)
 
 
-# --- Announcements (used by the community module) -------------------------------------------------
+# --- Announcements and moderation (the management) ----------------------------------------------
+
+
+def manages_building(db: DbSession, user: User, building_id: uuid.UUID) -> bool:
+    from app.buildings.models import Condominium
+
+    condominiums = db.scalars(select(Condominium.id).where(Condominium.building_id == building_id))
+    return any(access.is_manager(db, user, c) for c in condominiums)
+
+
+def post_announcement(db: DbSession, user: User, building_id: uuid.UUID, text: str) -> MessageOut:
+    """„Обявление“ (NOT02): only a manager of the building."""
+    if not manages_building(db, user, building_id):
+        raise _not_found()
+    return announce(db, user, building_id, text)
+
+
+def hide_message(db: DbSession, user: User, message_id: uuid.UUID) -> MessageOut:
+    """Moderation of the building chat: the message stays in the database but shows as hidden."""
+    message = db.get(Message, message_id)
+    conv = db.get(Conversation, message.conversation_id) if message else None
+    if (
+        conv is None
+        or conv.kind != ConversationKind.BUILDING
+        or not manages_building(db, user, conv.building_id)
+    ):
+        raise _not_found()
+    if message.hidden_at is None:
+        message.hidden_at = utcnow()
+        message.hidden_by_id = user.id
+        db.commit()
+        hub.publish(_member_ids(db, conv), _event(conv))
+    return _message_out(message, user, _names(db, {message.sender_id}))
 
 
 def announce(db: DbSession, user: User, building_id: uuid.UUID, text: str) -> MessageOut:
@@ -562,7 +597,7 @@ def _row(db: DbSession, user: User, conv: Conversation) -> ConversationOut:
         last_message=LastMessageOut(
             sender_name=_sender(last, names),
             mine=last.sender_id == user.id,
-            text=last.text,
+            text="" if last.hidden_at else last.text,
             attachment_kind=last.attachment.kind if last.attachment else None,
             created_at=_utc(last.created_at),
         )
@@ -579,6 +614,7 @@ def _row(db: DbSession, user: User, conv: Conversation) -> ConversationOut:
 
 
 def _message_out(message: Message, user: User, names: dict[uuid.UUID, str]) -> MessageOut:
+    hidden = message.hidden_at is not None
     return MessageOut(
         id=message.id,
         conversation_id=message.conversation_id,
@@ -587,9 +623,10 @@ def _message_out(message: Message, user: User, names: dict[uuid.UUID, str]) -> M
         sender_name=_sender(message, names),
         mine=message.sender_id == user.id,
         kind=message.kind,
-        text=message.text,
-        attachment=_attachment_out(message.attachment) if message.attachment else None,
+        text="" if hidden else message.text,
+        attachment=_attachment_out(message.attachment) if message.attachment and not hidden else None,
         created_at=_utc(message.created_at),
+        hidden=hidden,
     )
 
 

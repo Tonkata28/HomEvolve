@@ -294,16 +294,196 @@ def seed_cash(db: DbSession) -> bool:
     return True
 
 
+def seed_community(db: DbSession) -> bool:
+    """„Изгрев“ comes alive: chat, signals, a poll, a past meeting with a protocol, and the next one."""
+    from app.chat import service as chat
+    from app.chat.schemas import MessageIn
+    from app.community import service as community
+    from app.community.models import Issue
+    from app.community.schemas import IssueIn, PollIn, StatusIn
+    from app.meetings.models import AgendaItem, Meeting, MeetingFormat, MeetingKind, Protocol, ProtocolStatus
+
+    izgrev = db.scalar(select(Condominium).where(Condominium.join_code == "IZGREV55"))
+    users = {u.email: u for u in db.scalars(select(User))}
+    maria, georgi, elena = (
+        users.get("upravitel@example.com"),
+        users.get("sobstvenik@example.com"),
+        users.get("naematel@example.com"),
+    )
+    if izgrev is None or not (maria and georgi and elena):
+        return False
+    building = izgrev.building_id
+    if db.scalar(select(Issue.id).where(Issue.building_id == building)):
+        return False
+
+    def say(user: User, conversation_id, text: str) -> None:
+        chat.send(db, user, conversation_id, MessageIn(client_id=uuid.uuid4(), text=text))
+
+    general = chat.conversations(db, maria, building)[0].id
+    chat.announce(
+        db, maria, building, "Добре дошли в общия чат на „Изгрев“! Тук пишем за общите неща на блока."
+    )
+    say(georgi, general, "Здравейте! Някой знае ли кога ще оправят осветлението на втория етаж?")
+    say(elena, general, "И при нас е тъмно вечер. Подадох и сигнал.")
+    say(maria, general, "Електротехникът идва в четвъртък. Ще пиша, щом е готово.")
+    chat.send_direct(
+        db,
+        georgi,
+        building,
+        maria.id,
+        MessageIn(client_id=uuid.uuid4(), text="Здравей! Ще донеса офертите за покрива в събота."),
+    )
+
+    light = community.report(
+        db,
+        georgi,
+        building,
+        IssueIn(
+            title="Осветление в коридора",
+            description="Осветлението на втория етаж не работи от вчера.",
+            entrance="А",
+            floor=2,
+        ),
+    )
+    community.confirm(db, elena, light.id, True)
+    community.set_status(
+        db, maria, light.id, StatusIn(status="IN_PROGRESS", note="Очаква се посещение от електротехник.")
+    )
+    community.report(
+        db,
+        elena,
+        building,
+        IssueIn(
+            title="Вратата не се затваря",
+            description="Входната врата остава отворена, бравата заяжда.",
+            entrance="А",
+        ),
+    )
+
+    poll = community.create_poll(
+        db,
+        maria,
+        building,
+        PollIn(question="Да бъде ли обновено осветлението във входа?", options=["Да", "Не"], days=3),
+    )
+    community.vote(db, georgi, poll.id, poll.options[0].id)
+
+    # A past general meeting with a published protocol, written straight into the tables
+    # (the app itself does not allow planning a meeting in the past).
+    past = Meeting(
+        condominium_id=izgrev.id,
+        building_id=building,
+        kind=MeetingKind.GENERAL,
+        starts_at=utcnow() - timedelta(days=31),
+        place="Фоайе, вход А",
+        format=MeetingFormat.IN_PERSON,
+        chair=maria.full_name,
+        secretary=georgi.full_name,
+        created_by_id=maria.id,
+        created_by_name=maria.full_name,
+    )
+    db.add(past)
+    db.flush()
+    titles = ["Ремонт на покрива", "Бюджет за следващата година", "Видеонаблюдение"]
+    items = [AgendaItem(meeting_id=past.id, position=i, title=t) for i, t in enumerate(titles)]
+    db.add_all(items)
+    db.flush()
+    answers = {
+        "chair": maria.full_name,
+        "secretary": georgi.full_name,
+        "present": 7,
+        "represented_units": 6,
+        "proxies": True,
+        "proxies_count": 1,
+        "proxies_note": None,
+        "notes": None,
+        "items": [
+            {
+                "agenda_item_id": str(items[0].id),
+                "discussed": True,
+                "summary": "Три оферти.",
+                "proposal": "Одобрява се ремонтът на покрива.",
+                "voted": True,
+                "votes_for": 5,
+                "votes_against": 1,
+                "votes_abstain": 0,
+                "result": "ACCEPTED",
+                "follow_up": "Предстои организиране на ремонта.",
+            },
+            {
+                "agenda_item_id": str(items[1].id),
+                "discussed": True,
+                "summary": None,
+                "proposal": "Приема се бюджетът.",
+                "voted": True,
+                "votes_for": 6,
+                "votes_against": 0,
+                "votes_abstain": 0,
+                "result": "ACCEPTED",
+                "follow_up": None,
+            },
+            {
+                "agenda_item_id": str(items[2].id),
+                "discussed": True,
+                "summary": None,
+                "proposal": "Поставят се камери на входа.",
+                "voted": True,
+                "votes_for": 2,
+                "votes_against": 4,
+                "votes_abstain": 0,
+                "result": "REJECTED",
+                "follow_up": None,
+            },
+        ],
+    }
+    db.add(
+        Protocol(
+            meeting_id=past.id,
+            status=ProtocolStatus.PUBLISHED,
+            version=1,
+            answers=answers,
+            author_id=maria.id,
+            author_name=maria.full_name,
+            updated_at=utcnow() - timedelta(days=30),
+            published_at=utcnow() - timedelta(days=29),
+        )
+    )
+    upcoming = Meeting(
+        condominium_id=izgrev.id,
+        building_id=building,
+        kind=MeetingKind.GENERAL,
+        starts_at=(utcnow() + timedelta(days=7)).replace(hour=16, minute=30, second=0, microsecond=0),
+        place="Фоайе, вход А",
+        format=MeetingFormat.IN_PERSON,
+        chair=maria.full_name,
+        created_by_id=maria.id,
+        created_by_name=maria.full_name,
+    )
+    db.add(upcoming)
+    db.flush()
+    db.add_all(
+        AgendaItem(meeting_id=upcoming.id, position=i, title=t)
+        for i, t in enumerate(
+            ["Обсъждане на ремонта на покрива", "Приемане на бюджета", "Поддръжка на асансьора"]
+        )
+    )
+    db.commit()
+    return True
+
+
 def main() -> None:
     with get_session_factory()() as db:
         created = seed(db)
         fees = seed_finance(db)
         cash = seed_cash(db)
+        community = seed_community(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
     if cash:
         print("Demo cash book created.")
+    if community:
+        print("Demo community created.")
 
 
 if __name__ == "__main__":

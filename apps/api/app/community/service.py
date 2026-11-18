@@ -38,7 +38,10 @@ from app.community.schemas import (
     PollIn,
     PollOptionOut,
     PollOut,
+    PollSummaryOut,
+    ProtocolDueOut,
     StatusIn,
+    SummaryOut,
     WithdrawalOut,
 )
 from app.db import utcnow
@@ -290,6 +293,63 @@ def close_poll(db: DbSession, user: User, poll_id: uuid.UUID) -> PollOut:
         db.commit()
         _nudge(db, poll.building_id)
     return _poll_out(db, user, poll)
+
+
+# --- The manager's overview ----------------------------------------------------------------------
+
+
+def summary(db: DbSession, user: User, building_id: uuid.UUID) -> SummaryOut:
+    from app.chat import service as chat
+    from app.meetings.models import Meeting, Protocol, ProtocolStatus
+
+    if not chat.manages_building(db, user, building_id):
+        raise _not_found()
+    active = db.scalars(select(Issue).where(Issue.building_id == building_id, Issue.status.in_(ACTIVE))).all()
+    mine = [i for i in active if _manages(db, user, i)]
+    now = utcnow()
+    managed = [
+        c
+        for c in db.scalars(select(Condominium.id).where(Condominium.building_id == building_id))
+        if access.is_manager(db, user, c)
+    ]
+    open_polls = db.scalars(
+        select(Poll).where(Poll.condominium_id.in_(managed), Poll.closed_at.is_(None), Poll.closes_at > now)
+    ).all()
+    due = []
+    for meeting in db.scalars(
+        select(Meeting)
+        .where(Meeting.condominium_id.in_(managed), Meeting.starts_at <= now, Meeting.cancelled_at.is_(None))
+        .order_by(Meeting.starts_at.desc())
+    ):
+        record = db.scalar(select(Protocol).where(Protocol.meeting_id == meeting.id))
+        if record is None or record.status != ProtocolStatus.PUBLISHED:
+            due.append(
+                ProtocolDueOut(
+                    meeting_id=meeting.id,
+                    kind=meeting.kind,
+                    starts_at=_utc(meeting.starts_at),
+                    draft=record is not None,
+                )
+            )
+    conv = chat._building_chat(db, building_id)
+    return SummaryOut(
+        new_issues=sum(1 for i in mine if i.status == IssueStatus.NEW),
+        issues_in_progress=sum(1 for i in mine if i.status == IssueStatus.IN_PROGRESS),
+        withdrawals=len(withdrawals(db, user, building_id)),
+        polls=[
+            PollSummaryOut(
+                id=p.id,
+                question=p.question,
+                voted_units=_poll_out(db, user, p).voted_units,
+                total_units=len(units_of(db, p.condominium_id)),
+                closes_at=_utc(p.closes_at),
+            )
+            for p in open_polls
+        ],
+        protocols=due,
+        building_chat_id=conv.id,
+        building_chat_members=len(access.building_user_ids(db, building_id)),
+    )
 
 
 # --- Helpers ------------------------------------------------------------------------------------

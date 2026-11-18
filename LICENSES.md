@@ -32,6 +32,8 @@
 | Pydantic, pydantic-settings, email-validator | проверка на данни и настройки | MIT / Unlicense |
 | SQLAlchemy, Alembic, psycopg | достъп до базата и миграции | MIT / LGPL-3.0 |
 | stripe (Python) | връзка със Stripe за плащанията | MIT |
+| python-docx | протоколът като редактируем Word файл (DOCX) | MIT |
+| fpdf2 | протоколът и поканата като PDF | LGPL-3.0 |
 | argon2-cffi | хеширане на пароли | MIT |
 | PyJWT | токени за достъп | MIT |
 | pytest, httpx, Vitest, Playwright | тестове | MIT / BSD-3-Clause / Apache 2.0 |
@@ -44,6 +46,7 @@
 | Ресурс | Лиценз |
 |---|---|
 | Sofia Sans (пакет `@fontsource-variable/sofia-sans`) | SIL Open Font License 1.1 |
+| Sofia Sans, статични TTF файлове в `apps/api/app/meetings/fonts` (превърнати от същия шрифт за PDF; лицензът е до тях в `OFL.txt`) | SIL Open Font License 1.1 |
 
 ## Изображения
 

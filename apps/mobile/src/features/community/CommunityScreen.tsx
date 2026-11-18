@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { HelpCircle, SlidersHorizontal } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { BottomNav, MoreItem } from '../../components/BottomNav';
-import { BuildingHeader } from '../../components/BuildingHeader';
+import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatList } from './ChatList';
+import { CommunityManagement } from './CommunityManagement';
 import { MeetingsTab } from './MeetingsTab';
 import { PollsTab } from './PollsTab';
 import { SignalsTab } from './SignalsTab';
@@ -28,6 +29,7 @@ export function CommunityScreen() {
   const requested = params.get('tab') as CommunityTab | null;
   const tab: CommunityTab = requested && TABS.includes(requested) ? requested : 'chat';
   const hasManagement = Boolean(home.data?.management);
+  const management = hasManagement && params.get('view') === 'management';
 
   const more: MoreItem[] = [
     ...(hasManagement
@@ -59,30 +61,46 @@ export function CommunityScreen() {
             <FormMessage kind="error">{errorMessage(home.error)}</FormMessage>
           </div>
         )}
-        <nav className="mt-5 grid grid-cols-4 gap-1.5" aria-label={t.home.nav.community}>
-          {TABS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-current={tab === value ? 'page' : undefined}
-              onClick={() => setParams({ tab: value }, { replace: true })}
-              className={`type-caption-strong h-8 rounded-pill text-[13px] ${
-                tab === value ? 'bg-action text-action-text' : 'bg-surface text-action'
-              }`}
-            >
-              {t.community.tabs[value]}
-            </button>
-          ))}
-        </nav>
-        {tab === 'chat' ? (
-          <ChatList buildingId={buildingId} />
-        ) : tab === 'signals' ? (
-          <SignalsTab buildingId={buildingId} />
-        ) : tab === 'polls' ? (
-          <PollsTab buildingId={buildingId} />
-        ) : tab === 'meetings' ? (
-          <MeetingsTab buildingId={buildingId} />
-        ) : null}
+        {hasManagement && (
+          <ViewTabs
+            value={management ? 'management' : 'personal'}
+            onChange={(value) =>
+              setParams(value === 'management' ? { view: 'management' } : { tab }, {
+                replace: true,
+              })
+            }
+          />
+        )}
+        {management ? (
+          <CommunityManagement buildingId={buildingId} />
+        ) : (
+          <>
+            <nav className="mt-5 grid grid-cols-4 gap-1.5" aria-label={t.home.nav.community}>
+              {TABS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-current={tab === value ? 'page' : undefined}
+                  onClick={() => setParams({ tab: value }, { replace: true })}
+                  className={`type-caption-strong h-8 rounded-pill text-[13px] ${
+                    tab === value ? 'bg-action text-action-text' : 'bg-surface text-action'
+                  }`}
+                >
+                  {t.community.tabs[value]}
+                </button>
+              ))}
+            </nav>
+            {tab === 'chat' ? (
+              <ChatList buildingId={buildingId} />
+            ) : tab === 'signals' ? (
+              <SignalsTab buildingId={buildingId} />
+            ) : tab === 'polls' ? (
+              <PollsTab buildingId={buildingId} />
+            ) : tab === 'meetings' ? (
+              <MeetingsTab buildingId={buildingId} />
+            ) : null}
+          </>
+        )}
       </main>
       <BottomNav more={more} buildingId={buildingId} active="community" />
     </div>

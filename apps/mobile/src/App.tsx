@@ -25,6 +25,7 @@ import { FeeRuleEditScreen, FeeRulesScreen } from './features/finance/FeeRulesSc
 import { HistoryScreen, ReportsScreen, UnpaidScreen } from './features/finance/FinanceSubScreens';
 import { FinanceScreen } from './features/finance/FinanceScreen';
 import { PaymentReturnScreen, PayScreen } from './features/finance/PaymentScreens';
+import { AnnouncementScreen, WithdrawalsScreen } from './features/community/CommunityManagement';
 import { CommunityScreen } from './features/community/CommunityScreen';
 import { ContactsScreen, NewConversationScreen } from './features/community/ContactsScreens';
 import { ConversationScreen, DirectChatScreen } from './features/community/ConversationScreen';
@@ -438,6 +439,22 @@ export function App() {
         element={
           <SignedInOnly>
             <ProtocolScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/withdrawals"
+        element={
+          <SignedInOnly>
+            <WithdrawalsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/announcements/new"
+        element={
+          <SignedInOnly>
+            <AnnouncementScreen />
           </SignedInOnly>
         }
       />

@@ -15,6 +15,7 @@ from app.community.schemas import (
     PollIn,
     PollOut,
     StatusIn,
+    SummaryOut,
     VoteIn,
     WithdrawalIn,
     WithdrawalOut,
@@ -24,6 +25,11 @@ from app.db import get_db
 router = APIRouter(tags=["community"])
 
 Db = Annotated[DbSession, Depends(get_db)]
+
+
+@router.get("/buildings/{building_id}/community/summary")
+def summary(building_id: uuid.UUID, user: CurrentUser, db: Db) -> SummaryOut:
+    return service.summary(db, user, building_id)
 
 
 @router.get("/buildings/{building_id}/issues")

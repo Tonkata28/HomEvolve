@@ -46,6 +46,7 @@ class MessageOut(CamelModel):
     text: str
     attachment: AttachmentOut | None
     created_at: datetime
+    hidden: bool  # hidden by the management: text and attachment are not sent
 
 
 class LastMessageOut(CamelModel):
@@ -109,6 +110,7 @@ class ConversationDetailOut(CamelModel):
     can_leave: bool
     can_hide: bool
     can_clear: bool
+    can_moderate: bool  # the building chat, for its managers
 
 
 class DirectOut(CamelModel):
@@ -143,6 +145,10 @@ class SearchHitOut(CamelModel):
     text: str
     sender_name: str
     created_at: datetime
+
+
+class AnnouncementIn(CamelModel):
+    text: str = Field(min_length=2, max_length=2000)
 
 
 class SharingIn(CamelModel):

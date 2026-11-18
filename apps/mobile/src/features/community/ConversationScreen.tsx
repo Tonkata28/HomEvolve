@@ -54,6 +54,7 @@ import {
   fetchConversation,
   fetchDirect,
   fetchMessages,
+  hideMessage,
   leaveConversation,
   markRead,
   Message,
@@ -122,7 +123,15 @@ function Conversation({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [panel, setPanel] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [moderate, setModerate] = useState<Message | null>(null);
   const back = `/buildings/${buildingId}/community`;
+  const hide = useMutation({
+    mutationFn: (id: string) => hideMessage(id),
+    onSuccess: () => {
+      setModerate(null);
+      queryClient.invalidateQueries({ queryKey: conversationKey(conversationId!) });
+    },
+  });
 
   const detail = useQuery({
     queryKey: conversationKey(conversationId ?? 'draft'),
@@ -234,7 +243,18 @@ function Conversation({
         hasOlder={Boolean(pages.hasNextPage)}
         onOlder={() => pages.fetchNextPage()}
         empty={!conversationId || (pages.isSuccess && messages.length === 0)}
+        onModerate={detail.data?.canModerate ? setModerate : undefined}
       />
+      {moderate && (
+        <ConfirmDialog
+          title={t.manageCommunity.hideTitle}
+          text={t.manageCommunity.hideText}
+          confirm={t.manageCommunity.hideMessage}
+          busy={hide.isPending}
+          onConfirm={() => hide.mutate(moderate.id)}
+          onCancel={() => setModerate(null)}
+        />
+      )}
 
       {detail.data?.blocked ? (
         <p className="type-caption mx-[18px] mb-[max(16px,env(safe-area-inset-bottom))] rounded-lg bg-surface p-3 text-center text-text-muted">
@@ -458,6 +478,7 @@ function MessageList({
   hasOlder,
   onOlder,
   empty,
+  onModerate,
 }: {
   messages: Message[];
   group: boolean;
@@ -465,6 +486,7 @@ function MessageList({
   hasOlder: boolean;
   onOlder: () => void;
   empty: boolean;
+  onModerate?: (message: Message) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id;
@@ -502,7 +524,7 @@ function MessageList({
         return (
           <Fragment key={message.id}>
             {newDay && <DaySeparator iso={message.createdAt} />}
-            <Bubble message={message} group={group} showName={firstOfRun} />
+            <Bubble message={message} group={group} showName={firstOfRun} onModerate={onModerate} />
           </Fragment>
         );
       })}
@@ -529,11 +551,29 @@ function Bubble({
   message,
   group,
   showName,
+  onModerate,
 }: {
   message: Message;
   group: boolean;
   showName: boolean;
+  onModerate?: (message: Message) => void;
 }) {
+  const press = useRef<number | undefined>(undefined);
+  // The management holds (or right-clicks) a message in the building chat to hide it.
+  const moderation =
+    onModerate && !message.hidden
+      ? {
+          onContextMenu: (event: React.MouseEvent) => {
+            event.preventDefault();
+            onModerate(message);
+          },
+          onPointerDown: () => {
+            press.current = window.setTimeout(() => onModerate(message), 600);
+          },
+          onPointerUp: () => window.clearTimeout(press.current),
+          onPointerLeave: () => window.clearTimeout(press.current),
+        }
+      : {};
   const time = new Date(message.createdAt).toLocaleTimeString('bg-BG', {
     hour: '2-digit',
     minute: '2-digit',
@@ -554,6 +594,13 @@ function Bubble({
     );
   }
   const mine = message.mine;
+  if (message.hidden) {
+    return (
+      <p id={`m-${message.id}`} className="type-caption my-2 text-center text-text-muted italic">
+        {t.manageCommunity.hiddenMessage}
+      </p>
+    );
+  }
   return (
     <div className={`flex gap-2 ${mine ? 'justify-end' : ''} ${showName ? 'mt-3' : 'mt-1'}`}>
       {!mine && group && (
@@ -567,6 +614,7 @@ function Bubble({
         )}
         <div
           id={`m-${message.id}`}
+          {...moderation}
           className={`rounded-[18px] px-3.5 py-2.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
             mine
               ? 'rounded-br-[6px] bg-action text-action-text'

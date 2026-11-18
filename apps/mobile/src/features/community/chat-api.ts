@@ -25,6 +25,7 @@ export interface Message {
   text: string;
   attachment: Attachment | null;
   createdAt: string;
+  hidden: boolean;
 }
 
 export interface Conversation {
@@ -70,6 +71,7 @@ export interface ConversationDetail {
   canLeave: boolean;
   canHide: boolean;
   canClear: boolean;
+  canModerate: boolean;
 }
 
 export interface ContactFilters {
@@ -212,3 +214,6 @@ export function initials(name: string): string {
 export function newClientId(): string {
   return crypto.randomUUID();
 }
+
+/** Moderation of the building chat by the management. */
+export const hideMessage = (id: string) => api<Message>('POST', `/chat/messages/${id}/hide`);

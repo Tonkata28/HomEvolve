@@ -898,6 +898,41 @@ export const t = {
     forEntrance: 'За',
   },
 
+  manageCommunity: {
+    title: 'Управление на общността',
+    waiting: 'Чакат действие',
+    signals: 'Сигнали',
+    signalsValue: (fresh: number, working: number) => `${fresh} нов · ${working} в обработка`,
+    withdrawals: 'Оттегляне на сигнал',
+    withdrawalsValue: (n: number) =>
+      n === 1 ? '1 заявка очаква преглед' : `${n} заявки очакват преглед`,
+    poll: (question: string) => `Анкета · ${question}`,
+    pollValue: (voted: number, total: number, left: string) =>
+      `${voted} от ${total} гласували · ${left}`,
+    protocol: (kind: string) => `Протокол · ${kind}`,
+    protocolValue: (draft: boolean, date: string) =>
+      `${draft ? 'Чернова' : 'Не е започнат'} · събрание от ${date}`,
+    nothing: 'Нищо не чака действие.',
+    create: 'Създай',
+    announcement: 'Обявление',
+    poll2: 'Анкета',
+    meeting: 'Събрание',
+    moderation: 'Модерация на чата',
+    moderationValue: (n: number) => `Общ чат · ${n} участници`,
+    // Announcement
+    announcementTitle: 'Обявление',
+    announcementLabel: 'Текст на обявлението',
+    announcementPlaceholder: 'Напр. Утре от 9 до 12 ч. няма да има вода.',
+    announcementNote: 'Обявлението излиза в общия чат на сградата и се вижда от всички живущи.',
+    publish: 'Публикувай',
+    // Moderation in the chat
+    hideMessage: 'Скрий съобщението',
+    hideTitle: 'Скриване на съобщение',
+    hideText: 'Съобщението ще се вижда като скрито от управлението. Записът остава в историята.',
+    hiddenMessage: 'Съобщението е скрито от управлението.',
+    moderationHint: 'Задръж върху съобщение, за да го скриеш.',
+  },
+
   meetings: {
     upcoming: 'Предстоящо събрание',
     history: 'История на събранията',

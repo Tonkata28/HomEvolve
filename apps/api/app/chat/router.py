@@ -13,6 +13,7 @@ from app.auth import sessions
 from app.auth.router import CurrentUser
 from app.chat import service
 from app.chat.schemas import (
+    AnnouncementIn,
     AttachmentIn,
     AttachmentOut,
     ContactFiltersOut,
@@ -152,6 +153,16 @@ def block(user_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
 @router.delete("/chat/blocks/{user_id}", status_code=204)
 def unblock(user_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
     service.block(db, user, user_id, False)
+
+
+@router.post("/buildings/{building_id}/announcements", status_code=201)
+def announce(building_id: uuid.UUID, body: AnnouncementIn, user: CurrentUser, db: Db) -> MessageOut:
+    return service.post_announcement(db, user, building_id, body.text)
+
+
+@router.post("/chat/messages/{message_id}/hide")
+def hide_message(message_id: uuid.UUID, user: CurrentUser, db: Db) -> MessageOut:
+    return service.hide_message(db, user, message_id)
 
 
 @router.get("/profile/sharing")

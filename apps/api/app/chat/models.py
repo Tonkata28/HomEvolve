@@ -148,6 +148,10 @@ class Message(Base):
         UUID(as_uuid=True), ForeignKey("chat_attachments.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+    # Moderation: hidden by the management in the building chat. The row stays (who wrote what, when),
+    # but nobody sees its text any more.
+    hidden_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    hidden_by_id: Mapped[uuid.UUID | None] = _user_fk()
 
     attachment: Mapped[ChatAttachment | None] = relationship()
 

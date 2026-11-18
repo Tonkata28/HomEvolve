@@ -83,6 +83,33 @@ class IssueOut(CamelModel):
     history: list[IssueEventOut]
 
 
+class PollSummaryOut(CamelModel):
+    id: uuid.UUID
+    question: str
+    voted_units: int
+    total_units: int
+    closes_at: datetime
+
+
+class ProtocolDueOut(CamelModel):
+    meeting_id: uuid.UUID
+    kind: str
+    starts_at: datetime
+    draft: bool  # a draft exists but is not published yet
+
+
+class SummaryOut(CamelModel):
+    """„Управление на общността“ (Figma 685:2390): what waits for the manager."""
+
+    new_issues: int
+    issues_in_progress: int
+    withdrawals: int
+    polls: list[PollSummaryOut]
+    protocols: list[ProtocolDueOut]
+    building_chat_id: uuid.UUID
+    building_chat_members: int
+
+
 class PollIn(CamelModel):
     condominium_id: uuid.UUID | None = None
     question: str = Field(min_length=5, max_length=200)

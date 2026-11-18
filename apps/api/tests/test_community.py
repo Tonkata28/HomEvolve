@@ -173,3 +173,37 @@ def test_manager_can_close_a_poll_early(client, b):
     ).json()
     assert client.post(f"/api/polls/{poll['id']}/close", headers=b["georgi"]).status_code == 404
     assert client.post(f"/api/polls/{poll['id']}/close", headers=b["maria"]).json()["closed"]
+
+
+def test_manager_summary_announcements_and_moderation(client, b):
+    report(client, b)
+    url = f"/api/buildings/{b['building']}/community/summary"
+    assert client.get(url, headers=b["georgi"]).status_code == 404
+    summary = client.get(url, headers=b["maria"]).json()
+    assert summary["newIssues"] == 1 and summary["withdrawals"] == 0 and summary["buildingChatMembers"] == 5
+
+    # An announcement goes to the building chat, highlighted (NOT02); residents cannot post one.
+    body = {"text": "Утре от 9 до 12 ч. няма да има вода."}
+    assert (
+        client.post(
+            f"/api/buildings/{b['building']}/announcements", headers=b["georgi"], json=body
+        ).status_code
+        == 404
+    )
+    sent = client.post(f"/api/buildings/{b['building']}/announcements", headers=b["maria"], json=body).json()
+    assert sent["kind"] == "ANNOUNCEMENT"
+
+    # Moderation: the manager hides a message in the building chat; it stays, but shows as hidden.
+    chat = summary["buildingChatId"]
+    bad = client.post(
+        f"/api/chat/conversations/{chat}/messages",
+        headers=b["petar"],
+        json={"clientId": "00000000-0000-4000-8000-000000000001", "text": "Неуместно съобщение"},
+    ).json()
+    assert client.post(f"/api/chat/messages/{bad['id']}/hide", headers=b["georgi"]).status_code == 404
+    hidden = client.post(f"/api/chat/messages/{bad['id']}/hide", headers=b["maria"]).json()
+    assert hidden["hidden"] and hidden["text"] == ""
+    seen = client.get(f"/api/chat/conversations/{chat}/messages", headers=b["elena"]).json()
+    assert [(m["hidden"], m["text"]) for m in seen][-1] == (True, "")
+    assert client.get(f"/api/chat/conversations/{chat}", headers=b["maria"]).json()["canModerate"]
+    assert not client.get(f"/api/chat/conversations/{chat}", headers=b["georgi"]).json()["canModerate"]
