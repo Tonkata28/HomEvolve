@@ -26,6 +26,7 @@ from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
 from app.finance.charges import generate_current_month
 from app.finance.router import router as finance_router
+from app.meetings.router import router as meetings_router
 from app.profile.router import router as profile_router
 from app.rate_limit import DEFAULT_LIMIT, check
 
@@ -108,6 +109,7 @@ def create_app() -> FastAPI:
     app.include_router(cash_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     app.include_router(community_router, prefix="/api")
+    app.include_router(meetings_router, prefix="/api")
     return app
 
 

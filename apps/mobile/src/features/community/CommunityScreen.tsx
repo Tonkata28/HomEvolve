@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { HelpCircle, SlidersHorizontal } from 'lucide-react';
-import { ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { BottomNav, MoreItem } from '../../components/BottomNav';
 import { BuildingHeader } from '../../components/BuildingHeader';
@@ -10,6 +9,7 @@ import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatList } from './ChatList';
+import { MeetingsTab } from './MeetingsTab';
 import { PollsTab } from './PollsTab';
 import { SignalsTab } from './SignalsTab';
 
@@ -20,11 +20,7 @@ const TABS: CommunityTab[] = ['chat', 'polls', 'signals', 'meetings'];
  * „Общност“ (Figma 684:1211 and the other row-7 frames): Чат | Анкети | Сигнали | Събрания.
  * The tab lives in the address (?tab=…), so coming back from a conversation keeps it.
  */
-export function CommunityScreen({
-  panels,
-}: {
-  panels?: Partial<Record<CommunityTab, (buildingId: string) => ReactNode>>;
-}) {
+export function CommunityScreen() {
   const { buildingId = '' } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -84,11 +80,9 @@ export function CommunityScreen({
           <SignalsTab buildingId={buildingId} />
         ) : tab === 'polls' ? (
           <PollsTab buildingId={buildingId} />
-        ) : panels?.[tab] ? (
-          panels[tab]!(buildingId)
-        ) : (
-          <p className="type-body mt-8 text-center text-text-muted">{t.community.soon}</p>
-        )}
+        ) : tab === 'meetings' ? (
+          <MeetingsTab buildingId={buildingId} />
+        ) : null}
       </main>
       <BottomNav more={more} buildingId={buildingId} active="community" />
     </div>

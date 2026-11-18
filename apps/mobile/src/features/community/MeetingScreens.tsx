@@ -1,0 +1,682 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, FileText, Plus, X } from 'lucide-react';
+import { ReactNode, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { Button } from '../../components/Button';
+import { FormMessage } from '../../components/FormMessage';
+import { TextField } from '../../components/TextField';
+import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
+import { t } from '../../strings/bg';
+import { fetchHome, homeKey } from '../home/home-api';
+import { ChatSubLayout } from './ContactsScreens';
+import {
+  cancelMeeting,
+  downloadDocx,
+  fetchProtocol,
+  MeetingFormat,
+  MeetingKind,
+  meetingsKey,
+  openPdf,
+  planMeeting,
+  ProtocolAnswers,
+  ProtocolData,
+  ProtocolItem,
+  publishProtocol,
+  saveProtocol,
+} from './meetings-api';
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={value === key}
+          onClick={() => onChange(key)}
+          className={`type-caption-strong h-9 rounded-pill px-3.5 ${value === key ? 'bg-action text-action-text' : 'bg-action-soft text-action'}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Question({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="type-label mb-2 text-text">{label}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+function Area({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="type-label text-text">{label}</span>
+      <textarea
+        value={value}
+        maxLength={2000}
+        onChange={(event) => onChange(event.target.value)}
+        className="type-input min-h-20 rounded-md border border-border-strong bg-surface p-3 text-text outline-none focus:border-action"
+      />
+    </label>
+  );
+}
+
+/** „Ново събрание“ (MEET01): kind, date and time, place, format, agenda. */
+export function NewMeetingScreen() {
+  const { buildingId = '' } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
+  const managed = [
+    ...new Map(
+      (home.data?.management?.entrances ?? [])
+        .filter((e) => e.managedByMe)
+        .map((e) => [e.condominiumId, e]),
+    ).values(),
+  ];
+  const [condominiumId, setCondominiumId] = useState<string | undefined>();
+  const [kind, setKind] = useState<MeetingKind>('GENERAL');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('18:30');
+  const [place, setPlace] = useState('');
+  const [format, setFormat] = useState<MeetingFormat>('IN_PERSON');
+  const [onlineUrl, setOnlineUrl] = useState('');
+  const [chair, setChair] = useState('');
+  const [secretary, setSecretary] = useState('');
+  const [agenda, setAgenda] = useState(['']);
+  const create = useMutation({
+    mutationFn: () =>
+      planMeeting(buildingId, {
+        condominiumId: condominiumId ?? managed[0]?.condominiumId,
+        kind,
+        startsAt: new Date(`${date}T${time}`).toISOString(),
+        place,
+        format,
+        onlineUrl: format === 'IN_PERSON' ? null : onlineUrl,
+        chair: chair || null,
+        secretary: secretary || null,
+        agenda: agenda.map((a) => a.trim()).filter(Boolean),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: meetingsKey(buildingId) });
+      navigate(`/buildings/${buildingId}/community?tab=meetings`, { replace: true });
+    },
+  });
+  const valid =
+    date && time && place.trim().length >= 2 && agenda.some((a) => a.trim().length >= 2);
+
+  return (
+    <ChatSubLayout
+      title={t.meetings.newTitle}
+      back={`/buildings/${buildingId}/community?tab=meetings`}
+    >
+      <form
+        className="flex flex-1 flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (valid) create.mutate();
+        }}
+      >
+        {managed.length > 1 && (
+          <Segmented
+            label={t.polls.forEntrance}
+            value={condominiumId ?? managed[0]!.condominiumId}
+            options={managed.map((e) => [e.condominiumId, t.signals.entrance(e.name)])}
+            onChange={setCondominiumId}
+          />
+        )}
+        <Question label={t.meetings.kind}>
+          <Segmented
+            label={t.meetings.kind}
+            value={kind}
+            options={(['GENERAL', 'EXTRAORDINARY', 'DISCUSSION'] as const).map((k) => [
+              k,
+              t.meetings.kinds[k],
+            ])}
+            onChange={setKind}
+          />
+          {kind === 'DISCUSSION' && (
+            <p className="type-caption text-text-muted">{t.meetings.discussionNote}</p>
+          )}
+        </Question>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={t.meetings.date}
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
+          <TextField
+            label={t.meetings.time}
+            type="time"
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
+          />
+        </div>
+        <TextField
+          label={t.meetings.placeLabel}
+          placeholder={t.meetings.placePlaceholder}
+          value={place}
+          onChange={(event) => setPlace(event.target.value)}
+        />
+        <Question label={t.meetings.format}>
+          <Segmented
+            label={t.meetings.format}
+            value={format}
+            options={(['IN_PERSON', 'HYBRID', 'ONLINE'] as const).map((f) => [
+              f,
+              t.meetings.formats[f],
+            ])}
+            onChange={setFormat}
+          />
+        </Question>
+        {format !== 'IN_PERSON' && (
+          <TextField
+            label={t.meetings.onlineUrl}
+            type="url"
+            placeholder="https://"
+            value={onlineUrl}
+            onChange={(event) => setOnlineUrl(event.target.value)}
+          />
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={t.meetings.chairPlanned}
+            value={chair}
+            onChange={(event) => setChair(event.target.value)}
+          />
+          <TextField
+            label={t.meetings.secretaryPlanned}
+            value={secretary}
+            onChange={(event) => setSecretary(event.target.value)}
+          />
+        </div>
+        <Question label={t.meetings.agenda}>
+          {agenda.map((item, index) => (
+            <div key={index} className="flex items-end gap-2">
+              <div className="flex-1">
+                <TextField
+                  label={t.meetings.agendaItem(index + 1)}
+                  value={item}
+                  maxLength={200}
+                  onChange={(event) =>
+                    setAgenda(agenda.map((a, i) => (i === index ? event.target.value : a)))
+                  }
+                />
+              </div>
+              {agenda.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={t.meetings.removeAgenda(index + 1)}
+                  onClick={() => setAgenda(agenda.filter((_, i) => i !== index))}
+                  className="mb-3 p-1.5 text-text-muted"
+                >
+                  <X size={20} />
+                </button>
+              )}
+            </div>
+          ))}
+          {agenda.length < 15 && (
+            <button
+              type="button"
+              onClick={() => setAgenda([...agenda, ''])}
+              className="type-body-strong flex items-center gap-1.5 self-start text-action"
+            >
+              <Plus size={18} aria-hidden="true" />
+              {t.meetings.addAgenda}
+            </button>
+          )}
+        </Question>
+        <p className="type-caption text-text-muted">{t.meetings.announceNote}</p>
+        {create.isError && (
+          <FormMessage kind="error">{fieldErrorMessage(create.error)}</FormMessage>
+        )}
+        <Button type="submit" className="mt-auto" disabled={!valid} loading={create.isPending}>
+          {t.meetings.create}
+        </Button>
+      </form>
+    </ChatSubLayout>
+  );
+}
+
+/** The protocol assistant (MEET03–MEET05): questions in, an editable protocol out. */
+export function ProtocolScreen() {
+  const { buildingId = '', meetingId = '' } = useParams();
+  const query = useQuery({
+    queryKey: ['community', buildingId, 'protocol', meetingId],
+    queryFn: () => fetchProtocol(meetingId),
+  });
+  const back = `/buildings/${buildingId}/community?tab=meetings`;
+  return (
+    <ChatSubLayout title={t.meetings.assistantTitle} back={back}>
+      {query.isError && <FormMessage kind="error">{errorMessage(query.error)}</FormMessage>}
+      {query.data && (
+        <ProtocolForm key={query.data.meeting.id} data={query.data} buildingId={buildingId} />
+      )}
+    </ChatSubLayout>
+  );
+}
+
+function blankItem(id: string): ProtocolItem {
+  return {
+    agendaItemId: id,
+    discussed: true,
+    summary: '',
+    proposal: '',
+    voted: false,
+    votesFor: null,
+    votesAgainst: null,
+    votesAbstain: null,
+    result: 'NO_DECISION',
+    followUp: '',
+  };
+}
+
+function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: string }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const meeting = data.meeting;
+  const discussion = meeting.kind === 'DISCUSSION';
+  const published = data.info?.status === 'PUBLISHED';
+  const [fileError, setFileError] = useState<unknown>(null);
+  const [form, setForm] = useState<ProtocolAnswers>(
+    () =>
+      data.answers ?? {
+        chair: meeting.chair ?? '',
+        secretary: meeting.secretary ?? '',
+        present: 0,
+        representedUnits: 0,
+        proxies: false,
+        proxiesCount: 0,
+        proxiesNote: '',
+        notes: '',
+        items: meeting.agenda.map((item) => blankItem(item.id)),
+      },
+  );
+  const refresh = (result: ProtocolData) => {
+    queryClient.setQueryData(['community', buildingId, 'protocol', meeting.id], result);
+    queryClient.invalidateQueries({ queryKey: meetingsKey(buildingId) });
+  };
+  const save = useMutation({
+    mutationFn: () => saveProtocol(meeting.id, clean(form)),
+    onSuccess: refresh,
+  });
+  const publish = useMutation({
+    mutationFn: () => publishProtocol(meeting.id),
+    onSuccess: refresh,
+  });
+  const cancel = useMutation({
+    mutationFn: () => cancelMeeting(meeting.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: meetingsKey(buildingId) });
+      navigate(`/buildings/${buildingId}/community?tab=meetings`, { replace: true });
+    },
+  });
+  const setItem = (index: number, change: Partial<ProtocolItem>) =>
+    setForm({
+      ...form,
+      items: form.items.map((item, i) => (i === index ? { ...item, ...change } : item)),
+    });
+  const number = (text: string) => Math.max(0, Number(text.replace(/\D/g, '').slice(0, 6) || 0));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="type-body text-text-muted">{t.meetings.assistantHint}</p>
+      {data.info && (
+        <p className="type-caption text-text-muted">
+          {t.meetings.status(data.info.version, data.info.authorName)}
+        </p>
+      )}
+      {published && <FormMessage kind="success">{t.meetings.readOnly}</FormMessage>}
+      <fieldset disabled={published} className="flex flex-col gap-4">
+        <TextField
+          label={t.meetings.chair}
+          value={form.chair}
+          onChange={(event) => setForm({ ...form, chair: event.target.value })}
+        />
+        <TextField
+          label={t.meetings.secretary}
+          value={form.secretary}
+          onChange={(event) => setForm({ ...form, secretary: event.target.value })}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={t.meetings.present}
+            inputMode="numeric"
+            value={String(form.present)}
+            onChange={(event) => setForm({ ...form, present: number(event.target.value) })}
+          />
+          <TextField
+            label={t.meetings.represented(data.totalUnits)}
+            inputMode="numeric"
+            value={String(form.representedUnits)}
+            onChange={(event) =>
+              setForm({
+                ...form,
+                representedUnits: Math.min(data.totalUnits, number(event.target.value)),
+              })
+            }
+          />
+        </div>
+        <Question label={t.meetings.proxies}>
+          <Segmented
+            label={t.meetings.proxies}
+            value={form.proxies ? 'yes' : 'no'}
+            options={[
+              ['yes', t.meetings.yes],
+              ['no', t.meetings.no],
+            ]}
+            onChange={(v) => setForm({ ...form, proxies: v === 'yes' })}
+          />
+          {form.proxies && (
+            <div className="grid grid-cols-[1fr_2fr] gap-3">
+              <TextField
+                label={t.meetings.proxiesCount}
+                inputMode="numeric"
+                value={String(form.proxiesCount)}
+                onChange={(event) => setForm({ ...form, proxiesCount: number(event.target.value) })}
+              />
+              <TextField
+                label={t.meetings.proxiesNote}
+                value={form.proxiesNote ?? ''}
+                onChange={(event) => setForm({ ...form, proxiesNote: event.target.value })}
+              />
+            </div>
+          )}
+        </Question>
+
+        {meeting.agenda.map((agendaItem, index) => {
+          const item =
+            form.items.find((i) => i.agendaItemId === agendaItem.id) ?? blankItem(agendaItem.id);
+          const itemIndex = form.items.findIndex((i) => i.agendaItemId === agendaItem.id);
+          const hasProposal = Boolean(item.proposal?.trim());
+          return (
+            <section
+              key={agendaItem.id}
+              className="flex flex-col gap-3 rounded-xl bg-action-soft/50 p-4"
+            >
+              <h3 className="type-title-3 text-text">
+                {t.meetings.item(index + 1, agendaItem.title)}
+              </h3>
+              <Question label={t.meetings.discussed}>
+                <Segmented
+                  label={t.meetings.discussed}
+                  value={item.discussed ? 'yes' : 'no'}
+                  options={[
+                    ['yes', t.meetings.yes],
+                    ['no', t.meetings.no],
+                  ]}
+                  onChange={(v) =>
+                    setItem(
+                      itemIndex,
+                      v === 'yes'
+                        ? { discussed: true, result: 'NO_DECISION' }
+                        : { discussed: false, voted: false, result: 'POSTPONED' },
+                    )
+                  }
+                />
+              </Question>
+              {!item.discussed ? (
+                <Question label={t.meetings.notDiscussed}>
+                  <Segmented
+                    label={t.meetings.notDiscussed}
+                    value={item.result === 'POSTPONED' ? 'POSTPONED' : 'NO_DECISION'}
+                    options={[
+                      ['POSTPONED', t.meetings.postponed],
+                      ['NO_DECISION', t.meetings.notReached],
+                    ]}
+                    onChange={(v) => setItem(itemIndex, { result: v })}
+                  />
+                </Question>
+              ) : (
+                <>
+                  <Area
+                    label={t.meetings.summary}
+                    value={item.summary ?? ''}
+                    onChange={(v) => setItem(itemIndex, { summary: v })}
+                  />
+                  <Question label={t.meetings.proposalQuestion}>
+                    <Segmented
+                      label={t.meetings.proposalQuestion}
+                      value={item.proposal !== null ? 'yes' : 'no'}
+                      options={[
+                        ['yes', t.meetings.yes],
+                        ['no', t.meetings.no],
+                      ]}
+                      onChange={(v) =>
+                        setItem(
+                          itemIndex,
+                          v === 'yes'
+                            ? { proposal: '' }
+                            : { proposal: null, voted: false, result: 'NO_DECISION' },
+                        )
+                      }
+                    />
+                  </Question>
+                  {item.proposal !== null && (
+                    <>
+                      <Area
+                        label={t.meetings.proposal}
+                        value={item.proposal}
+                        onChange={(v) => setItem(itemIndex, { proposal: v })}
+                      />
+                      {discussion ? (
+                        <p className="type-caption text-text-muted">
+                          {t.meetings.noVotesInDiscussion}
+                        </p>
+                      ) : (
+                        <Question label={t.meetings.votedQuestion}>
+                          <Segmented
+                            label={t.meetings.votedQuestion}
+                            value={item.voted ? 'yes' : 'no'}
+                            options={[
+                              ['yes', t.meetings.yes],
+                              ['no', t.meetings.no],
+                            ]}
+                            onChange={(v) =>
+                              setItem(
+                                itemIndex,
+                                v === 'yes'
+                                  ? {
+                                      voted: true,
+                                      votesFor: 0,
+                                      votesAgainst: 0,
+                                      votesAbstain: 0,
+                                      result: 'ACCEPTED',
+                                    }
+                                  : {
+                                      voted: false,
+                                      votesFor: null,
+                                      votesAgainst: null,
+                                      votesAbstain: null,
+                                      result: 'NO_DECISION',
+                                    },
+                              )
+                            }
+                          />
+                        </Question>
+                      )}
+                    </>
+                  )}
+                  {item.voted && hasProposal ? (
+                    <>
+                      <div className="grid grid-cols-3 items-end gap-2">
+                        <TextField
+                          label={t.meetings.votesFor}
+                          inputMode="numeric"
+                          value={String(item.votesFor ?? 0)}
+                          onChange={(event) =>
+                            setItem(itemIndex, { votesFor: number(event.target.value) })
+                          }
+                        />
+                        <TextField
+                          label={t.meetings.votesAgainst}
+                          inputMode="numeric"
+                          value={String(item.votesAgainst ?? 0)}
+                          onChange={(event) =>
+                            setItem(itemIndex, { votesAgainst: number(event.target.value) })
+                          }
+                        />
+                        <TextField
+                          label={t.meetings.votesAbstain}
+                          inputMode="numeric"
+                          value={String(item.votesAbstain ?? 0)}
+                          onChange={(event) =>
+                            setItem(itemIndex, { votesAbstain: number(event.target.value) })
+                          }
+                        />
+                      </div>
+                      <Question label={t.meetings.outcome}>
+                        <Segmented
+                          label={t.meetings.outcome}
+                          value={item.result}
+                          options={[
+                            ['ACCEPTED', t.meetings.results.ACCEPTED],
+                            ['REJECTED', t.meetings.results.REJECTED],
+                          ]}
+                          onChange={(v) => setItem(itemIndex, { result: v })}
+                        />
+                      </Question>
+                    </>
+                  ) : (
+                    <Question label={t.meetings.noVoteOutcome}>
+                      <Segmented
+                        label={t.meetings.noVoteOutcome}
+                        value={item.result === 'POSTPONED' ? 'POSTPONED' : 'NO_DECISION'}
+                        options={[
+                          ['NO_DECISION', t.meetings.results.NO_DECISION],
+                          ['POSTPONED', t.meetings.results.POSTPONED],
+                        ]}
+                        onChange={(v) => setItem(itemIndex, { result: v })}
+                      />
+                    </Question>
+                  )}
+                  <Area
+                    label={t.meetings.followUp}
+                    value={item.followUp ?? ''}
+                    onChange={(v) => setItem(itemIndex, { followUp: v })}
+                  />
+                </>
+              )}
+            </section>
+          );
+        })}
+        <Area
+          label={t.meetings.notes}
+          value={form.notes ?? ''}
+          onChange={(v) => setForm({ ...form, notes: v })}
+        />
+      </fieldset>
+
+      {save.isSuccess && !published && (
+        <FormMessage kind="success">{t.meetings.saved(save.data.info!.version)}</FormMessage>
+      )}
+      {publish.isSuccess && <FormMessage kind="success">{t.meetings.published}</FormMessage>}
+      {save.isError || publish.isError || cancel.isError || fileError ? (
+        <FormMessage kind="error">
+          {fieldErrorMessage(save.error ?? publish.error ?? cancel.error ?? fileError)}
+        </FormMessage>
+      ) : null}
+      <div className="flex flex-col gap-3 pb-4">
+        {!published && (
+          <Button
+            loading={save.isPending}
+            disabled={form.chair.trim().length < 2 || form.secretary.trim().length < 2}
+            onClick={() => save.mutate()}
+          >
+            {t.meetings.saveDraft}
+          </Button>
+        )}
+        {data.info && (
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="secondary"
+              size="regular"
+              onClick={() => openPdf(`/meetings/${meeting.id}/protocol.pdf`).catch(setFileError)}
+            >
+              <FileText size={18} aria-hidden="true" />
+              {t.meetings.viewPdf}
+            </Button>
+            <Button
+              variant="secondary"
+              size="regular"
+              onClick={() =>
+                downloadDocx(meeting.id, `protokol-${meeting.startsAt.slice(0, 10)}.docx`).catch(
+                  setFileError,
+                )
+              }
+            >
+              <Download size={18} aria-hidden="true" />
+              {t.meetings.downloadDocx}
+            </Button>
+          </div>
+        )}
+        {data.info && !published && (
+          <>
+            <Button
+              variant="secondary"
+              disabled={!meeting.past}
+              loading={publish.isPending}
+              onClick={() => window.confirm(t.meetings.publishConfirm) && publish.mutate()}
+            >
+              {t.meetings.publish}
+            </Button>
+            {!meeting.past && (
+              <p className="type-caption text-center text-text-muted">{t.meetings.publishAfter}</p>
+            )}
+          </>
+        )}
+        {!meeting.past && !meeting.cancelled && (
+          <button
+            type="button"
+            onClick={() => window.confirm(t.meetings.cancelConfirm) && cancel.mutate()}
+            className="type-link mx-auto py-2 text-danger"
+          >
+            {t.meetings.cancel}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Empty optional texts go to the server as nothing, not as empty strings. */
+function clean(form: ProtocolAnswers): ProtocolAnswers {
+  const text = (value: string | null) => (value && value.trim() ? value.trim() : null);
+  return {
+    ...form,
+    proxiesNote: text(form.proxiesNote),
+    notes: text(form.notes),
+    proxiesCount: form.proxies ? form.proxiesCount : 0,
+    items: form.items.map((item) => ({
+      ...item,
+      summary: text(item.summary),
+      proposal: text(item.proposal),
+      followUp: text(item.followUp),
+    })),
+  };
+}

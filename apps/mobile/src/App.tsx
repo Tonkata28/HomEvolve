@@ -29,6 +29,7 @@ import { CommunityScreen } from './features/community/CommunityScreen';
 import { ContactsScreen, NewConversationScreen } from './features/community/ContactsScreens';
 import { ConversationScreen, DirectChatScreen } from './features/community/ConversationScreen';
 import { CreateGroupScreen } from './features/community/CreateGroupScreen';
+import { NewMeetingScreen, ProtocolScreen } from './features/community/MeetingScreens';
 import { NewPollScreen } from './features/community/PollsTab';
 import { SharingScreen } from './features/community/SharingScreen';
 import { NewSignalScreen } from './features/community/SignalsTab';
@@ -421,6 +422,22 @@ export function App() {
         element={
           <SignedInOnly>
             <NewPollScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/meetings/new"
+        element={
+          <SignedInOnly>
+            <NewMeetingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/meetings/:meetingId/protocol"
+        element={
+          <SignedInOnly>
+            <ProtocolScreen />
           </SignedInOnly>
         }
       />
