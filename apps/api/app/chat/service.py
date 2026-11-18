@@ -366,6 +366,13 @@ def attachment_file(db: DbSession, user: User, attachment_id: uuid.UUID) -> Chat
     ).all()
     if any(_can_see(db, user, c) for c in holders):
         return attachment
+    # A signal's photo is for everyone in the building (app/community).
+    from app.community.models import Issue
+
+    if db.scalar(select(Issue.id).where(Issue.photo_id == attachment.id)) and access.in_building(
+        db, user, attachment.building_id
+    ):
+        return attachment
     raise _not_found()
 
 

@@ -104,11 +104,7 @@ export function ConversationScreen() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  return (
-    <div className="app-column flex min-h-dvh flex-col bg-gradient-to-b from-[#E6F0F9] via-[#F5F9FC] to-[#EEF4FA]">
-      {children}
-    </div>
-  );
+  return <div className="app-column flex min-h-dvh flex-col bg-bg">{children}</div>;
 }
 
 function Conversation({
@@ -628,7 +624,7 @@ function AttachmentView({ attachment, mine }: { attachment: Attachment; mine: bo
       href={url ?? undefined}
       target="_blank"
       rel="noreferrer"
-      className={`mb-1.5 flex items-center gap-2.5 rounded-[12px] p-2 ${mine ? 'bg-white/15' : 'bg-action-soft'}`}
+      className={`mb-1.5 flex items-center gap-2.5 rounded-[12px] p-2 ${mine ? 'bg-action-text/15' : 'bg-action-soft'}`}
     >
       <FileText size={22} aria-hidden="true" />
       <span className="min-w-0">
@@ -778,7 +774,7 @@ function Composer({
           type="submit"
           aria-label={t.chat.send}
           disabled={!ready || send.isPending}
-          className="flex size-11 shrink-0 items-center justify-center rounded-[15px] bg-action text-action-text disabled:bg-[#E7EBEF] disabled:text-[#9AA8B5]"
+          className="flex size-11 shrink-0 items-center justify-center rounded-[15px] bg-action text-action-text disabled:bg-border disabled:text-text-muted"
         >
           <SendHorizontal size={20} />
         </button>

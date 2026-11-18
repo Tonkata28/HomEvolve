@@ -10,6 +10,8 @@ import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatList } from './ChatList';
+import { PollsTab } from './PollsTab';
+import { SignalsTab } from './SignalsTab';
 
 export type CommunityTab = 'chat' | 'polls' | 'signals' | 'meetings';
 const TABS: CommunityTab[] = ['chat', 'polls', 'signals', 'meetings'];
@@ -78,6 +80,10 @@ export function CommunityScreen({
         </nav>
         {tab === 'chat' ? (
           <ChatList buildingId={buildingId} />
+        ) : tab === 'signals' ? (
+          <SignalsTab buildingId={buildingId} />
+        ) : tab === 'polls' ? (
+          <PollsTab buildingId={buildingId} />
         ) : panels?.[tab] ? (
           panels[tab]!(buildingId)
         ) : (

@@ -29,7 +29,9 @@ import { CommunityScreen } from './features/community/CommunityScreen';
 import { ContactsScreen, NewConversationScreen } from './features/community/ContactsScreens';
 import { ConversationScreen, DirectChatScreen } from './features/community/ConversationScreen';
 import { CreateGroupScreen } from './features/community/CreateGroupScreen';
+import { NewPollScreen } from './features/community/PollsTab';
 import { SharingScreen } from './features/community/SharingScreen';
+import { NewSignalScreen } from './features/community/SignalsTab';
 import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
 import {
@@ -403,6 +405,22 @@ export function App() {
         element={
           <SignedInOnly>
             <SharingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/signals/new"
+        element={
+          <SignedInOnly>
+            <NewSignalScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/polls/new"
+        element={
+          <SignedInOnly>
+            <NewPollScreen />
           </SignedInOnly>
         }
       />

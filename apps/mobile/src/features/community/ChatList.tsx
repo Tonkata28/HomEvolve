@@ -103,7 +103,7 @@ export function ChatList({ buildingId }: { buildingId: string }) {
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
                 className={`type-caption-strong h-[31px] rounded-[13px] px-4 text-[13px] ${
-                  filter === value ? 'bg-[#D8ECFC] text-action' : 'bg-surface/70 text-text-muted'
+                  filter === value ? 'bg-action-soft text-action' : 'bg-surface/70 text-text-muted'
                 }`}
               >
                 {t.chat.filters[value]}

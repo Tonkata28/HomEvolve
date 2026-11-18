@@ -10,7 +10,10 @@ import { currentAccessToken, renewAccessToken } from './api-client';
  * reloads that data with ordinary requests. If the line drops (no network, the free server falling
  * asleep), it reconnects with growing pauses and reloads everything once, so nothing is missed.
  */
-type Nudge = { type: 'chat'; buildingId: string; conversationId: string } | { type: 'ready' };
+type Nudge =
+  | { type: 'chat'; buildingId: string; conversationId: string }
+  | { type: 'community'; buildingId: string }
+  | { type: 'ready' };
 
 export function useRealtime(signedIn: boolean): void {
   const queryClient = useQueryClient();
@@ -33,9 +36,15 @@ export function useRealtime(signedIn: boolean): void {
         const nudge = JSON.parse(String(event.data)) as Nudge;
         if (nudge.type === 'ready') {
           // Back online: whatever happened meanwhile is reloaded once.
-          if (retry > 0) queryClient.invalidateQueries({ queryKey: ['chat'] });
+          if (retry > 0) {
+            queryClient.invalidateQueries({ queryKey: ['chat'] });
+            queryClient.invalidateQueries({ queryKey: ['community'] });
+          }
           retry = 0;
           return;
+        }
+        if (nudge.type === 'community') {
+          queryClient.invalidateQueries({ queryKey: ['community', nudge.buildingId] });
         }
         if (nudge.type === 'chat') {
           queryClient.invalidateQueries({ queryKey: ['chat', nudge.buildingId] });

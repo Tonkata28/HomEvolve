@@ -20,6 +20,7 @@ from app.auth.router import router as auth_router
 from app.buildings.router import router as buildings_router
 from app.cash.router import router as cash_router
 from app.chat.router import router as chat_router
+from app.community.router import router as community_router
 from app.config import get_settings
 from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(finance_router, prefix="/api")
     app.include_router(cash_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
+    app.include_router(community_router, prefix="/api")
     return app
 
 
