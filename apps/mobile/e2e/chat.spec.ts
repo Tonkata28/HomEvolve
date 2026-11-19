@@ -49,7 +49,7 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
 
   // Георги answers privately, starting from Contacts (the chat exists only after the first message).
   await georgiPage.getByRole('button', { name: 'Назад' }).click();
-  await georgiPage.getByRole('link', { name: 'Контакти' }).click();
+  await georgiPage.getByRole('link', { name: 'Контакти', exact: true }).click();
   await georgiPage.getByRole('button', { name: /Мария Касиерова/ }).click();
   await georgiPage.getByRole('button', { name: 'Напиши съобщение' }).click();
   await georgiPage.getByLabel('Напиши съобщение...').fill('Здравей! Кога е събранието?');

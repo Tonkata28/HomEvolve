@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, HelpCircle, Home, Lock, SlidersHorizontal } from 'lucide-react';
+import { ClipboardList, HelpCircle, Lock, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BottomNav, MoreItem } from '../../components/BottomNav';
@@ -9,7 +9,6 @@ import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { accessKey, fetchAccess } from '../access/access-api';
-import { Role } from '../buildings/buildings-api';
 import {
   CollectedCard,
   DueAndPoll,
@@ -83,9 +82,8 @@ export function BuildingHomeScreen() {
               {current === 'personal' ? (
                 <>
                   <DueAndPoll buildingId={buildingId} />
-                  <UpcomingCard buildingId={buildingId} />
+                  <UpcomingCard buildingId={buildingId} always />
                   <MySignalsCard buildingId={buildingId} />
-                  <PersonalView roles={personalRoles} />
                 </>
               ) : (
                 <>
@@ -110,31 +108,6 @@ export function BuildingHomeScreen() {
       )}
       <BottomNav more={more} buildingId={buildingId} active="home" onOpenChange={setMoreOpen} />
     </div>
-  );
-}
-
-function PersonalView({ roles }: { roles: Role[] }) {
-  return (
-    <section className="rounded-xl bg-surface p-4">
-      <h2 className="type-title-3 flex items-center gap-2 text-text">
-        <Home size={20} strokeWidth={1.7} className="text-action" aria-hidden="true" />
-        {t.home.myUnits}
-      </h2>
-      <ul className="mt-2 divide-y divide-border">
-        {roles.map((role) => (
-          <li
-            key={`${role.kind}-${role.entrance}-${role.unit}`}
-            className="type-body py-2.5 text-text"
-          >
-            {role.kind === 'OWNER'
-              ? t.home.roleOwner(role.unit ?? '', role.entrance ?? '')
-              : role.kind === 'TENANT'
-                ? t.home.roleTenant(role.unit ?? '', role.entrance ?? '')
-                : t.home.roleResident(role.unit ?? '', role.entrance ?? '')}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
