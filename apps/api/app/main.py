@@ -29,6 +29,7 @@ from app.finance.charges import generate_current_month
 from app.finance.router import router as finance_router
 from app.library.router import router as library_router
 from app.meetings.router import router as meetings_router
+from app.notifications.router import router as notifications_router
 from app.profile.router import router as profile_router
 from app.rate_limit import DEFAULT_LIMIT, check
 
@@ -114,6 +115,7 @@ def create_app() -> FastAPI:
     app.include_router(meetings_router, prefix="/api")
     app.include_router(access_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
+    app.include_router(notifications_router, prefix="/api")
     return app
 
 

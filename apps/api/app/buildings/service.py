@@ -44,6 +44,8 @@ from app.buildings.schemas import (
 )
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
+from app.notifications import service as notifications
+from app.notifications.service import Kind
 
 # ── reading ──
 
@@ -256,11 +258,14 @@ def create_requests(db: DbSession, user: User, data: JoinRequestIn) -> list[MyRe
     ]
     db.add_all(created)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         # The database allows one open request per person and unit.
         db.rollback()
         raise ApiError(409, ErrorCode.REQUEST_EXISTS, "A request for this unit is already waiting") from None
+    for request in created:
+        _notify_deciders(db, user, request, allowed[request.unit_id])
+    db.commit()
     return [_my_request(r) for r in created]
 
 
@@ -291,10 +296,60 @@ def decide(db: DbSession, user: User, request_id: uuid.UUID, approve: bool) -> N
         else:
             person = access.person_for(db, requester)
             db.add(Occupancy(unit_id=request.unit_id, person_id=person.id, kind=OccupancyKind.TENANT))
+    unit = request.unit
+    notifications.notify(
+        db,
+        [request.user_id],
+        unit.entrance.building_id,
+        Kind.JOIN_DECIDED,
+        {
+            "unit": unit.number,
+            "entrance": unit.entrance.name,
+            "role": request.role.value,
+            "approved": approve,
+        },
+    )
     db.commit()
 
 
 # ── helpers ──
+
+
+def _notify_deciders(db: DbSession, user: User, request: JoinRequest, unit: Unit) -> None:
+    """The people who can approve: the managers, or the unit's registered owners for a tenant."""
+    managers = set(
+        db.scalars(
+            select(Person.user_id)
+            .join(Membership, Membership.person_id == Person.id)
+            .where(
+                Membership.condominium_id == request.condominium_id,
+                Membership.role == MemberRole.MANAGER,
+                Membership.ended_at.is_(None),
+                Person.user_id.is_not(None),
+            )
+        )
+    )
+    owners = set(
+        db.scalars(
+            select(Person.user_id)
+            .join(Ownership, Ownership.person_id == Person.id)
+            .where(Ownership.unit_id == unit.id, Ownership.ended_at.is_(None), Person.user_id.is_not(None))
+        )
+    )
+    deciders = owners if request.role == JoinRole.TENANT and owners else managers
+    notifications.notify(
+        db,
+        deciders,
+        unit.entrance.building_id,
+        Kind.JOIN_REQUEST,
+        {
+            "name": user.full_name,
+            "unit": unit.number,
+            "entrance": unit.entrance.name,
+            "role": request.role.value,
+        },
+        skip=user.id,
+    )
 
 
 def _confirm_owner(db: DbSession, requester: User, unit_id: uuid.UUID) -> None:

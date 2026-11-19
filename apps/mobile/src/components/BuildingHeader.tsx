@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import logo from '../assets/brand/logo.png';
 import { fetchOverview, overviewKey } from '../features/buildings/buildings-api';
 import { t } from '../strings/bg';
+import { NotificationsButton } from '../features/notifications/NotificationsScreen';
 import { ProfileButton } from './ProfileMenu';
 
 interface BuildingInfo {
@@ -29,7 +30,10 @@ export function BuildingHeader({
         <Link to="/home" aria-label={t.home.allBuildings}>
           <img src={logo} alt="" width={40} height={40} className="size-10" />
         </Link>
-        <ProfileButton size="regular" align="right" />
+        <div className="flex items-center gap-2.5">
+          <ProfileButton size="regular" align="right" />
+          <NotificationsButton />
+        </div>
       </header>
       {building && <BuildingSwitcher building={building} pathFor={pathFor} />}
     </>

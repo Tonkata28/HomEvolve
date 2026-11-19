@@ -178,6 +178,14 @@ def test_my_documents_are_only_the_receipts_of_my_own_apartments(client, db):
         return [item["receiptId"] for item in response.json()]
 
     assert mine("sobstvenik@example.com") == [receipt.json()["id"]]
+    # The payers also hear about it in the bell; the manager who took the money does not.
+    for email in ("sobstvenik@example.com", "naematel@example.com"):
+        bell = client.get("/api/notifications", headers=headers[email]).json()["items"]
+        assert [n["params"]["receiptId"] for n in bell if n["kind"] == "CASH_RECEIPT"] == [
+            receipt.json()["id"]
+        ]
+    manager_bell = client.get("/api/notifications", headers=headers["upravitel@example.com"]).json()["items"]
+    assert not [n for n in manager_bell if n["kind"] == "CASH_RECEIPT"]
     assert mine("naematel@example.com") == [receipt.json()["id"]]
     # The manager owns nothing in „Изгрев“: the receipts of others are not "my documents".
     assert mine("upravitel@example.com") == []

@@ -64,6 +64,8 @@ from app.finance.models import (
 )
 from app.finance.payments import confirm, paid_by_charge
 from app.finance.reports import _unit_finance
+from app.notifications import service as notifications
+from app.notifications.service import Kind
 
 # FIN10: an expense without a document above this needs the controller (100 € by default).
 NO_DOCUMENT_LIMIT_CENTS = 10_000
@@ -166,6 +168,20 @@ def record_income(db: DbSession, user: User, condominium_id: uuid.UUID, data: In
         received_by_name=user.full_name,
     )
     db.add(receipt)
+    db.flush()
+    notifications.notify(
+        db,
+        notifications.unit_payer_ids(db, unit.id),
+        notifications.building_of(db, condominium_id),
+        Kind.CASH_RECEIPT,
+        {
+            "receiptId": str(receipt.id),
+            "number": receipt.number,
+            "amountCents": payment.amount_cents,
+            "receivedBy": user.full_name,
+        },
+        skip=user.id,
+    )
     db.commit()
     return _receipt_out(db, receipt)
 
