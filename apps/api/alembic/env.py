@@ -14,6 +14,7 @@ from app.community import models as _community_models  # noqa: F401
 from app.config import get_settings
 from app.db import Base
 from app.finance import models as _finance_models  # noqa: F401
+from app.library import models as _library_models  # noqa: F401
 from app.meetings import models as _meeting_models  # noqa: F401
 from app.profile import models as _profile_models  # noqa: F401
 

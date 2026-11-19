@@ -1,5 +1,6 @@
 import {
   Building2,
+  FolderOpen,
   CreditCard,
   House,
   LucideIcon,
@@ -9,7 +10,7 @@ import {
 } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { chatKey, fetchConversations } from '../features/community/chat-api';
 import { t } from '../strings/bg';
 
@@ -38,6 +39,16 @@ export function BottomNav({
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
+  const navigate = useNavigate();
+  // „Документи“ is in the menu on every screen of a building, first as in the design.
+  const items: MoreItem[] = [
+    {
+      label: t.documents.menu,
+      icon: FolderOpen,
+      onSelect: () => navigate(`/buildings/${buildingId}/documents`),
+    },
+    ...more,
+  ];
   // A dot on „Общност“ when a conversation has something unread (the list is shared with the chat tab).
   const chats = useQuery({
     queryKey: chatKey(buildingId),
@@ -68,7 +79,7 @@ export function BottomNav({
             onClick={() => setOpen(false)}
           />
           <ul className="fixed right-[max(16px,calc((100vw-var(--app-max-width))/2+16px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3">
-            {more.map((item) => (
+            {items.map((item) => (
               <li key={item.label}>
                 <button
                   type="button"

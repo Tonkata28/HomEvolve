@@ -4,6 +4,10 @@ import { ErrorCode } from '@homevolve/shared';
  * Every text the app shows, in one place.
  * Keeping them together makes proofreading possible and keeps screens free of literals.
  */
+function documentsCount(n: number): string {
+  return n === 1 ? '1 документ' : `${n} документа`;
+}
+
 export const t = {
   brand: 'HomEvolve',
   copyright: (year: number) => `© ${year} HomEvolve`,
@@ -174,7 +178,11 @@ export const t = {
     collectedFor: (month: string) => `Събрано за ${month}`,
     collectedLine: (collected: string, charged: string, unpaid: number) =>
       `${collected} / ${charged}` +
-      (unpaid === 0 ? ' · всички са платили' : unpaid === 1 ? ' · 1 обект дължи' : ` · ${unpaid} обекта дължат`),
+      (unpaid === 0
+        ? ' · всички са платили'
+        : unpaid === 1
+          ? ' · 1 обект дължи'
+          : ` · ${unpaid} обекта дължат`),
     signalsToProcess: 'Сигнали за обработка',
     signalsCount: (fresh: number, working: number) =>
       `${fresh === 1 ? '1 нов' : `${fresh} нови`} · ${working} в процес`,
@@ -244,6 +252,78 @@ export const t = {
       `${names.join(', ')}${confirmed < names.length ? ` · ${names.length - confirmed} без профил` : ''}`,
     nothingFound: 'Няма обекти, които да отговарят.',
     privacyNote: 'Регистърът показва домовата книга. Личните данни на живущите остават скрити.',
+  },
+
+  documents: {
+    title: 'Документи',
+    menu: 'Документи',
+    search: 'Търси документ',
+    shelves: {
+      PROTOCOLS: 'Протоколи и покани',
+      FINANCE: 'Фактури',
+      OFFERS: 'Оферти',
+      RULES: 'Правила и договори',
+      TECHNICAL: 'Технически документи',
+      MINE: 'Моите документи',
+    },
+    shelfText: {
+      PROTOCOLS: (n: number) => `Събрания · ${documentsCount(n)}`,
+      FINANCE: (n: number) => `Документите на разходите · ${documentsCount(n)}`,
+      OFFERS: (n: number) => (n === 1 ? '1 оферта' : `${n} оферти`),
+      RULES: (n: number) => `Правилник, договори · ${n}`,
+      TECHNICAL: (n: number) => `Асансьор, паспорт на сградата · ${n}`,
+      MINE: (n: number) => `Разписки · само за теб · ${n}`,
+    },
+    recent: 'Последно добавени',
+    emptyTitle: 'Още няма документи',
+    emptyText: 'Домоуправителят ще качва тук протоколи, договори, отчети и оферти.',
+    shelfEmpty: 'Тук още няма документи.',
+    nothingFound: 'Няма документ с това име.',
+    protocolTitle: (kind: string, date: string) => `Протокол · ${kind} · ${date}`,
+    receiptTitle: (number: string) => `Разписка ${number}`,
+    upload: 'Качи документ',
+    uploadTitle: 'Нов документ',
+    shelf: 'Раздел',
+    name: 'Име на документа',
+    namePlaceholder: 'Напр. Правилник за вътрешния ред',
+    file: 'Файл (PDF или снимка, до 5 MB)',
+    chooseFile: 'Избери файл',
+    forEntrance: 'За',
+    save: 'Качи',
+    remove: 'Премахни',
+    removeTitle: 'Да премахна ли документа?',
+    removeText: 'Живущите няма да го виждат повече. Записът остава в историята.',
+    open: (title: string) => `Отвори ${title}`,
+    offers: {
+      title: 'Оферти',
+      description: 'Оферти, които домоуправителят е събрал за предстоящи ремонти.',
+      upload: '+ Качи оферта',
+      count: (n: number) => (n === 1 ? '1 оферта' : `${n} оферти`),
+      validUntil: (date: string) => `Валидна до ${date}`,
+      lowest: 'Най-ниска цена',
+      chosen: 'Избрана',
+      pdf: 'PDF',
+      note: 'Офертите се обсъждат на общото събрание. Виждат ги всички в сградата.',
+      empty: 'Още няма събрани оферти.',
+      newTitle: 'Нова оферта',
+      topic: 'За кой ремонт',
+      newTopic: 'Нов ремонт',
+      topicTitle: 'Ремонт',
+      topicPlaceholder: 'Напр. Ремонт на покрива',
+      topicNote: 'Бележка (по избор)',
+      topicNotePlaceholder: 'Напр. за събранието на 12 февруари',
+      company: 'Фирма',
+      amount: 'Сума (€)',
+      amountInvalid: 'Въведи сума, напр. 4800 или 4800,50',
+      valid: 'Валидна до (по избор)',
+      fileOptional: 'Файл на офертата (по избор)',
+      save: 'Запази офертата',
+      openPdf: 'Отвори офертата',
+      choose: 'Отбележи като избрана',
+      chooseNote: 'Бележка (по избор)',
+      chooseNotePlaceholder: 'Напр. договор от 10 октомври',
+      chooseSave: 'Запази избора',
+    },
   },
 
   help: {
@@ -1289,8 +1369,7 @@ export const t = {
       RESIDENT: 'Член на домакинството',
       MANAGER: 'Домоуправител',
     },
-    relationDetail: (unit: string | null) =>
-      unit ? `Апартамент ${unit}` : 'Управление на входа',
+    relationDetail: (unit: string | null) => (unit ? `Апартамент ${unit}` : 'Управление на входа'),
     onlyThisEntrance: (name: string) => `Само за Вход ${name}`,
     online: 'Разрешен достъп',
     offline: 'Устройството няма връзка',

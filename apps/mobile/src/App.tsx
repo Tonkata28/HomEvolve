@@ -2,6 +2,7 @@ import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
+import { DocumentsScreen, OffersScreen, ShelfScreen } from './features/documents/DocumentsScreens';
 import {
   AboutScreen,
   BuildingScreen,
@@ -264,6 +265,30 @@ export function App() {
         element={
           <SignedInOnly>
             <UnitPeopleScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/documents"
+        element={
+          <SignedInOnly>
+            <DocumentsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/documents/offers"
+        element={
+          <SignedInOnly>
+            <OffersScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/documents/shelf/:shelf"
+        element={
+          <SignedInOnly>
+            <ShelfScreen />
           </SignedInOnly>
         }
       />

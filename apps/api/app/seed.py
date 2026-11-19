@@ -486,6 +486,99 @@ def seed_access(db: DbSession) -> bool:
     return True
 
 
+def seed_library(db: DbSession) -> bool:
+    """Rules, a technical paper and offers for „Изгрев“, so the documents hub has content. Once only."""
+    import hashlib
+    from datetime import date as day
+
+    from app.cash.models import Document
+    from app.library.models import LibraryCategory, LibraryItem, Offer, OfferTopic
+    from app.meetings.documents import Line, to_pdf
+
+    izgrev = db.scalar(select(Condominium).where(Condominium.join_code == "IZGREV55"))
+    maria = db.scalar(select(User).where(User.email == "upravitel@example.com"))
+    if izgrev is None or maria is None:
+        return False
+    if db.scalar(select(OfferTopic.id).where(OfferTopic.condominium_id == izgrev.id)):
+        return False
+
+    def pdf(title: str, lines: list[str]) -> Document:
+        content = to_pdf(
+            [Line(title, "title"), Line("Примерен документ с измислени данни (HomEvolve, демо)", "note")]
+            + [Line(text) for text in lines],
+            title,
+        )
+        document = Document(
+            condominium_id=izgrev.id,
+            sha256=hashlib.sha256(content).hexdigest(),
+            filename=f"{title}.pdf",
+            content_type="application/pdf",
+            size=len(content),
+            data=content,
+            uploaded_by_id=maria.id,
+        )
+        db.add(document)
+        db.flush()
+        return document
+
+    for category, title, lines in (
+        (
+            LibraryCategory.RULES,
+            "Правилник за вътрешния ред",
+            [
+                "1. Тишина от 22:00 до 08:00 и от 14:00 до 16:00 в почивните дни.",
+                "2. Входната врата се затваря след всяко влизане.",
+                "3. Велосипеди и колички се оставят само в определеното помещение.",
+            ],
+        ),
+        (
+            LibraryCategory.TECHNICAL,
+            "Паспорт на асансьора",
+            ["Товароподемност: 400 кг, 5 души.", "Последен технически преглед: октомври 2026 г."],
+        ),
+    ):
+        document = pdf(title, lines)
+        db.add(
+            LibraryItem(
+                condominium_id=izgrev.id,
+                category=category,
+                title=title,
+                document_id=document.id,
+                created_by_id=maria.id,
+                created_by_name=maria.full_name,
+            )
+        )
+
+    roof = OfferTopic(condominium_id=izgrev.id, title="Ремонт на покрива", note="за следващото общо събрание")
+    intercom = OfferTopic(condominium_id=izgrev.id, title="Подмяна на домофона", note="избрана на събранието")
+    db.add_all([roof, intercom])
+    db.flush()
+    year = utcnow().year
+    for topic, company, cents, until, chosen in (
+        (roof, "Строй Инвест ЕООД", 480_000, day(year + 1, 1, 15), None),
+        (roof, "Покриви Пловдив ООД", 435_000, day(year + 1, 1, 31), None),
+        (roof, "Хидро Експерт", 520_000, day(year + 1, 2, 10), None),
+        (intercom, "ТехноКонтрол", 124_000, None, "договор от 10 октомври"),
+        (intercom, "Домофони БГ", 139_000, None, None),
+    ):
+        document = pdf(f"Оферта {company}", [f"{topic.title}: {cents / 100:.2f} € с ДДС."])
+        db.add(
+            Offer(
+                topic_id=topic.id,
+                company=company,
+                amount_cents=cents,
+                valid_until=until,
+                document_id=document.id,
+                created_by_id=maria.id,
+                created_by_name=maria.full_name,
+                chosen_at=utcnow() if chosen else None,
+                chosen_note=chosen,
+            )
+        )
+    db.commit()
+    return True
+
+
 def main() -> None:
     with get_session_factory()() as db:
         created = seed(db)
@@ -493,6 +586,7 @@ def main() -> None:
         cash = seed_cash(db)
         community = seed_community(db)
         devices = seed_access(db)
+        library = seed_library(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
@@ -502,6 +596,8 @@ def main() -> None:
         print("Demo community created.")
     if devices:
         print("Demo entrance controller created.")
+    if library:
+        print("Demo documents and offers created.")
 
 
 if __name__ == "__main__":
