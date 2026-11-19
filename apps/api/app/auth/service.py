@@ -7,7 +7,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.auth import sessions
+from app.auth import erasure, sessions
 from app.auth.models import EmailToken, EmailTokenType, User
 from app.auth.passwords import hash_password, verify_against_dummy, verify_password
 from app.auth.schemas import (
@@ -150,10 +150,10 @@ def reset_password(db: DbSession, data: ResetPasswordIn) -> None:
 
 
 def delete_account(db: DbSession, user: User, password: str) -> None:
-    """Permanently removes the account. Sessions and tokens go with it (cascade)."""
+    """Permanently removes the account; what stays and why is described in erasure.py."""
     if not verify_password(user.password_hash, password):
         raise ApiError.invalid_credentials()
-    db.delete(user)
+    erasure.erase(db, user)
     db.commit()
 
 

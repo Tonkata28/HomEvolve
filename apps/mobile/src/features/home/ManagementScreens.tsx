@@ -213,6 +213,7 @@ export function JoinRequestsScreen() {
               {t.buildings.unitIn(request.unit, request.entrance)} ·{' '}
               {request.role === 'OWNER' ? t.manage.asOwner : t.manage.asTenant}
             </p>
+            {request.role === 'OWNER' && <HouseBookCheck request={request} />}
             <div className="mt-3 grid grid-cols-2 gap-3">
               <Button
                 size="regular"
@@ -236,6 +237,18 @@ export function JoinRequestsScreen() {
       </ul>
     </AppLayout>
   );
+}
+
+/** Who the house book lists for the unit, so the manager compares before approving an owner. */
+function HouseBookCheck({ request }: { request: IncomingRequest }) {
+  const names = request.houseBookOwners.join(', ');
+  const [tone, text] =
+    request.houseBookOwners.length === 0
+      ? ['bg-action-soft text-text-muted', t.manage.houseBookNone]
+      : request.matchesHouseBook
+        ? ['bg-success-bg text-success', t.manage.houseBookMatch(names)]
+        : ['bg-warning-bg text-warning', t.manage.houseBookOther(names)];
+  return <p className={`type-caption mt-2 rounded-lg px-3 py-2 ${tone}`}>{text}</p>;
 }
 
 /** "Входове и управители" (Figma 745:2579), including the disputed-role explanation. */

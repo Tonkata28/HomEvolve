@@ -104,7 +104,13 @@ def unit_has_registered_owner(db: DbSession, unit_id: uuid.UUID) -> bool:
 
 def can_decide(db: DbSession, user: User, request: JoinRequest) -> bool:
     """An owner is let in by the manager. A tenant is let in by the unit's owner;
-    if the owner has no account, the manager decides instead."""
+    if the owner has no account, the manager decides instead.
+
+    Nobody decides their own request, not even a manager: otherwise anyone who manages an
+    entrance could make themselves the owner of any apartment in it.
+    """
+    if request.user_id == user.id:
+        return False
     if request.role == JoinRole.OWNER:
         return is_manager(db, user, request.condominium_id)
     if unit_has_registered_owner(db, request.unit_id):
@@ -192,3 +198,20 @@ def building_user_ids(db: DbSession, building_id: uuid.UUID) -> set[uuid.UUID]:
 
 def in_building(db: DbSession, user: User, building_id: uuid.UUID) -> bool:
     return user.id in building_user_ids(db, building_id)
+
+
+def same_name(a: str, b: str) -> bool:
+    """Names from the house book and from the account, compared without case and extra spaces."""
+    return " ".join(a.casefold().split()) == " ".join(b.casefold().split())
+
+
+def house_book_owners(db: DbSession, unit_id: uuid.UUID) -> list[Person]:
+    """Owners of the unit taken from the house book who have no account yet ("непотвърдени")."""
+    return list(
+        db.scalars(
+            select(Person)
+            .join(Ownership, Ownership.person_id == Person.id)
+            .where(Ownership.unit_id == unit_id, Ownership.ended_at.is_(None), Person.user_id.is_(None))
+            .order_by(Person.full_name)
+        )
+    )

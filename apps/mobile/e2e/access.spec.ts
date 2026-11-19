@@ -1,0 +1,101 @@
+import { expect, Page, test } from '@playwright/test';
+
+/**
+ * Unlocking an entrance: the lock button on Home and "Моят вход" (Figma 540:693). Uses the demo data.
+ * The demo controller on „Липите“ Вход А is not connected in tests, so a press must fail at once
+ * and say so (nothing is queued, AT12); the controller side is covered by the API tests.
+ */
+
+const DEMO_PASSWORD = 'HomEvolve-Demo-2026';
+
+async function shot(page: Page, name: string): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
+}
+
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+async function openLipite(page: Page, email: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Имейл').fill(email);
+  await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Влез' }).click();
+  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+}
+
+test('an owner opens "Моят вход" and an offline controller is reported at once', async ({
+  page,
+}) => {
+  await openLipite(page, 'sobstvenik@example.com');
+
+  // The lock hides while "Още" is open (Figma 723:7181).
+  const lock = page.getByRole('link', { name: 'Отключи входа' });
+  await expect(lock).toBeVisible();
+  await shot(page, 'home-lock');
+  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+  await expect(lock).toBeHidden();
+  await page.getByRole('button', { name: 'Затвори менюто' }).first().click();
+
+  await lock.click();
+  await expect(page.getByRole('heading', { name: 'Моят вход' })).toBeVisible();
+  await expect(page.getByText('Вход А · Главен вход')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Собственик' })).toBeVisible();
+  await expect(page.getByText('Апартамент 12')).toBeVisible();
+  await expect(page.getByText('Устройството няма връзка')).toBeVisible();
+  await expect(page.getByText('Входът е заключен')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'unlock-idle');
+
+  await page.getByRole('button', { name: 'Отключи', exact: true }).click();
+  await expect(page.getByText('Не успяхме да отключим')).toBeVisible();
+  await expect(
+    page.getByText('Устройството на входа няма връзка. Опитай след малко.'),
+  ).toBeVisible();
+  await shot(page, 'unlock-offline');
+
+  await page.getByRole('button', { name: 'Как работи' }).click();
+  await expect(page.getByRole('dialog', { name: 'Отключване на входа' })).toContainText(
+    'демонстрация с макет',
+  );
+  await page.getByRole('button', { name: 'Разбрах' }).click();
+
+  // The logo leads back to the building.
+  await page.getByRole('link', { name: 'Назад' }).click();
+  await expect(lock).toBeVisible();
+});
+
+test('someone with two entrances chooses which one to open', async ({ page }) => {
+  // Owner of ап. 7 in А and manager of Б; only А has a controller.
+  await openLipite(page, 'upravitel@example.com');
+  await page.getByRole('link', { name: 'Отключи входа' }).click();
+
+  const choice = page.getByRole('group', { name: 'Избери вход' });
+  await expect(choice.getByRole('button', { name: 'Вход А' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await choice.getByRole('button', { name: 'Вход Б' }).click();
+  await expect(page.getByRole('heading', { name: 'Домоуправител' })).toBeVisible();
+  await expect(page.getByText('Няма устройство на входа')).toBeVisible();
+  await expect(page.getByText('На този вход още няма монтирано устройство.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Отключи', exact: true })).toBeDisabled();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'unlock-choose-entrance');
+});
+
+test('a tenant can open "Моят вход" before a controller is fitted', async ({ page }) => {
+  // „Изгрев“ has no controller record yet: the right is there, the button is not.
+  await page.goto('/login');
+  await page.getByLabel('Имейл').fill('naematel@example.com');
+  await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Влез' }).click();
+  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: 'Отключи входа' }).click();
+  await expect(page.getByRole('heading', { name: 'Наемател' })).toBeVisible();
+  await expect(page.getByText('Няма устройство на входа')).toBeVisible();
+});

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, HelpCircle, Home, SlidersHorizontal } from 'lucide-react';
+import { ClipboardList, HelpCircle, Home, Lock, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BottomNav, MoreItem } from '../../components/BottomNav';
@@ -8,19 +8,35 @@ import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
+import { accessKey, fetchAccess } from '../access/access-api';
 import { Role } from '../buildings/buildings-api';
+import {
+  CollectedCard,
+  DueAndPoll,
+  MySignalsCard,
+  SignalsToProcessCard,
+  UpcomingCard,
+} from './HomeCards';
 import { BuildingHome, fetchHome, homeKey } from './home-api';
 
 /**
  * The start screen of one building (Figma 751:2844 personal, 714:3210 management).
- * Cards whose data comes from modules not built yet (payments, polls, events, the fee chart)
- * appear when those modules exist; nothing on this screen shows invented numbers.
+ * The cards (HomeCards.tsx) read the same data as Finance and Community and hide themselves
+ * when they have nothing to show; nothing on this screen shows invented numbers.
+ * The round lock button at the bottom right opens "Моят вход" (unlocking lives on Home only).
  */
 export function BuildingHomeScreen() {
   const { buildingId = '' } = useParams();
   const navigate = useNavigate();
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   const [tab, setTab] = useState<'personal' | 'management' | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // The lock button appears only for someone who may open an entrance here.
+  const access = useQuery({
+    queryKey: accessKey(buildingId),
+    queryFn: () => fetchAccess(buildingId),
+  });
+  const canUnlock = (access.data?.entrances.length ?? 0) > 0;
 
   const data = home.data;
   const personalRoles = data?.roles.filter((role) => role.kind !== 'MANAGER') ?? [];
@@ -65,15 +81,34 @@ export function BuildingHomeScreen() {
 
             <div className="mt-4 flex flex-col gap-3.5">
               {current === 'personal' ? (
-                <PersonalView roles={personalRoles} />
+                <>
+                  <DueAndPoll buildingId={buildingId} />
+                  <UpcomingCard buildingId={buildingId} />
+                  <MySignalsCard buildingId={buildingId} />
+                  <PersonalView roles={personalRoles} />
+                </>
               ) : (
-                <ManagementView home={data} buildingId={buildingId} />
+                <>
+                  <ManagementView home={data} buildingId={buildingId} />
+                  <CollectedCard buildingId={buildingId} />
+                  <UpcomingCard buildingId={buildingId} />
+                  <SignalsToProcessCard buildingId={buildingId} />
+                </>
               )}
             </div>
           </>
         )}
       </main>
-      <BottomNav more={more} buildingId={buildingId} active="home" />
+      {canUnlock && !moreOpen && (
+        <Link
+          to={`/buildings/${buildingId}/access`}
+          aria-label={t.access.unlockFab}
+          className="fixed right-[max(18px,calc((100vw-var(--app-max-width))/2+18px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 flex size-[52px] items-center justify-center rounded-pill bg-action text-action-text shadow-fab"
+        >
+          <Lock size={22} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
+      )}
+      <BottomNav more={more} buildingId={buildingId} active="home" onOpenChange={setMoreOpen} />
     </div>
   );
 }
@@ -103,7 +138,7 @@ function PersonalView({ roles }: { roles: Role[] }) {
   );
 }
 
-function ManagementView({ home, buildingId }: { home: BuildingHome; buildingId: string }) {
+export function ManagementView({ home, buildingId }: { home: BuildingHome; buildingId: string }) {
   const management = home.management!;
   return (
     <section className="rounded-xl bg-surface p-4">

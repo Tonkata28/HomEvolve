@@ -37,6 +37,9 @@ export interface IncomingRequest {
   unit: string;
   role: JoinRole;
   createdAt: string;
+  /** Owners of the unit in the house book without an account, to compare with the name above. */
+  houseBookOwners: string[];
+  matchesHouseBook: boolean;
 }
 
 export const homeKey = (buildingId: string) => ['building-home', buildingId] as const;

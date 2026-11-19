@@ -17,7 +17,9 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
@@ -30,17 +32,28 @@ async function signIn(page: Page, email: string, password: string): Promise<void
 }
 
 /** A fresh account that has asked to own apartment 9 in entrance Б of „Липите“. */
-async function newcomerAsking(request: APIRequestContext): Promise<{ email: string; name: string }> {
+async function newcomerAsking(
+  request: APIRequestContext,
+): Promise<{ email: string; name: string }> {
   const email = `home-${test.info().project.name}-${Date.now()}@example.com`;
   const name = `Нов Съсед ${test.info().project.name}`;
-  await request.post(`${API}/auth/register`, { data: { fullName: name, email, password: PASSWORD, acceptedTerms: true } });
+  await request.post(`${API}/auth/register`, {
+    data: { fullName: name, email, password: PASSWORD, acceptedTerms: true },
+  });
   const message = await mail.waitFor(email, 'Потвърди');
   const token = decodeURIComponent(message.text.match(/token=([\w%-]+)/)?.[1] ?? '');
-  const session = await (await request.post(`${API}/auth/verify-email`, { data: { token } })).json();
+  const session = await (
+    await request.post(`${API}/auth/verify-email`, { data: { token } })
+  ).json();
   const headers = { Authorization: `Bearer ${session.accessToken}` };
-  const found = await (await request.post(`${API}/join/lookup`, { headers, data: { code: 'LIPITEB7' } })).json();
+  const found = await (
+    await request.post(`${API}/join/lookup`, { headers, data: { code: 'LIPITEB7' } })
+  ).json();
   const unit = found.entrances[0].units.find((u: { number: string }) => u.number === '9');
-  const asked = await request.post(`${API}/join-requests`, { headers, data: { code: 'LIPITEB7', role: 'OWNER', unitIds: [unit.id] } });
+  const asked = await request.post(`${API}/join-requests`, {
+    headers,
+    data: { code: 'LIPITEB7', role: 'OWNER', unitIds: [unit.id] },
+  });
   expect(asked.status()).toBe(201);
   return { email, name };
 }
@@ -52,7 +65,10 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
 
   // Owner-manager: personal view first, management one tab away.
-  await expect(page.getByRole('tab', { name: 'Личен изглед' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Личен изглед' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(page.getByText('Ап. 7, Вход А · собственик')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'home-personal');
@@ -100,4 +116,35 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await page.getByRole('button', { name: 'Защо заявката ми чака одобрение?' }).click();
   await expect(page.getByText('Кодът само намира сградата.')).toBeVisible();
   await shot(page, 'help');
+});
+
+test('the personal home shows what is due, the open poll, meetings and my signals', async ({
+  page,
+}) => {
+  await signIn(page, 'sobstvenik@example.com', DEMO_PASSWORD);
+  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+
+  const due = page.getByRole('region', { name: /За плащане ·/ });
+  await expect(due).toBeVisible();
+  await expect(due.getByRole('link', { name: 'Детайли' })).toHaveAttribute('href', /\/finance$/);
+  await expect(page.getByText('Да бъде ли обновено осветлението във входа?')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
+  await expect(page.getByText('Общо събрание').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Моите сигнали' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'home-personal-dashboard');
+
+  await page.getByRole('link', { name: 'Събрания' }).click();
+  await expect(page).toHaveURL(/community\?tab=meetings/);
+});
+
+test('the management home shows what was collected and the signals to process', async ({
+  page,
+}) => {
+  await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
+  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await expect(page.getByText(/Събрано за /)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'home-management-dashboard');
 });

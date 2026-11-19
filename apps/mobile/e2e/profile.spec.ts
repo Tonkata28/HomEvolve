@@ -64,3 +64,37 @@ test('profile changes need the password, name and e-mail also a code', async ({
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
 });
+
+test('an account is deleted from the profile with the password', async ({ page, request }) => {
+  const email = `delete-${test.info().project.name}-${Date.now()}@example.com`;
+  await request.post(`${apiUrl}/api/auth/register`, {
+    data: { fullName: 'Петя Тодорова', email, password, acceptedTerms: true },
+  });
+  const verification = await mail.waitFor(email, 'Потвърди');
+  const token = new URL(verification.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token');
+  const body = await (
+    await request.post(`${apiUrl}/api/auth/verify-email`, { data: { token } })
+  ).json();
+  await page.addInitScript((refreshToken: string) => {
+    if (!localStorage.getItem('homevolve.refreshToken'))
+      localStorage.setItem('homevolve.refreshToken', refreshToken);
+  }, body.refreshToken);
+
+  await page.goto('/profile');
+  await page.getByRole('link', { name: 'Изтрий профила' }).click();
+  await expect(page.getByRole('heading', { name: 'Изтрий профила' })).toBeVisible();
+  await expect(page.getByText('собствеността на апартамента в домовата книга;')).toBeVisible();
+  // Not a manager: no warning about an entrance left without one.
+  await expect(page.getByRole('note')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('delete-account.png'), fullPage: true });
+
+  await page.getByLabel('Потвърди с паролата си').fill('wrong-password');
+  await page.getByRole('button', { name: 'Изтрий профила завинаги' }).click();
+  await expect(page.getByRole('alert')).toContainText('неправилна');
+
+  await page.getByLabel('Потвърди с паролата си').fill(password);
+  await page.getByRole('button', { name: 'Изтрий профила завинаги' }).click();
+  await expect(page.getByText('Профилът е изтрит.')).toBeVisible();
+  const login = await request.post(`${apiUrl}/api/auth/login`, { data: { email, password } });
+  expect(login.status()).toBe(401);
+});

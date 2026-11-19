@@ -1,6 +1,15 @@
 import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
+import { DocumentsScreen, OffersScreen, ShelfScreen } from './features/documents/DocumentsScreens';
+import {
+  AboutScreen,
+  BuildingScreen,
+  UnitPeopleScreen,
+  UnitRegisterScreen,
+  UnitScreen,
+} from './features/building/BuildingScreens';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { RegisterScreen } from './features/auth/RegisterScreen';
@@ -43,6 +52,7 @@ import {
 } from './features/home/ManagementScreens';
 import { DeleteAccountInfoScreen, PrivacyScreen, TermsScreen } from './features/legal/LegalScreens';
 import {
+  DeleteAccountScreen,
   EditProfileScreen,
   NotificationSettingsScreen,
   PasswordScreen,
@@ -51,7 +61,7 @@ import {
   VerifyProfileScreen,
 } from './features/profile/ProfileScreens';
 import { useRealtime } from './lib/realtime';
-import { clearReturnTo, peekReturnTo, rememberReturnTo } from './lib/return-to';
+import { clearReturnTo, peekReturnTo, peekSignOutNotice, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
 export function App() {
@@ -119,6 +129,14 @@ export function App() {
         element={
           <SignedInOnly>
             <ProfileScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/delete"
+        element={
+          <SignedInOnly>
+            <DeleteAccountScreen />
           </SignedInOnly>
         }
       />
@@ -207,6 +225,78 @@ export function App() {
         element={
           <SignedInOnly>
             <BuildingHomeScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building"
+        element={
+          <SignedInOnly>
+            <BuildingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/about"
+        element={
+          <SignedInOnly>
+            <AboutScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/register"
+        element={
+          <SignedInOnly>
+            <UnitRegisterScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/units/:unitId"
+        element={
+          <SignedInOnly>
+            <UnitScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/units/:unitId/people"
+        element={
+          <SignedInOnly>
+            <UnitPeopleScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/documents"
+        element={
+          <SignedInOnly>
+            <DocumentsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/documents/offers"
+        element={
+          <SignedInOnly>
+            <OffersScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/documents/shelf/:shelf"
+        element={
+          <SignedInOnly>
+            <ShelfScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/access"
+        element={
+          <SignedInOnly>
+            <UnlockScreen />
           </SignedInOnly>
         }
       />
@@ -491,5 +581,6 @@ function SignedInOnly({ children }: { children: ReactNode }) {
   if (signedIn) return children;
   // A link opened while signed out (e.g. a join link) continues after sign-in.
   if (here !== '/home') rememberReturnTo(here);
-  return <Navigate to="/login" replace />;
+  const notice = peekSignOutNotice();
+  return <Navigate to="/login" replace state={notice ? { notice } : undefined} />;
 }

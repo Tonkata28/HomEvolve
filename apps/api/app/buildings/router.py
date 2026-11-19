@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import service, setup
+from app.buildings import service, setup, units
 from app.buildings.schemas import (
+    AboutOut,
     BuildingHomeOut,
     CreateBuildingIn,
     CreatedBuildingOut,
@@ -19,7 +20,10 @@ from app.buildings.schemas import (
     LookupIn,
     LookupOut,
     MyRequestOut,
+    MyUnitsOut,
     OverviewOut,
+    RegisterOut,
+    UnitDetailOut,
 )
 from app.db import get_db
 from app.rate_limit import sensitive_limit
@@ -89,3 +93,26 @@ def manager_invite(token: str, user: CurrentUser, db: Db) -> InviteInfoOut:
 @router.post("/manager-invites/{token}/accept", status_code=204, dependencies=[Depends(sensitive_limit)])
 def accept_manager_invite(token: str, user: CurrentUser, db: Db) -> None:
     setup.accept_invite(db, user, token)
+
+
+# ── the "Сграда" section ──
+
+
+@router.get("/buildings/{building_id}/my-units")
+def my_units(building_id: uuid.UUID, user: CurrentUser, db: Db) -> MyUnitsOut:
+    return units.my_units(db, user, building_id)
+
+
+@router.get("/units/{unit_id}")
+def unit(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> UnitDetailOut:
+    return units.unit(db, user, unit_id)
+
+
+@router.get("/buildings/{building_id}/about")
+def about(building_id: uuid.UUID, user: CurrentUser, db: Db) -> AboutOut:
+    return units.about(db, user, building_id)
+
+
+@router.get("/buildings/{building_id}/register")
+def register(building_id: uuid.UUID, user: CurrentUser, db: Db) -> RegisterOut:
+    return units.register(db, user, building_id)

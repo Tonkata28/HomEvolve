@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import selectinload
@@ -205,6 +205,7 @@ def incoming(db: DbSession, user: User) -> list[IncomingRequestOut]:
             continue
         requester = db.get(User, request.user_id)
         unit = request.unit
+        book = [p.full_name for p in access.house_book_owners(db, unit.id)]
         result.append(
             IncomingRequestOut(
                 id=request.id,
@@ -216,6 +217,8 @@ def incoming(db: DbSession, user: User) -> list[IncomingRequestOut]:
                 unit=unit.number,
                 role=request.role,
                 created_at=request.created_at,
+                house_book_owners=book,
+                matches_house_book=any(access.same_name(name, requester.full_name) for name in book),
             )
         )
     return result
@@ -283,15 +286,43 @@ def decide(db: DbSession, user: User, request_id: uuid.UUID, approve: bool) -> N
     request.decided_at = utcnow()
     if approve:
         requester = db.get(User, request.user_id)
-        person = access.person_for(db, requester)
         if request.role == JoinRole.OWNER:
-            db.add(Ownership(unit_id=request.unit_id, person_id=person.id))
+            _confirm_owner(db, requester, request.unit_id)
         else:
+            person = access.person_for(db, requester)
             db.add(Occupancy(unit_id=request.unit_id, person_id=person.id, kind=OccupancyKind.TENANT))
     db.commit()
 
 
 # ── helpers ──
+
+
+def _confirm_owner(db: DbSession, requester: User, unit_id: uuid.UUID) -> None:
+    """Links the account to the owner from the house book with the same name, so the unit does
+    not end up with the same owner twice. A different name is added as a co-owner."""
+    match = next(
+        (
+            p
+            for p in access.house_book_owners(db, unit_id)
+            if access.same_name(p.full_name, requester.full_name)
+        ),
+        None,
+    )
+    existing = db.scalar(select(Person).where(Person.user_id == requester.id))
+    if match is not None and existing is None:
+        match.user_id = requester.id  # the house-book record becomes this account's person
+        return
+    person = existing or access.person_for(db, requester)
+    if match is not None:
+        # The person already has a record from another unit: the house-book row is replaced.
+        db.execute(
+            update(Ownership)
+            .where(
+                Ownership.unit_id == unit_id, Ownership.person_id == match.id, Ownership.ended_at.is_(None)
+            )
+            .values(ended_at=utcnow())
+        )
+    db.add(Ownership(unit_id=unit_id, person_id=person.id))
 
 
 def _by_code(db: DbSession, code: str) -> Condominium:
