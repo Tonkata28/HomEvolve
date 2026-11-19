@@ -260,7 +260,7 @@ export const t = {
     search: 'Търси документ',
     shelves: {
       PROTOCOLS: 'Протоколи и покани',
-      FINANCE: 'Фактури',
+      FINANCE: 'Финансови отчети и фактури',
       OFFERS: 'Оферти',
       RULES: 'Правила и договори',
       TECHNICAL: 'Технически документи',
@@ -268,7 +268,7 @@ export const t = {
     },
     shelfText: {
       PROTOCOLS: (n: number) => `Събрания · ${documentsCount(n)}`,
-      FINANCE: (n: number) => `Документите на разходите · ${documentsCount(n)}`,
+      FINANCE: (n: number) => `Отчети, фактури · ${documentsCount(n)}`,
       OFFERS: (n: number) => (n === 1 ? '1 оферта' : `${n} оферти`),
       RULES: (n: number) => `Правилник, договори · ${n}`,
       TECHNICAL: (n: number) => `Асансьор, паспорт на сградата · ${n}`,
@@ -293,6 +293,8 @@ export const t = {
     remove: 'Премахни',
     removeTitle: 'Да премахна ли документа?',
     removeText: 'Живущите няма да го виждат повече. Записът остава в историята.',
+    keptNote:
+      'Протоколите от „Събрания“ и фактурите от касата не се трият оттук: те са официални записи на етажната собственост.',
     open: (title: string) => `Отвори ${title}`,
     offers: {
       title: 'Оферти',
@@ -323,6 +325,10 @@ export const t = {
       chooseNote: 'Бележка (по избор)',
       chooseNotePlaceholder: 'Напр. договор от 10 октомври',
       chooseSave: 'Запази избора',
+      remove: 'Премахни офертата',
+      removeTitle: 'Да премахна ли офертата?',
+      removeText:
+        'Живущите няма да я виждат повече. Ако е последната за този ремонт, той също изчезва.',
     },
   },
 

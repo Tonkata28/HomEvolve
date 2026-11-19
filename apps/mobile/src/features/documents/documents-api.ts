@@ -4,8 +4,11 @@ import { api } from '../../lib/api-client';
 
 export type Shelf = 'PROTOCOLS' | 'FINANCE' | 'OFFERS' | 'RULES' | 'TECHNICAL' | 'MINE';
 export const SHELVES: Shelf[] = ['PROTOCOLS', 'FINANCE', 'OFFERS', 'RULES', 'TECHNICAL', 'MINE'];
-/** The shelves a manager uploads to; the others are filled by Finance, Meetings and the cash book. */
-export type UploadShelf = 'RULES' | 'TECHNICAL';
+/** The shelves a manager uploads to. Offers have their own form; "Моите документи" fill themselves. */
+export type UploadShelf = 'PROTOCOLS' | 'FINANCE' | 'RULES' | 'TECHNICAL';
+export const UPLOAD_SHELVES: UploadShelf[] = ['PROTOCOLS', 'FINANCE', 'RULES', 'TECHNICAL'];
+export const isUploadShelf = (shelf: Shelf): shelf is UploadShelf =>
+  (UPLOAD_SHELVES as Shelf[]).includes(shelf);
 
 export interface LibraryItem {
   id: string;
@@ -74,5 +77,6 @@ export const addOffer = (
     documentId: string | null;
   },
 ) => api<OfferTopic>('POST', `/offer-topics/${topicId}/offers`, body);
+export const removeOffer = (offerId: string) => api<void>('DELETE', `/offers/${offerId}`);
 export const chooseOffer = (offerId: string, note: string | null) =>
   api<OfferTopic>('POST', `/offers/${offerId}/choose`, { note });

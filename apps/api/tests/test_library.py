@@ -189,3 +189,48 @@ def test_my_documents_are_only_the_receipts_of_my_own_apartments(client, db):
         f"/api/buildings/{izgrev.id}/library/PROTOCOLS", headers=headers["sobstvenik@example.com"]
     ).json()
     assert protocols and all(p["meetingId"] for p in protocols)
+
+
+def test_the_manager_uploads_to_every_shelf_and_removes_only_what_was_uploaded(client, b):
+    for category in ("PROTOCOLS", "FINANCE", "RULES", "TECHNICAL"):
+        body = {"category": category, "title": f"Качено {category}", "documentId": upload(client, b)}
+        assert (
+            client.post(f"/api/condominiums/{b['a']}/library", headers=b["maria"], json=body).status_code
+            == 201
+        )
+    counts, hub = shelves(client, b, "georgi")
+    assert [counts[k] for k in ("PROTOCOLS", "FINANCE", "RULES", "TECHNICAL")] == [1, 1, 1, 1]
+    assert {i["shelf"] for i in hub["recent"]} == {"PROTOCOLS", "FINANCE", "RULES", "TECHNICAL"}
+
+    [protocol] = client.get(f"/api/buildings/{b['building']}/library/PROTOCOLS", headers=b["maria"]).json()
+    assert protocol["canRemove"] is True
+    assert client.delete(f"/api/library/{protocol['id']}", headers=b["maria"]).status_code == 204
+    assert shelves(client, b, "georgi")[0]["PROTOCOLS"] == 0
+    # "My documents" are made by the cash book, never uploaded.
+    body = {"category": "MINE", "title": "Разписка", "documentId": upload(client, b)}
+    assert (
+        client.post(f"/api/condominiums/{b['a']}/library", headers=b["maria"], json=body).status_code == 400
+    )
+
+
+def test_an_offer_can_be_removed_and_the_empty_job_goes_with_it(client, b):
+    topic = client.post(
+        f"/api/condominiums/{b['a']}/offer-topics", headers=b["maria"], json={"title": "Боядисване"}
+    ).json()
+    for company in ("Първа ООД", "Втора ООД"):
+        client.post(
+            f"/api/offer-topics/{topic['id']}/offers",
+            headers=b["maria"],
+            json={"company": company, "amountCents": 10_000},
+        )
+    [seen] = client.get(f"/api/buildings/{b['building']}/offers", headers=b["georgi"]).json()
+    first, second = seen["offers"]
+    assert client.delete(f"/api/offers/{first['id']}", headers=b["georgi"]).status_code == 403
+    assert client.delete(f"/api/offers/{first['id']}", headers=b["maria"]).status_code == 204
+    [left] = client.get(f"/api/buildings/{b['building']}/offers", headers=b["georgi"]).json()
+    assert [o["company"] for o in left["offers"]] == [second["company"]]
+    assert client.post(f"/api/offers/{first['id']}/choose", headers=b["maria"], json={}).status_code == 404
+
+    assert client.delete(f"/api/offers/{second['id']}", headers=b["maria"]).status_code == 204
+    assert client.get(f"/api/buildings/{b['building']}/offers", headers=b["georgi"]).json() == []
+    assert shelves(client, b, "georgi")[0]["OFFERS"] == 0

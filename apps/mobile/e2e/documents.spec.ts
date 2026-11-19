@@ -66,30 +66,42 @@ test('the manager uploads a document and adds an offer', async ({ page }) => {
   const stamp = `${test.info().project.name}-${Date.now()}`;
   await openDocuments(page, 'upravitel@example.com');
 
+  // Into a shelf that also lists what Meetings makes: an old protocol scanned on paper.
   await page.getByRole('button', { name: 'Качи документ' }).click();
   const sheet = page.getByRole('dialog', { name: 'Нов документ' });
-  await sheet.getByRole('radio', { name: 'Технически документи' }).click();
-  await sheet.getByLabel('Име на документа').fill(`Договор за асансьора ${stamp}`);
+  await expect(sheet.getByRole('radio')).toHaveText([
+    'Протоколи и покани',
+    'Финансови отчети и фактури',
+    'Правила и договори',
+    'Технически документи',
+  ]);
+  await sheet.getByRole('radio', { name: 'Протоколи и покани' }).click();
+  await sheet.getByLabel('Име на документа').fill(`Протокол от 2019 ${stamp}`);
   await sheet.locator('input[type=file]').setInputFiles({
-    name: 'dogovor.pdf',
+    name: 'protokol.pdf',
     mimeType: 'application/pdf',
-    buffer: Buffer.from('%PDF-1.4 test contract'),
+    buffer: Buffer.from('%PDF-1.4 old protocol'),
   });
   await sheet.getByRole('button', { name: 'Качи' }).click();
   await expect(sheet).toBeHidden();
+  const uploaded = new RegExp(`Отвори Протокол от 2019 ${stamp}`);
 
-  await page.getByRole('button', { name: /Технически документи/ }).click();
+  await page.getByRole('button', { name: /Протоколи и покани/ }).click();
+  await expect(page.getByRole('button', { name: uploaded })).toBeVisible();
+  // The protocol made in the app is listed too, but cannot be removed from here.
   await expect(
-    page.getByRole('button', { name: new RegExp(`Отвори Договор за асансьора ${stamp}`) }),
-  ).toBeVisible();
+    page.getByRole('button', { name: /Премахни: Протокол · Общо събрание/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/не се трият оттук/)).toBeVisible();
+  await shot(page, 'documents-protocols-manager');
+  await page.getByRole('button', { name: 'Назад' }).click();
+
+  // Removed from "Последно добавени" on the hub.
   await page
-    .getByRole('button', { name: new RegExp(`Премахни: Договор за асансьора ${stamp}`) })
+    .getByRole('button', { name: new RegExp(`Премахни: Протокол от 2019 ${stamp}`) })
     .click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Премахни' }).click();
-  await expect(
-    page.getByRole('button', { name: new RegExp(`Отвори Договор за асансьора ${stamp}`) }),
-  ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Назад' }).click();
+  await expect(page.getByRole('button', { name: uploaded })).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Оферти/ }).click();
   await page.getByRole('button', { name: '+ Качи оферта' }).click();
@@ -109,4 +121,10 @@ test('the manager uploads a document and adds an offer', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Отбележи като избрана' }).click();
   await expect(job.getByText('Избрана')).toBeVisible();
   await expect(job.getByText(/1\s?200,50\s€/)).toBeVisible();
+
+  await job.getByRole('button', { name: /Бояджийска фирма ООД/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Премахни офертата' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Премахни' }).click();
+  // It was the only offer, so the repair job is gone as well.
+  await expect(page.getByRole('heading', { name: `Боядисване ${stamp}` })).toHaveCount(0);
 });
