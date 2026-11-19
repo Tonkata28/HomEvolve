@@ -32,7 +32,7 @@ export function BottomNav({
 }: {
   more: MoreItem[];
   buildingId: string;
-  active: 'home' | 'finance' | 'community';
+  active: 'building' | 'home' | 'finance' | 'community';
   /** Told when "Още" opens or closes; Home hides its lock button meanwhile (Figma 723:7181). */
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -97,7 +97,12 @@ export function BottomNav({
         aria-label={t.home.nav.home}
       >
         <div className="relative flex h-[66px] items-end justify-between rounded-xl bg-surface px-2 pb-2 shadow-bottom-bar">
-          <NavItem icon={<Building2 size={22} strokeWidth={1.6} />} label={t.home.nav.building} />
+          <Tab
+            to={`/buildings/${buildingId}/building`}
+            active={active === 'building'}
+            icon={(size) => <Building2 size={size} strokeWidth={1.6} />}
+            label={t.home.nav.building}
+          />
           <Tab
             to={`/buildings/${buildingId}/finance`}
             active={active === 'finance'}
@@ -179,19 +184,5 @@ function Tab({
         )}
       </span>
     </Link>
-  );
-}
-
-/** A section that comes later: visible, so the app's shape is clear, but not pressable. */
-function NavItem({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span
-      className="flex w-16 flex-col items-center text-text-muted opacity-50"
-      aria-disabled="true"
-      title={t.home.soon}
-    >
-      {icon}
-      <span className="type-micro mt-1">{label}</span>
-    </span>
   );
 }

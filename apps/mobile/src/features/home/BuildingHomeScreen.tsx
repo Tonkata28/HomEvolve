@@ -138,7 +138,7 @@ function PersonalView({ roles }: { roles: Role[] }) {
   );
 }
 
-function ManagementView({ home, buildingId }: { home: BuildingHome; buildingId: string }) {
+export function ManagementView({ home, buildingId }: { home: BuildingHome; buildingId: string }) {
   const management = home.management!;
   return (
     <section className="rounded-xl bg-surface p-4">

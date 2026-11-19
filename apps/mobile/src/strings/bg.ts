@@ -184,6 +184,68 @@ export const t = {
     manage: 'Управление',
   },
 
+  building: {
+    myUnits: 'Моите обекти',
+    apartment: (number: string) => `Апартамент ${number}`,
+    entranceFloor: (entrance: string, floor: number) => `Вход ${entrance} · Етаж ${floor}`,
+    confirmed: 'Потвърден',
+    pending: 'Чака одобрение',
+    relation: { OWNER: 'Собственик', TENANT: 'Наемател', RESIDENT: 'Живущ' },
+    noUnits: 'Още нямаш потвърден обект в тази сграда.',
+    accessRequests: 'Заявки за достъп',
+    accessRequestsText: (n: number) =>
+      n === 1 ? '1 чака твоето потвърждение' : `${n} чакат твоето потвърждение`,
+    access: 'Достъп',
+    accessText: (entrances: string[]) => `Вход ${entrances.join(', ')}`,
+    about: 'За сградата',
+    aboutText: (name: string, units: number) => `${name} · ${units} обекта`,
+    unitNumber: (number: string) => `Самостоятелен обект № ${number}`,
+    ownership: (names: string) => `Собственост: ${names}`,
+    you: 'Ти',
+    people: 'Хора и домакинства',
+    peopleText: (owners: number, occupants: number) =>
+      `${owners === 1 ? '1 собственик' : `${owners} собственици`} · ${
+        occupants === 1 ? '1 обитател' : `${occupants} обитатели`
+      }`,
+    peopleTitle: (number: string) => `Хора · Апартамент ${number}`,
+    owners: 'Собственици',
+    household: 'Домакинство',
+    tenants: 'Наематели',
+    ownerLine: (hasAccount: boolean) => (hasAccount ? 'Собственик' : 'Собственик · без профил'),
+    householdLine: (hasAccount: boolean) =>
+      hasAccount ? 'Член на домакинството' : 'Член на домакинството · без профил',
+    tenantSince: (date: string) => `Наемател от ${date}`,
+    invite: 'Покани с линк',
+    inviteText: (building: string, entrance: string, number: string, link: string) =>
+      `Присъедини се към ${building}, Вход ${entrance}, ап. ${number} в HomEvolve: ${link}. Избери „Наемател“ и апартамента; аз ще одобря заявката.`,
+    inviteHint: 'Наемателят избира апартамента, а заявката идва при теб за одобрение.',
+    copied: 'Връзката е копирана.',
+    entrances: 'Входа',
+    floors: 'Етажа',
+    units: 'Обекта',
+    manager: 'Домоуправител',
+    managerOf: (entrances: string[]) =>
+      entrances.length ? `Домоуправител на Вход ${entrances.join(', ')}` : 'Домоуправител',
+    structure: 'Структура',
+    entranceRow: (name: string) => `Вход ${name}`,
+    entranceText: (units: number, floors: number) =>
+      `${units} обекта · ${floors === 1 ? '1 етаж' : `${floors} етажа`}`,
+    manageTitle: 'Управление на сградата',
+    registers: 'Регистри',
+    register: 'Регистър на обектите',
+    registerText: (n: number) => `${n} обекта · Търсене и филтри`,
+    entrancesAndManagers: 'Входове и управители',
+    entrancesAndManagersText: 'Кодове за присъединяване и покани',
+    search: 'Номер, етаж или собственик',
+    all: 'Всички',
+    toCheck: 'За проверка',
+    noOwner: 'Няма собственик',
+    ownersLine: (names: string[], confirmed: number) =>
+      `${names.join(', ')}${confirmed < names.length ? ` · ${names.length - confirmed} без профил` : ''}`,
+    nothingFound: 'Няма обекти, които да отговарят.',
+    privacyNote: 'Регистърът показва домовата книга. Личните данни на живущите остават скрити.',
+  },
+
   help: {
     title: 'Помощ',
     description: 'Отговори на чести въпроси и връзка с човек',

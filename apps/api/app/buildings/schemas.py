@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field
@@ -274,3 +274,85 @@ class BuildingHomeOut(CamelModel):
     roles: list[RoleOut]
     # Present only for someone who manages at least one entrance here.
     management: ManagementOut | None
+
+
+# ── the "Сграда" section (Figma row 5) ──
+
+UnitRelation = Literal["OWNER", "TENANT", "RESIDENT"]
+
+
+class MyUnitOut(CamelModel):
+    id: uuid.UUID
+    number: str
+    floor: int
+    entrance: str
+    relation: UnitRelation
+
+
+class PendingUnitOut(CamelModel):
+    request_id: uuid.UUID
+    number: str
+    entrance: str
+    role: str
+
+
+class MyUnitsOut(CamelModel):
+    units: list[MyUnitOut]
+    pending: list[PendingUnitOut]
+    unit_count: int
+
+
+class UnitPersonOut(CamelModel):
+    name: str
+    me: bool
+    has_account: bool
+    since: date
+
+
+class UnitDetailOut(CamelModel):
+    id: uuid.UUID
+    number: str
+    floor: int
+    entrance: str
+    owners: list[UnitPersonOut]
+    household: list[UnitPersonOut]
+    tenants: list[UnitPersonOut]
+    is_owner: bool
+    # Only for an owner: to invite a tenant or family member, who then asks with this code.
+    join_code: str | None
+
+
+class AboutEntranceOut(CamelModel):
+    name: str
+    units: int
+    floors: int
+
+
+class ManagerOut(CamelModel):
+    name: str
+    entrances: list[str]  # empty when one condominium manages the whole building
+
+
+class AboutOut(CamelModel):
+    name: str
+    address: str
+    city: str
+    entrance_count: int
+    floor_count: int
+    unit_count: int
+    entrances: list[AboutEntranceOut]
+    managers: list[ManagerOut]
+
+
+class RegisterUnitOut(CamelModel):
+    id: uuid.UUID
+    number: str
+    floor: int
+    entrance: str
+    owners: list[str]
+    confirmed_owners: int
+    needs_check: bool  # nobody owns it in the house book
+
+
+class RegisterOut(CamelModel):
+    units: list[RegisterUnitOut]

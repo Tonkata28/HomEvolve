@@ -2,6 +2,13 @@ import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
+import {
+  AboutScreen,
+  BuildingScreen,
+  UnitPeopleScreen,
+  UnitRegisterScreen,
+  UnitScreen,
+} from './features/building/BuildingScreens';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { RegisterScreen } from './features/auth/RegisterScreen';
@@ -217,6 +224,46 @@ export function App() {
         element={
           <SignedInOnly>
             <BuildingHomeScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building"
+        element={
+          <SignedInOnly>
+            <BuildingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/about"
+        element={
+          <SignedInOnly>
+            <AboutScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/register"
+        element={
+          <SignedInOnly>
+            <UnitRegisterScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/units/:unitId"
+        element={
+          <SignedInOnly>
+            <UnitScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/units/:unitId/people"
+        element={
+          <SignedInOnly>
+            <UnitPeopleScreen />
           </SignedInOnly>
         }
       />
