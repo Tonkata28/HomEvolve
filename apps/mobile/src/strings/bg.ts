@@ -190,6 +190,10 @@ export const t = {
   },
 
   manage: {
+    houseBookMatch: (names: string) => `В домовата книга: ${names}. Името съвпада.`,
+    houseBookOther: (names: string) =>
+      `В домовата книга: ${names}. Името не съвпада: провери, преди да одобриш.`,
+    houseBookNone: 'В домовата книга няма собственик без профил за този обект.',
     title: 'Управление на сградата',
     subtitle: (building: string, role: string) => `${building} · ${role}`,
     needsAction: 'Изискват действие',

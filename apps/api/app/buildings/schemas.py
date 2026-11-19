@@ -112,6 +112,10 @@ class IncomingRequestOut(CamelModel):
     unit: str
     role: JoinRole
     created_at: datetime
+    # Owners of the unit in the house book who have no account, so the manager can compare names.
+    house_book_owners: list[str]
+    # The requester's name is one of them: approving links the account to that owner.
+    matches_house_book: bool
 
 
 # ── creating a building (Figma row 3) ──

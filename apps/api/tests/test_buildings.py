@@ -220,3 +220,55 @@ def test_building_home_is_hidden_from_strangers(client, world):
     buildings = client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()["buildings"]
     response = client.get(f"/api/buildings/{buildings[0]['id']}/home", headers=as_(world, "stranger"))
     assert response.status_code == 404
+
+
+def test_nobody_approves_their_own_request_not_even_a_manager(client, world):
+    """A manager could otherwise make themselves the owner of any apartment in the entrance."""
+    [own] = join(client, world, "manager_a", "OWNER", "A1").json()
+    path = f"/api/join-requests/{own['id']}/approve"
+    assert client.post(path, headers=as_(world, "manager_a")).status_code == 404
+    assert client.get("/api/join-requests/incoming", headers=as_(world, "manager_a")).json() == []
+    overview = client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()
+    assert [r["status"] for r in overview["requests"]] == ["PENDING"]
+
+
+def test_an_owner_from_the_house_book_is_linked_not_added_twice(client, db, world):
+    from sqlalchemy import select
+
+    from app.buildings.models import Ownership, Person
+
+    # Ап. 1 is in the house book as "Нов Човек" (other spelling), who has no account yet.
+    book = Person(full_name="нов  ЧОВЕК")
+    db.add(book)
+    db.flush()
+    db.add(Ownership(unit_id=world["units"]["A1"], person_id=book.id))
+    db.commit()
+
+    [request] = join(client, world, "newcomer", "OWNER", "A1").json()
+    [shown] = client.get("/api/join-requests/incoming", headers=as_(world, "manager_a")).json()
+    assert shown["houseBookOwners"] == ["нов  ЧОВЕК"] and shown["matchesHouseBook"] is True
+    client.post(f"/api/join-requests/{request['id']}/approve", headers=as_(world, "manager_a"))
+
+    db.expire_all()
+    owners = db.scalars(
+        select(Person)
+        .join(Ownership)
+        .where(Ownership.unit_id == world["units"]["A1"], Ownership.ended_at.is_(None))
+    ).all()
+    assert [p.id for p in owners] == [book.id] and owners[0].user_id is not None
+
+
+def test_a_different_name_is_shown_and_added_as_a_co_owner(client, db, world):
+    from app.buildings.models import Ownership, Person
+
+    book = Person(full_name="Иван Петров")
+    db.add(book)
+    db.flush()
+    db.add(Ownership(unit_id=world["units"]["A1"], person_id=book.id))
+    db.commit()
+    [request] = join(client, world, "newcomer", "OWNER", "A1").json()
+    [shown] = client.get("/api/join-requests/incoming", headers=as_(world, "manager_a")).json()
+    assert shown["houseBookOwners"] == ["Иван Петров"] and shown["matchesHouseBook"] is False
+    client.post(f"/api/join-requests/{request['id']}/approve", headers=as_(world, "manager_a"))
+    db.expire_all()
+    assert db.query(Ownership).filter_by(unit_id=world["units"]["A1"], ended_at=None).count() == 2
