@@ -2,6 +2,7 @@
 
 from sqlalchemy import func, select
 
+from app.auth import sessions
 from app.auth.models import Session, User
 from app.rate_limit import limiter
 from tests.conftest import MARIA, last_reset_code, last_verification_token, register_and_verify
@@ -270,3 +271,51 @@ def test_a_burst_of_login_attempts_is_blocked(client, monkeypatch):
     ]
     assert all(status == 401 for status in statuses[:10])
     assert statuses[-1] == 429
+
+
+def test_a_deleted_manager_leaves_the_records_the_building_needs(client, db):
+    """§7.4: the account goes, roles end, names are hidden; ownership, money and protocols stay."""
+    from app.auth.erasure import DELETED_USER
+    from app.buildings.models import Condominium, CondominiumStatus, Membership, Person
+    from app.cash.models import CashReceipt
+    from app.community.models import Issue, Poll
+    from app.meetings.models import Meeting
+    from app.seed import seed, seed_cash, seed_community, seed_finance
+
+    seed(db)
+    seed_finance(db)
+    seed_cash(db)
+    seed_community(db)
+    maria = db.scalar(select(User).where(User.email == "upravitel@example.com"))
+    headers = bearer(sessions.create_session(db, maria, None).access_token)
+    receipts = db.scalar(select(func.count()).select_from(CashReceipt))
+    assert db.scalar(select(func.count()).select_from(Poll).where(Poll.created_by_id == maria.id)) > 0
+    person_id = db.scalar(select(Person.id).where(Person.user_id == maria.id))
+
+    deleted = client.request(
+        "DELETE", "/api/auth/me", headers=headers, json={"password": "HomEvolve-Demo-2026"}
+    )
+    assert deleted.status_code == 204
+    db.expire_all()
+
+    assert db.scalar(select(User).where(User.email == "upravitel@example.com")) is None
+    # Still the owner of ап. 7 in the house book, just without an account.
+    person = db.get(Person, person_id)
+    assert person.user_id is None and person.full_name == "Мария Петрова"
+    # Her roles ended; „Липите“ Б and „Изгрев“ wait for a new manager.
+    assert (
+        db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.person_id == person_id, Membership.ended_at.is_(None))
+        )
+        == 0
+    )
+    statuses = {c.status for c in db.scalars(select(Condominium)) if c.join_code in ("LIPITEB7", "IZGREV55")}
+    assert statuses == {CondominiumStatus.AWAITING_MANAGER}
+    # Copied names are hidden; money records are untouched.
+    names = {p.created_by_name for p in db.scalars(select(Poll).where(Poll.created_by_id.is_(None)))}
+    names |= {m.created_by_name for m in db.scalars(select(Meeting).where(Meeting.created_by_id.is_(None)))}
+    names |= {i.author_name for i in db.scalars(select(Issue).where(Issue.author_id.is_(None)))}
+    assert names == {DELETED_USER}
+    assert db.scalar(select(func.count()).select_from(CashReceipt)) == receipts

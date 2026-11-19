@@ -44,6 +44,7 @@ import {
 } from './features/home/ManagementScreens';
 import { DeleteAccountInfoScreen, PrivacyScreen, TermsScreen } from './features/legal/LegalScreens';
 import {
+  DeleteAccountScreen,
   EditProfileScreen,
   NotificationSettingsScreen,
   PasswordScreen,
@@ -52,7 +53,7 @@ import {
   VerifyProfileScreen,
 } from './features/profile/ProfileScreens';
 import { useRealtime } from './lib/realtime';
-import { clearReturnTo, peekReturnTo, rememberReturnTo } from './lib/return-to';
+import { clearReturnTo, peekReturnTo, peekSignOutNotice, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
 export function App() {
@@ -120,6 +121,14 @@ export function App() {
         element={
           <SignedInOnly>
             <ProfileScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/profile/delete"
+        element={
+          <SignedInOnly>
+            <DeleteAccountScreen />
           </SignedInOnly>
         }
       />
@@ -500,5 +509,6 @@ function SignedInOnly({ children }: { children: ReactNode }) {
   if (signedIn) return children;
   // A link opened while signed out (e.g. a join link) continues after sign-in.
   if (here !== '/home') rememberReturnTo(here);
-  return <Navigate to="/login" replace />;
+  const notice = peekSignOutNotice();
+  return <Navigate to="/login" replace state={notice ? { notice } : undefined} />;
 }

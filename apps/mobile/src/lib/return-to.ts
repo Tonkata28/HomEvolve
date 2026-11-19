@@ -44,3 +44,22 @@ export function clearReturnTo(): void {
     // nothing to clear
   }
 }
+
+/**
+ * A sentence for the sign-in screen when the app signs someone out on purpose (password changed,
+ * account deleted). Signing out re-renders the protected screen first, which sends the person to
+ * sign-in on its own, so the sentence has to wait here rather than travel with our navigation.
+ */
+let signOutNotice: string | null = null;
+
+export function setSignOutNotice(text: string): void {
+  signOutNotice = text;
+}
+
+export function peekSignOutNotice(): string | null {
+  return signOutNotice;
+}
+
+export function clearSignOutNotice(): void {
+  signOutNotice = null;
+}

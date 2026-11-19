@@ -10,6 +10,7 @@ import { Button } from '../../components/Button';
 import { TextField } from '../../components/TextField';
 import { t } from '../../strings/bg';
 import { useAuth } from '../auth/auth-context';
+import { setSignOutNotice } from '../../lib/return-to';
 import './profile.css';
 
 type Building = { id: string; name: string; roles: { kind: string; unit: string | null }[] };
@@ -194,6 +195,7 @@ export function ProfileScreen() {
         </Group>
         <Group title={t.profile.other}>
           <Row label={t.profile.terms} to="/terms" />
+          <Row label={t.profile.deleteAccount.row} to="/profile/delete" />
           <div className="profile-row">
             {t.profile.version}
             <span className="profile-row-value">{__APP_VERSION__}</span>
@@ -368,6 +370,75 @@ export function PhoneScreen() {
   );
 }
 
+/** Deleting the account (Google Play); what stays and why is in apps/api/app/auth/erasure.py. */
+export function DeleteAccountScreen() {
+  const q = useProfile();
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const nav = useNavigate();
+  const manages = Boolean(q.data?.buildings.some((b) => b.roles.some((r) => r.kind === 'MANAGER')));
+  const d = t.profile.deleteAccount;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api('DELETE', '/auth/me', { password });
+      setSignOutNotice(d.done);
+      await dropSession();
+      nav('/login', { replace: true, state: { notice: d.done } });
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <Layout title={d.title}>
+      <form onSubmit={submit} className="profile-form">
+        <p className="type-body-strong text-text">{d.intro}</p>
+        <section>
+          <h2 className="type-caption-strong text-text-muted">{d.goneTitle}</h2>
+          <ul className="type-body mt-1.5 list-disc pl-5 text-text">
+            {d.gone.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2 className="type-caption-strong text-text-muted">{d.keptTitle}</h2>
+          <ul className="type-body mt-1.5 list-disc pl-5 text-text">
+            {d.kept.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+        {manages && (
+          <p role="note" className="type-body rounded-lg bg-warning-bg px-4 py-3 text-warning">
+            {d.managerWarning}
+          </p>
+        )}
+        <TextField
+          label={d.password}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <ErrorMessage text={error} />
+        <button
+          type="submit"
+          disabled={!password || busy}
+          className="type-body-strong h-12 w-full rounded-pill bg-danger text-action-text disabled:opacity-60"
+        >
+          {d.submit}
+        </button>
+      </form>
+    </Layout>
+  );
+}
+
 export function PasswordScreen() {
   const [currentPassword, setCurrent] = useState('');
   const [newPassword, setNew] = useState('');
@@ -385,6 +456,7 @@ export function PasswordScreen() {
     setBusy(true);
     try {
       await api('POST', '/profile/password', { currentPassword, newPassword, repeatPassword });
+      setSignOutNotice(t.profile.signInAgain);
       await dropSession();
       nav('/login', { state: { notice: t.profile.signInAgain } });
     } catch (e) {
@@ -481,6 +553,7 @@ export function VerifyProfileScreen() {
       sessionStorage.removeItem('profile-change');
       qc.removeQueries({ queryKey: profileKey });
       if (result.signInRequired) {
+        setSignOutNotice(t.profile.signInAgain);
         await dropSession();
         nav('/login', { state: { notice: t.profile.signInAgain } });
       } else {

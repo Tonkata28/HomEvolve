@@ -1,6 +1,7 @@
 import { ErrorCode, LoginInput, loginSchema } from '@homevolve/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation } from 'react-router';
 import { AuthLayout } from '../../components/AuthLayout';
@@ -12,6 +13,7 @@ import { TextField } from '../../components/TextField';
 import { TextLink } from '../../components/TextLink';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
+import { clearSignOutNotice } from '../../lib/return-to';
 import { t } from '../../strings/bg';
 import { login, resendVerification } from './auth-api';
 
@@ -36,8 +38,9 @@ export function LoginScreen() {
     },
   });
 
-  // Set by the reset-password screen after a successful change.
+  // Set by the reset-password screen, or after the profile signed the person out on purpose.
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  useEffect(() => clearSignOutNotice(), []);
 
   const wrongCredentials =
     signIn.error instanceof ApiRequestError && signIn.error.code === ErrorCode.INVALID_CREDENTIALS;
