@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, HelpCircle, Home, SlidersHorizontal } from 'lucide-react';
+import { ClipboardList, HelpCircle, Home, Lock, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BottomNav, MoreItem } from '../../components/BottomNav';
@@ -8,6 +8,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
+import { accessKey, fetchAccess } from '../access/access-api';
 import { Role } from '../buildings/buildings-api';
 import { BuildingHome, fetchHome, homeKey } from './home-api';
 
@@ -15,12 +16,17 @@ import { BuildingHome, fetchHome, homeKey } from './home-api';
  * The start screen of one building (Figma 751:2844 personal, 714:3210 management).
  * Cards whose data comes from modules not built yet (payments, polls, events, the fee chart)
  * appear when those modules exist; nothing on this screen shows invented numbers.
+ * The round lock button at the bottom right opens "Моят вход" (unlocking lives on Home only).
  */
 export function BuildingHomeScreen() {
   const { buildingId = '' } = useParams();
   const navigate = useNavigate();
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   const [tab, setTab] = useState<'personal' | 'management' | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // The lock button appears only for someone who may open an entrance here.
+  const access = useQuery({ queryKey: accessKey(buildingId), queryFn: () => fetchAccess(buildingId) });
+  const canUnlock = (access.data?.entrances.length ?? 0) > 0;
 
   const data = home.data;
   const personalRoles = data?.roles.filter((role) => role.kind !== 'MANAGER') ?? [];
@@ -73,7 +79,16 @@ export function BuildingHomeScreen() {
           </>
         )}
       </main>
-      <BottomNav more={more} buildingId={buildingId} active="home" />
+      {canUnlock && !moreOpen && (
+        <Link
+          to={`/buildings/${buildingId}/access`}
+          aria-label={t.access.unlockFab}
+          className="fixed right-[max(18px,calc((100vw-var(--app-max-width))/2+18px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 flex size-[52px] items-center justify-center rounded-pill bg-action text-action-text shadow-fab"
+        >
+          <Lock size={22} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
+      )}
+      <BottomNav more={more} buildingId={buildingId} active="home" onOpenChange={setMoreOpen} />
     </div>
   );
 }

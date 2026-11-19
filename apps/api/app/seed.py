@@ -20,11 +20,13 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.access.models import AccessDevice
 from app.auth.models import User
 from app.auth.passwords import hash_password
 from app.buildings.access import person_for
 from app.buildings.models import (
     BankAccount,
+    Building,
     Condominium,
     JoinRequest,
     JoinRole,
@@ -471,12 +473,26 @@ def seed_community(db: DbSession) -> bool:
     return True
 
 
+def seed_access(db: DbSession) -> bool:
+    """A controller record on entrance А of „Липите“ (the one on the model). Once only."""
+    lipite = db.scalar(select(Building).where(Building.name == "Сграда „Липите“"))
+    if lipite is None:
+        return False
+    entrance = next(e for e in lipite.entrances if e.name == "А")
+    if db.scalar(select(AccessDevice.id).where(AccessDevice.entrance_id == entrance.id)):
+        return False
+    db.add(AccessDevice(entrance_id=entrance.id, name="Главен вход"))
+    db.commit()
+    return True
+
+
 def main() -> None:
     with get_session_factory()() as db:
         created = seed(db)
         fees = seed_finance(db)
         cash = seed_cash(db)
         community = seed_community(db)
+        devices = seed_access(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
@@ -484,6 +500,8 @@ def main() -> None:
         print("Demo cash book created.")
     if community:
         print("Demo community created.")
+    if devices:
+        print("Demo entrance controller created.")
 
 
 if __name__ == "__main__":

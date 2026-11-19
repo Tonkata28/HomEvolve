@@ -1,5 +1,6 @@
 import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
@@ -207,6 +208,14 @@ export function App() {
         element={
           <SignedInOnly>
             <BuildingHomeScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/access"
+        element={
+          <SignedInOnly>
+            <UnlockScreen />
           </SignedInOnly>
         }
       />

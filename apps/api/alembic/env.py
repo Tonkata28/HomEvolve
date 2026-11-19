@@ -5,7 +5,8 @@ from logging.config import fileConfig
 from sqlalchemy import create_engine
 
 from alembic import context
-from app.auth import models as _auth_models  # noqa: F401  (registers the tables)
+from app.access import models as _access_models  # noqa: F401  (registers the tables)
+from app.auth import models as _auth_models  # noqa: F401
 from app.buildings import models as _building_models  # noqa: F401
 from app.cash import models as _cash_models  # noqa: F401
 from app.chat import models as _chat_models  # noqa: F401

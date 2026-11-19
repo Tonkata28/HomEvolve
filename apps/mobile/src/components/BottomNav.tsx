@@ -28,12 +28,16 @@ export function BottomNav({
   more,
   buildingId,
   active,
+  onOpenChange,
 }: {
   more: MoreItem[];
   buildingId: string;
   active: 'home' | 'finance' | 'community';
+  /** Told when "Още" opens or closes; Home hides its lock button meanwhile (Figma 723:7181). */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   // A dot on „Общност“ when a conversation has something unread (the list is shared with the chat tab).
   const chats = useQuery({
     queryKey: chatKey(buildingId),

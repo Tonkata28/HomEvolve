@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
+from app.access.router import router as access_router
 from app.auth.router import router as auth_router
 from app.buildings.router import router as buildings_router
 from app.cash.router import router as cash_router
@@ -110,6 +111,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix="/api")
     app.include_router(community_router, prefix="/api")
     app.include_router(meetings_router, prefix="/api")
+    app.include_router(access_router, prefix="/api")
     return app
 
 

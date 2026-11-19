@@ -13,6 +13,7 @@ import { currentAccessToken, renewAccessToken } from './api-client';
 type Nudge =
   | { type: 'chat'; buildingId: string; conversationId: string }
   | { type: 'community'; buildingId: string }
+  | { type: 'unlock'; requestId: string }
   | { type: 'ready' };
 
 export function useRealtime(signedIn: boolean): void {
@@ -42,6 +43,10 @@ export function useRealtime(signedIn: boolean): void {
           }
           retry = 0;
           return;
+        }
+        if (nudge.type === 'unlock') {
+          // The controller answered: the waiting unlock screen reloads the request at once.
+          queryClient.invalidateQueries({ queryKey: ['access', 'request', nudge.requestId] });
         }
         if (nudge.type === 'community') {
           queryClient.invalidateQueries({ queryKey: ['community', nudge.buildingId] });
