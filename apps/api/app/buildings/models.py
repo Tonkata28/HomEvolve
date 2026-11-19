@@ -77,6 +77,11 @@ class Building(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+    # Deleted by its manager: nobody belongs to it any more, but its money and history stay.
+    deleted_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    deleted_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
 
     entrances: Mapped[list["Entrance"]] = relationship(
         back_populates="building", order_by="Entrance.sort_order"

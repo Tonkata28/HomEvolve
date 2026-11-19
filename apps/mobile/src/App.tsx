@@ -47,6 +47,7 @@ import { NewSignalScreen } from './features/community/SignalsTab';
 import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
 import {
+  DeleteBuildingScreen,
   EntrancesScreen,
   JoinRequestsScreen,
   ManagementScreen,
@@ -330,6 +331,14 @@ export function App() {
         element={
           <SignedInOnly>
             <JoinRequestsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/manage/delete"
+        element={
+          <SignedInOnly>
+            <DeleteBuildingScreen />
           </SignedInOnly>
         }
       />

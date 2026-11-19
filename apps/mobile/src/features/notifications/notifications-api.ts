@@ -13,7 +13,8 @@ export type NotificationKind =
   | 'JOIN_DECIDED'
   | 'ANNOUNCEMENT'
   | 'CASH_RECEIPT'
-  | 'PAYMENT';
+  | 'PAYMENT'
+  | 'BUILDING_DELETED';
 
 export interface AppNotification {
   id: string;

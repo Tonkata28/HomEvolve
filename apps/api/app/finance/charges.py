@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.buildings import access
-from app.buildings.models import Condominium, CondominiumStatus, Entrance, Unit
+from app.buildings.models import Building, Condominium, CondominiumStatus, Entrance, Unit
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.models import Charge, FeeBasis, FeeRule, JournalEntry, JournalKind
@@ -124,8 +124,11 @@ def generate_current_month(db: DbSession) -> int:
     """Run at start-up: charges this month for every condominium that is not frozen by a dispute."""
     month = this_month()
     condominium_ids = db.scalars(
-        select(Condominium.id).where(
+        select(Condominium.id)
+        .join(Building, Building.id == Condominium.building_id)
+        .where(
             Condominium.status != CondominiumStatus.DISPUTED,
+            Building.deleted_at.is_(None),  # a deleted building is never charged again
             exists().where(FeeRule.condominium_id == Condominium.id),
         )
     ).all()

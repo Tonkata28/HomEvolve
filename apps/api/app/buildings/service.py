@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import selectinload
 
 from app.auth.models import User
+from app.auth.passwords import verify_password
 from app.buildings import access
 from app.buildings.models import (
     BankAccount,
@@ -17,6 +18,7 @@ from app.buildings.models import (
     JoinRequest,
     JoinRole,
     ManagementMode,
+    ManagerInvite,
     MemberRole,
     Membership,
     Occupancy,
@@ -312,6 +314,62 @@ def decide(db: DbSession, user: User, request_id: uuid.UUID, approve: bool) -> N
     db.commit()
 
 
+def delete_building(db: DbSession, user: User, building_id: uuid.UUID, password: str) -> None:
+    """The manager closes the building: everyone loses access at once, nothing new is charged.
+
+    Nothing is erased: the journal and the cash book cannot be deleted (and must be kept by law),
+    and who owned and managed what stays as history, ended at this moment. The manager must
+    manage every entrance of the building; one entrance cannot close the others.
+    """
+    building = db.get(Building, building_id)
+    if building is None or building.deleted_at is not None or not access.in_building(db, user, building_id):
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Building not found")
+    condominiums = db.scalars(select(Condominium).where(Condominium.building_id == building_id)).all()
+    if not all(access.is_manager(db, user, c.id) for c in condominiums):
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Only a manager of every entrance")
+    if not verify_password(user.password_hash, password):
+        raise ApiError.invalid_credentials()
+
+    now = utcnow()
+    members = access.building_user_ids(db, building_id)
+    condominium_ids = [c.id for c in condominiums]
+    unit_ids = (
+        select(Unit.id)
+        .join(Entrance, Entrance.id == Unit.entrance_id)
+        .where(Entrance.building_id == building_id)
+    )
+    db.execute(
+        update(Membership)
+        .where(Membership.condominium_id.in_(condominium_ids), Membership.ended_at.is_(None))
+        .values(ended_at=now)
+    )
+    for table in (Ownership, Occupancy):
+        db.execute(
+            update(table).where(table.unit_id.in_(unit_ids), table.ended_at.is_(None)).values(ended_at=now)
+        )
+    db.execute(
+        update(JoinRequest)
+        .where(JoinRequest.condominium_id.in_(condominium_ids), JoinRequest.status == RequestStatus.PENDING)
+        .values(status=RequestStatus.CANCELLED, decided_at=now)
+    )
+    db.execute(
+        update(ManagerInvite)
+        .where(ManagerInvite.condominium_id.in_(condominium_ids), ManagerInvite.used_at.is_(None))
+        .values(expires_at=now)
+    )
+    building.deleted_at = now
+    building.deleted_by_id = user.id
+    notifications.notify(
+        db,
+        members,
+        building_id,
+        Kind.BUILDING_DELETED,
+        {"buildingName": building.name, "by": user.full_name},
+        skip=user.id,
+    )
+    db.commit()
+
+
 # ── helpers ──
 
 
@@ -386,7 +444,7 @@ def _by_code(db: DbSession, code: str) -> Condominium:
         .where(Condominium.join_code == code)
         .options(selectinload(Condominium.entrances).selectinload(Entrance.units))
     )
-    if condominium is None:
+    if condominium is None or condominium.building.deleted_at is not None:
         raise ApiError(404, ErrorCode.JOIN_CODE_NOT_FOUND, "No building with this code")
     return condominium
 

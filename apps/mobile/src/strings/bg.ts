@@ -356,6 +356,7 @@ export const t = {
       ANNOUNCEMENT: 'Обявления',
       CASH_RECEIPT: 'Финанси',
       PAYMENT: 'Финанси',
+      BUILDING_DELETED: 'Сгради',
     },
     poll: (question: string) => `Нова анкета: ${question}`,
     pollDeadline: (date: string) => `Краен срок: ${date}`,
@@ -378,6 +379,32 @@ export const t = {
     cashReceiptDetail: (amount: string, number: string) => `${amount} · разписка ${number}`,
     cashReceiptBy: (name: string) => `въведе ${name}`,
     payment: 'Плащането е прието',
+    buildingDeleted: (name: string) => `${name} е изтрита от приложението`,
+    buildingDeletedBy: (name: string) => `Изтри я домоуправителят ${name}`,
+  },
+
+  deleteBuilding: {
+    row: 'Изтрий сградата',
+    title: 'Изтрий сградата',
+    intro: 'Изтриването е окончателно: сградата не може да се върне от приложението.',
+    happensTitle: 'Какво става веднага',
+    happens: [
+      'сградата изчезва от приложението за всички живущи, собственици и управители;',
+      'всички роли, собственост и обитаване в нея приключват;',
+      'кодът за присъединяване и поканите спират да работят;',
+      'нови месечни такси не се начисляват;',
+      'всички членове получават известие.',
+    ],
+    keptTitle: 'Какво остава в базата, защото законът го изисква',
+    kept: [
+      'плащанията, касата, разходите и журналът;',
+      'историята кой е бил собственик, наемател и управител до днес;',
+      'протоколите от събранията.',
+    ],
+    typeName: (name: string) => `Напиши името на сградата: ${name}`,
+    password: 'Потвърди с паролата си',
+    wrongPassword: 'Паролата е неправилна.',
+    submit: 'Изтрий сградата завинаги',
   },
 
   help: {
@@ -408,6 +435,7 @@ export const t = {
   },
 
   manage: {
+    dangerZone: 'Опасна зона',
     houseBookMatch: (names: string) => `В домовата книга: ${names}. Името съвпада.`,
     houseBookOther: (names: string) =>
       `В домовата книга: ${names}. Името не съвпада: провери, преди да одобриш.`,

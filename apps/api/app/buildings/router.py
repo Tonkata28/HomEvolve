@@ -13,6 +13,7 @@ from app.buildings.schemas import (
     BuildingHomeOut,
     CreateBuildingIn,
     CreatedBuildingOut,
+    DeleteBuildingIn,
     IncomingRequestOut,
     InviteInfoOut,
     InviteOut,
@@ -116,3 +117,9 @@ def about(building_id: uuid.UUID, user: CurrentUser, db: Db) -> AboutOut:
 @router.get("/buildings/{building_id}/register")
 def register(building_id: uuid.UUID, user: CurrentUser, db: Db) -> RegisterOut:
     return units.register(db, user, building_id)
+
+
+@router.delete("/buildings/{building_id}", status_code=204, dependencies=[Depends(sensitive_limit)])
+def delete_building(building_id: uuid.UUID, body: DeleteBuildingIn, user: CurrentUser, db: Db) -> None:
+    """The manager closes the building; see service.delete_building for what stays."""
+    service.delete_building(db, user, building_id, body.password)

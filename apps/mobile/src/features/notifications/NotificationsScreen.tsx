@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
+  Building2,
   CalendarDays,
   CalendarX,
   CheckCircle2,
@@ -129,6 +130,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   ANNOUNCEMENT: Megaphone,
   CASH_RECEIPT: Wallet,
   PAYMENT: CheckCircle2,
+  BUILDING_DELETED: Building2,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -235,6 +237,11 @@ function describe(item: AppNotification): { title: string; detail: string | null
       };
     case 'PAYMENT':
       return { title: n.payment, detail: euro(Number(p.amountCents)) };
+    case 'BUILDING_DELETED':
+      return {
+        title: n.buildingDeleted(text('buildingName')),
+        detail: n.buildingDeletedBy(text('by')),
+      };
     default:
       return { title: t.notifications.title, detail: null };
   }
@@ -263,6 +270,8 @@ function target(item: AppNotification): string {
       return `${building}/finance/cash/receipts/${String(item.params.receiptId)}`;
     case 'PAYMENT':
       return `${building}/finance`;
+    case 'BUILDING_DELETED':
+      return '/home';
     default:
       return building;
   }

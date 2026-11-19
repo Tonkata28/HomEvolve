@@ -6,6 +6,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
+import { TextField } from '../../components/TextField';
+import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { overviewKey } from '../buildings/buildings-api';
@@ -14,6 +16,7 @@ import { BackButton, Group } from './HelpScreen';
 import {
   BuildingHome,
   decideRequest,
+  deleteBuilding,
   fetchHome,
   fetchIncoming,
   homeKey,
@@ -101,20 +104,119 @@ export function ManagementScreen() {
 
           <Group title={t.cash.book}>
             {management.entrances
-              .filter((e, i, all) => e.managedByMe && all.findIndex((x) => x.condominiumId === e.condominiumId) === i)
+              .filter(
+                (e, i, all) =>
+                  e.managedByMe && all.findIndex((x) => x.condominiumId === e.condominiumId) === i,
+              )
               .map((e) => (
                 <Row
                   key={e.condominiumId}
                   to={`/buildings/${buildingId}/manage/controller?condominium=${e.condominiumId}`}
                   label={
-                    data.managementMode === 'TOGETHER' ? t.cash.controller : `${t.cash.controller} · Вход ${e.name}`
+                    data.managementMode === 'TOGETHER'
+                      ? t.cash.controller
+                      : `${t.cash.controller} · Вход ${e.name}`
                   }
                 />
               ))}
           </Group>
           {notice && <FormMessage kind="success">{notice}</FormMessage>}
+
+          {management.entrances.every((e) => e.managedByMe) && (
+            <Group title={t.manage.dangerZone}>
+              <Row
+                to={`/buildings/${buildingId}/manage/delete`}
+                label={t.deleteBuilding.row}
+                tone="danger"
+              />
+            </Group>
+          )}
         </>
       )}
+    </AppLayout>
+  );
+}
+
+/** Deleting (closing) the building. Only someone who manages every entrance gets here. */
+export function DeleteBuildingScreen() {
+  const { buildingId, home } = useHome();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const d = t.deleteBuilding;
+  const building = home.data?.building.name ?? '';
+  const remove = useMutation({
+    mutationFn: () => deleteBuilding(buildingId, password),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: homeKey(buildingId) });
+      await queryClient.invalidateQueries({ queryKey: overviewKey });
+      navigate('/home', { replace: true });
+    },
+  });
+  const typed =
+    name.trim().toLocaleLowerCase('bg-BG') === building.trim().toLocaleLowerCase('bg-BG');
+
+  return (
+    <AppLayout
+      leading={<BackButton onClick={() => navigate(`/buildings/${buildingId}/manage`)} />}
+      title={d.title}
+      description={building}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          remove.mutate();
+        }}
+        className="flex flex-col gap-4"
+      >
+        <p className="type-body-strong text-text">{d.intro}</p>
+        <section>
+          <h2 className="type-caption-strong text-text-muted">{d.happensTitle}</h2>
+          <ul className="type-body mt-1.5 list-disc pl-5 text-text">
+            {d.happens.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2 className="type-caption-strong text-text-muted">{d.keptTitle}</h2>
+          <ul className="type-body mt-1.5 list-disc pl-5 text-text">
+            {d.kept.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+        <TextField
+          label={d.typeName(building)}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="off"
+          required
+        />
+        <TextField
+          label={d.password}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        {remove.isError && (
+          <FormMessage kind="error">
+            {remove.error instanceof ApiRequestError && remove.error.code === 'INVALID_CREDENTIALS'
+              ? d.wrongPassword
+              : errorMessage(remove.error)}
+          </FormMessage>
+        )}
+        <button
+          type="submit"
+          disabled={!typed || !password || remove.isPending}
+          className="type-body-strong h-12 w-full rounded-pill bg-danger text-action-text disabled:opacity-60"
+        >
+          {d.submit}
+        </button>
+      </form>
     </AppLayout>
   );
 }

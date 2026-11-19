@@ -53,6 +53,11 @@ export function fetchIncoming(): Promise<IncomingRequest[]> {
   return api<IncomingRequest[]>('GET', '/join-requests/incoming');
 }
 
+/** Closes the building for everyone (only a manager of every entrance; the password confirms it). */
+export function deleteBuilding(buildingId: string, password: string): Promise<void> {
+  return api<void>('DELETE', `/buildings/${buildingId}`, { password });
+}
+
 export function decideRequest(id: string, approve: boolean): Promise<void> {
   return api<void>('POST', `/join-requests/${id}/${approve ? 'approve' : 'reject'}`);
 }
