@@ -236,7 +236,9 @@ def receipt_pdf(db: DbSession, user: User, receipt_id: uuid.UUID) -> tuple[bytes
 
 
 def _money(cents: int) -> str:
-    """4835 → "48,35 €", as in the app."""
+    """4835 → "48,35 €", as in the app; a real minus sign for a negative amount."""
+    if cents < 0:
+        return "−" + _money(-cents)
     whole, rest = divmod(cents, 100)
     return f"{whole:,}".replace(",", " ") + f",{rest:02d} €"
 
@@ -263,6 +265,8 @@ def record_expense(db: DbSession, user: User, condominium_id: uuid.UUID, data: E
         raise _invalid("assemblyDecision", "Разход от фонда иска решение на общото събрание")
     if not data.confirm_duplicate:
         _warn_if_duplicate(db, condominium_id, data, document)
+    if not data.confirm_low_cash:
+        _warn_if_low_cash(db, condominium_id, data.amount_cents)
 
     expense = Expense(
         condominium_id=condominium_id,
@@ -619,6 +623,18 @@ def _warn_if_duplicate(
             else "Фактура с този номер от този доставчик вече е записана."
         )
         raise ApiError(409, ErrorCode.DUPLICATE_DOCUMENT, "Possible duplicate", {"_": message})
+
+
+def _warn_if_low_cash(db: DbSession, condominium_id: uuid.UUID, amount_cents: int) -> None:
+    """Cash cannot be paid out of an empty box; the manager may still go ahead, knowingly
+    (an opening balance that was never entered, or money advanced from their own pocket)."""
+    balance = cash_balance(db, condominium_id)
+    if amount_cents > balance:
+        message = (
+            f"В касата има {_money(balance)}, а разходът е {_money(amount_cents)}. "
+            f"След него наличността ще е {_money(balance - amount_cents)}."
+        )
+        raise ApiError(409, ErrorCode.LOW_CASH, "Not enough cash", {"_": message})
 
 
 def _statuses(db: DbSession, expense_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:

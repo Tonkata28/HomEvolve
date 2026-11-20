@@ -111,6 +111,7 @@ export interface ExpenseInput {
   craftsmanPhone: string | null;
   assemblyDecision: string | null;
   confirmDuplicate: boolean;
+  confirmLowCash: boolean;
 }
 
 export interface ControllerChoice {

@@ -482,7 +482,11 @@ export function CashExpenseScreen() {
   });
   const [document, setDocument] = useState<DocumentInfo | null>(null);
   const [checked, setChecked] = useState(false);
-  const [duplicate, setDuplicate] = useState<string | null>(null);
+  // A warning the manager may confirm: the same invoice again, or more than the cash box holds.
+  const [warning, setWarning] = useState<{ kind: 'duplicate' | 'lowCash'; text: string } | null>(
+    null,
+  );
+  const [confirmed, setConfirmed] = useState({ duplicate: false, lowCash: false });
   const fileInput = useRef<HTMLInputElement>(null);
   const cents = parseEuro(form.amount);
   const set =
@@ -494,7 +498,7 @@ export function CashExpenseScreen() {
     onSuccess: setDocument,
   });
   const save = useMutation({
-    mutationFn: (confirmDuplicate: boolean) =>
+    mutationFn: (confirm: { duplicate: boolean; lowCash: boolean }) =>
       recordExpense(condominiumId, {
         amountCents: cents!,
         spentOn: form.spentOn,
@@ -509,7 +513,8 @@ export function CashExpenseScreen() {
         noDocumentReason: form.noDocument ? form.reason : null,
         craftsmanPhone: form.noDocument ? form.phone : null,
         assemblyDecision: form.category === 'REPAIR_FUND' ? form.assembly : null,
-        confirmDuplicate,
+        confirmDuplicate: confirm.duplicate,
+        confirmLowCash: confirm.lowCash,
       }),
     onSuccess: (expense) => {
       queryClient.invalidateQueries({ queryKey: financeKey(buildingId) });
@@ -517,7 +522,9 @@ export function CashExpenseScreen() {
     },
     onError: (error) => {
       if (error instanceof ApiRequestError && error.code === 'DUPLICATE_DOCUMENT') {
-        setDuplicate(error.fields._ ?? t.errors.DUPLICATE_DOCUMENT);
+        setWarning({ kind: 'duplicate', text: error.fields._ ?? t.errors.DUPLICATE_DOCUMENT });
+      } else if (error instanceof ApiRequestError && error.code === 'LOW_CASH') {
+        setWarning({ kind: 'lowCash', text: error.fields._ ?? t.errors.LOW_CASH });
       }
     },
   });
@@ -534,8 +541,11 @@ export function CashExpenseScreen() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    setDuplicate(null);
-    if (valid) save.mutate(false);
+    // A new attempt (maybe with a changed amount) asks again; earlier confirmations do not carry over.
+    const fresh = { duplicate: false, lowCash: false };
+    setWarning(null);
+    setConfirmed(fresh);
+    if (valid) save.mutate(fresh);
   }
 
   return (
@@ -695,10 +705,19 @@ export function CashExpenseScreen() {
           error={missing(form.description)}
         />
         <p className="type-caption px-1 text-text-muted">{t.cash.visibleNote}</p>
-        {duplicate ? (
+        {warning ? (
           <div className="flex flex-col gap-3 rounded-xl bg-warning-bg p-4">
-            <p className="type-body text-warning">{duplicate}</p>
-            <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate(true)}>
+            <p className="type-body text-warning">{warning.text}</p>
+            <Button
+              variant="secondary"
+              loading={save.isPending}
+              onClick={() => {
+                const next = { ...confirmed, [warning.kind]: true };
+                setConfirmed(next);
+                setWarning(null);
+                save.mutate(next);
+              }}
+            >
               {t.cash.duplicateConfirm}
             </Button>
           </div>

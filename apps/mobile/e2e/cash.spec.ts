@@ -59,6 +59,14 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   await page.getByLabel('Описание').fill('Смяна на ключ в мазето');
   await shot(page, 'cash-expense-no-document');
   await page.getByRole('button', { name: 'Запиши разхода' }).click();
+  // Only 5,00 € are in the box: a warning, then the manager goes ahead knowingly.
+  await expect(
+    page.getByText(
+      'В касата има 5,00 €, а разходът е 35,00 €. След него наличността ще е −30,00 €.',
+    ),
+  ).toBeVisible();
+  await shot(page, 'low-cash-warning');
+  await page.getByRole('button', { name: 'Запиши въпреки това' }).click();
   await expect(page.getByText('Майстор без бележка')).toBeVisible();
   await expect(page.getByText('Не е оспорван · записът не е променян')).toBeVisible();
   await shot(page, 'expense-detail');
@@ -83,6 +91,9 @@ test('a manager keeps the cash book', async ({ page, request }) => {
       await shot(page, 'duplicate-warning');
       await page.getByRole('button', { name: 'Запиши въпреки това' }).click();
     }
+    // The box is below zero already: each of these asks once more.
+    await expect(page.getByText(/^В касата има/)).toBeVisible();
+    await page.getByRole('button', { name: 'Запиши въпреки това' }).click();
     await expect(page.getByRole('button', { name: 'Отвори документа' })).toBeVisible();
   }
 

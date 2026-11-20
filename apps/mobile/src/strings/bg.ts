@@ -1485,6 +1485,7 @@ export const t = {
     [ErrorCode.REQUEST_NOT_PENDING]: 'Заявката вече е решена.',
     [ErrorCode.ALREADY_MANAGED]: 'Този вход вече има управител.',
     [ErrorCode.DUPLICATE_DOCUMENT]: 'Възможен дубликат: този документ изглежда вече записан.',
+    [ErrorCode.LOW_CASH]: 'В касата няма толкова пари в брой.',
     [ErrorCode.TOKEN_INVALID]: 'Връзката не е валидна, изтекла е или вече е използвана.',
     [ErrorCode.NOT_FOUND]: 'Не открихме това. Опитай отначало.',
     network: 'Няма връзка със сървъра. Провери интернета и опитай отново.',

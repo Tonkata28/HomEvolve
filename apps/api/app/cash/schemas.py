@@ -76,6 +76,8 @@ class ExpenseIn(CamelModel):
     assembly_decision: str | None = Field(default=None, max_length=200)
     # Set after the person saw the duplicate warning and still wants to save (AT15).
     confirm_duplicate: bool = False
+    # Set after the warning that the cash box holds less than this expense.
+    confirm_low_cash: bool = False
 
 
 class DisputeIn(CamelModel):
