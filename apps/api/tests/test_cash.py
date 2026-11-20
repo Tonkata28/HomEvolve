@@ -89,6 +89,8 @@ def expense(client, b, **changes):
         "eik": "204581337",
         "documentNo": "0000004182",
         "description": "Смяна на осветлението",
+        # These tests are about other rules; the low-cash warning has its own test below.
+        "confirmLowCash": True,
         **changes,
     }
     return client.post(f"/api/condominiums/{b['condo']}/expenses", headers=b["manager"], json=body)
@@ -296,3 +298,65 @@ def test_files_and_the_repair_fund_are_checked(client, b):
     assert {f["fund"]: f["balanceCents"] for f in history["funds"]}["REPAIR"] == -fund["amountCents"]
     manage = client.get(f"/api/buildings/{b['building']}/finance/manage", headers=b["manager"]).json()
     assert manage["cashBalanceCents"] == -12000
+
+
+def test_the_craftsman_name_is_optional_without_a_document_but_not_the_supplier_on_an_invoice(client, b):
+    no_doc = {
+        "noDocument": True,
+        "supplier": None,
+        "documentNo": None,
+        "eik": None,
+        "amountCents": 2000,
+        "noDocumentReason": "Майстор без бележка",
+        "craftsmanPhone": "0888123456",
+        "description": "Смяна на крушка",
+    }
+    saved = expense(client, b, **no_doc)
+    assert saved.status_code == 201 and saved.json()["supplier"] is None
+    # Without a name the book shows what was done.
+    titles = [entry["title"] for entry in book(client, b).json()["entries"]]
+    assert "Смяна на крушка" in titles
+
+    missing = expense(client, b, supplier="  ")
+    assert missing.status_code == 400 and missing.json()["fields"] == {"supplier": "Въведи доставчика"}
+
+
+def test_a_receipt_is_a_pdf_for_the_payer_and_the_management_only(client, b):
+    unit = client.get(f"/api/condominiums/{b['condo']}/cash/units/{b['unit5']}", headers=b["manager"]).json()
+    ids = [i["id"] for i in unit["finance"]["months"][0]["items"]]
+    receipt = client.post(
+        f"/api/condominiums/{b['condo']}/cash/incomes",
+        headers=b["manager"],
+        json={"unitId": b["unit5"], "chargeIds": ids},
+    ).json()
+    pdf = client.get(f"/api/cash/receipts/{receipt['id']}/receipt.pdf", headers=b["manager"])
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF") and "razpiska-000001.pdf" in pdf.headers["content-disposition"]
+    # Ап. 5 is not Георги's: he cannot read someone else's receipt.
+    assert (
+        client.get(f"/api/cash/receipts/{receipt['id']}/receipt.pdf", headers=b["owner"]).status_code == 404
+    )
+
+
+def test_an_expense_larger_than_the_cash_box_is_a_warning_not_a_refusal(client, b):
+    unit = client.get(f"/api/condominiums/{b['condo']}/cash/units/{b['unit5']}", headers=b["manager"]).json()
+    ids = [i["id"] for i in unit["finance"]["months"][0]["items"]]
+    client.post(
+        f"/api/condominiums/{b['condo']}/cash/incomes",
+        headers=b["manager"],
+        json={"unitId": b["unit5"], "chargeIds": ids},
+    )  # 13,00 € in the box
+    cash = {"noDocument": True, "noDocumentReason": "Без бележка", "craftsmanPhone": "0888123456"}
+    small = expense(client, b, amountCents=1000, confirmLowCash=False, **cash)
+    assert small.status_code == 201, small.json()  # 3,00 € left
+
+    warned = expense(client, b, amountCents=2000, confirmLowCash=False, **cash)
+    assert warned.status_code == 409 and warned.json()["code"] == "LOW_CASH"
+    assert warned.json()["fields"]["_"] == (
+        "В касата има 3,00 €, а разходът е 20,00 €. След него наличността ще е −17,00 €."
+    )
+    assert book(client, b).json()["balanceCents"] == 300  # nothing was written
+
+    confirmed = expense(client, b, amountCents=2000, confirmLowCash=True, **cash)
+    assert confirmed.status_code == 201
+    assert book(client, b).json()["balanceCents"] == -1700

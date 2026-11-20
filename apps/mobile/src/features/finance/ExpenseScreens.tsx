@@ -75,7 +75,9 @@ export function ExpenseScreen() {
               </span>
             </div>
             <dl className="mt-3 border-t border-border pt-3">
-              <InfoRow label={t.cash.rows.supplier}>{expense.supplier}</InfoRow>
+              {expense.supplier && (
+                <InfoRow label={t.cash.rows.supplier}>{expense.supplier}</InfoRow>
+              )}
               {expense.eik && <InfoRow label={t.cash.rows.eik}>{expense.eik}</InfoRow>}
               {expense.noDocument ? (
                 <>
@@ -106,7 +108,9 @@ export function ExpenseScreen() {
             <section className="flex items-center gap-4 rounded-xl bg-surface p-4">
               <div className="min-w-0 flex-1">
                 <p className="type-body-strong truncate text-text">{expense.document.filename}</p>
-                <p className="type-caption text-text-muted">{expense.supplier}</p>
+                {expense.supplier && (
+                  <p className="type-caption text-text-muted">{expense.supplier}</p>
+                )}
                 <p className="type-caption text-text-muted">
                   {t.cash.uploaded(
                     dayMonth(expense.document.createdAt.slice(0, 10)),
@@ -247,7 +251,7 @@ export function ExpenseLink({ row, buildingId }: { row: ExpenseRow; buildingId: 
           <span
             className={`type-body-strong block truncate ${row.reversed ? 'text-text-muted line-through' : 'text-text'}`}
           >
-            {row.supplier}
+            {row.supplier ?? row.description}
           </span>
           <span className="type-caption block text-text-muted">
             {t.finance.categories[row.category]} · {dayMonth(row.spentOn)}

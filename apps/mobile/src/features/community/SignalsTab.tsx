@@ -113,8 +113,11 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
         <span className="min-w-0 flex-1">
           <span className="type-title-3 block text-text">{issue.title}</span>
           <span className="type-caption mt-0.5 flex flex-wrap items-center gap-x-1.5 text-text-muted">
-            <span className={`size-2 rounded-pill ${DOT[issue.status]}`} aria-hidden="true" />
-            {t.signals.status[issue.status]}
+            {/* The dot stays with its status when the line wraps. */}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className={`size-2 rounded-pill ${DOT[issue.status]}`} aria-hidden="true" />
+              {t.signals.status[issue.status]}
+            </span>
             {where && ` · ${where}`} · {ago(issue.updatedAt)}
           </span>
         </span>

@@ -76,7 +76,8 @@ class Expense(Base):
     amount_cents: Mapped[int] = mapped_column(Integer)
     spent_on: Mapped[date] = mapped_column(Date)
     category: Mapped[FeeCategory] = mapped_column(Enum(FeeCategory, name="FeeCategory"))
-    supplier: Mapped[str] = mapped_column(String)  # company or craftsman
+    # The company on the invoice; for an expense without a document, the craftsman's name if known.
+    supplier: Mapped[str | None] = mapped_column(String)
     eik: Mapped[str | None] = mapped_column(String)
     document_no: Mapped[str | None] = mapped_column(String)
     document_id: Mapped[uuid.UUID | None] = _fk("documents", nullable=True)
