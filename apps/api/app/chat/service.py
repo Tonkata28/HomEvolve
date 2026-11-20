@@ -52,6 +52,8 @@ from app.chat.schemas import (
 )
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
+from app.notifications import service as notifications
+from app.notifications.service import Kind
 from app.realtime import hub
 
 BUILDING_CHAT_TITLE = "Общ чат на сградата"
@@ -474,7 +476,17 @@ def post_announcement(db: DbSession, user: User, building_id: uuid.UUID, text: s
     """„Обявление“ (NOT02): only a manager of the building."""
     if not manages_building(db, user, building_id):
         raise _not_found()
-    return announce(db, user, building_id, text)
+    message = announce(db, user, building_id, text)
+    notifications.notify(
+        db,
+        access.building_user_ids(db, building_id),
+        building_id,
+        Kind.ANNOUNCEMENT,
+        {"text": text[:160], "author": user.full_name},
+        skip=user.id,
+    )
+    db.commit()
+    return message
 
 
 def hide_message(db: DbSession, user: User, message_id: uuid.UUID) -> MessageOut:

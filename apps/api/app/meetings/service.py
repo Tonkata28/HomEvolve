@@ -38,6 +38,8 @@ from app.meetings.schemas import (
     ProtocolInfoOut,
     ProtocolOut,
 )
+from app.notifications import service as notifications
+from app.notifications.service import Kind
 from app.realtime import hub
 
 
@@ -81,6 +83,7 @@ def plan(db: DbSession, user: User, building_id: uuid.UUID, data: MeetingIn) -> 
     db.add(meeting)
     db.flush()
     db.add_all([AgendaItem(meeting_id=meeting.id, position=i, title=t) for i, t in enumerate(data.agenda)])
+    _notify(db, user, meeting, Kind.MEETING)
     db.commit()
     # Everyone hears about it in the building chat, as an announcement from the management (NOT02).
     when = documents.local(meeting.starts_at)
@@ -118,6 +121,7 @@ def cancel(db: DbSession, user: User, meeting_id: uuid.UUID) -> MeetingOut:
     meeting = _managed(db, user, meeting_id)
     if meeting.cancelled_at is None:
         meeting.cancelled_at = utcnow()
+        _notify(db, user, meeting, Kind.MEETING_CANCELLED)
         db.commit()
         _nudge(db, meeting.building_id)
     return _out(db, user, meeting)
@@ -188,6 +192,7 @@ def publish(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:
     if record.status != ProtocolStatus.PUBLISHED:
         record.status = ProtocolStatus.PUBLISHED
         record.published_at = utcnow()
+        _notify(db, user, meeting, Kind.PROTOCOL)
         db.commit()
         _nudge(db, meeting.building_id)
     return protocol(db, user, meeting.id)
@@ -334,3 +339,19 @@ def _utc(value: datetime) -> datetime:
 
 def _not_found() -> ApiError:
     return ApiError(404, ErrorCode.NOT_FOUND, "Not found")
+
+
+def _notify(db: DbSession, user: User, meeting: Meeting, kind: Kind) -> None:
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, meeting.condominium_id),
+        meeting.building_id,
+        kind,
+        {
+            "meetingId": str(meeting.id),
+            "kind": meeting.kind.value,
+            "startsAt": meeting.starts_at.isoformat(),
+            "place": meeting.place,
+        },
+        skip=user.id,
+    )

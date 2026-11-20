@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight, Wrench } from 'lucide-react';
+import { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { t } from '../../strings/bg';
 import {
@@ -25,18 +26,18 @@ import {
 /**
  * The cards of the building's start screen (Figma 714:2995 personal, 714:3210 management).
  * Each card loads its own data with the same query keys as its section, so the numbers on
- * Home and in Finance or Community are always the same, and a card with nothing to say is hidden.
+ * Home and in Finance or Community are always the same. The personal cards are always there,
+ * as in the design; when there is nothing to show, the card says so instead of disappearing.
  */
 
 const CARD = 'rounded-xl bg-surface p-4';
 
-/** "За плащане" and the open poll, side by side (or the debt alone across the width). */
+/** "За плащане" and the open poll, side by side as in the design. */
 export function DueAndPoll({ buildingId }: { buildingId: string }) {
-  const poll = useOpenPoll(buildingId);
   return (
-    <div className={`grid gap-3 ${poll ? 'grid-cols-2' : 'grid-cols-1'}`}>
+    <div className="grid grid-cols-2 gap-3">
       <DueCard buildingId={buildingId} />
-      {poll && <PollCard poll={poll} buildingId={buildingId} />}
+      <PollCard buildingId={buildingId} />
     </div>
   );
 }
@@ -47,7 +48,6 @@ function DueCard({ buildingId }: { buildingId: string }) {
     queryFn: () => fetchMyFinance(buildingId),
   });
   const units = finance.data?.units ?? [];
-  if (units.length === 0) return null;
   const total = units.reduce((sum, u) => sum + u.dueCents, 0);
   const overdue = units.reduce(
     (sum, u) => sum + u.months.filter((m) => m.overdue).reduce((s, m) => s + m.dueCents, 0),
@@ -55,48 +55,37 @@ function DueCard({ buildingId }: { buildingId: string }) {
   );
   const first = units.find((u) => u.dueCents > 0);
   const firstMonth = first?.months.find((m) => m.dueCents > 0);
+  const label = t.home.dueFor(monthName(currentMonth(), true));
 
   return (
-    <section
-      className={`${CARD} flex flex-col`}
-      aria-label={t.home.dueFor(monthName(currentMonth(), true))}
-    >
-      {total === 0 ? (
+    <section className="flex flex-col rounded-xl bg-action-soft p-3.5" aria-label={label}>
+      <h2 className="type-caption text-text-muted">{label}</h2>
+      <p className="type-title-1 mt-1 text-action">{finance.data ? euro(total) : '…'}</p>
+      {finance.data && (
+        <p className="type-micro mt-0.5 text-text-muted">
+          {first && firstMonth
+            ? t.home.dueDate(dayMonth(firstMonth.dueDate), first.unitLabel.split(' · ')[0]!)
+            : t.home.nothingDueText}
+        </p>
+      )}
+      {overdue > 0 && (
         <>
-          <h2 className="type-caption text-text-muted">{t.home.nothingDue}</h2>
-          <p className="type-body mt-1 text-text">{t.home.nothingDueText}</p>
-        </>
-      ) : (
-        <>
-          <h2 className="type-caption text-text-muted">
-            {t.home.dueFor(monthName(currentMonth(), true))}
-          </h2>
-          <p className="type-title-1 mt-1 text-action">{euro(total)}</p>
-          {first && firstMonth && (
-            <p className="type-micro mt-0.5 text-text-muted">
-              {t.home.dueDate(dayMonth(firstMonth.dueDate), first.unitLabel)}
-            </p>
-          )}
-          {overdue > 0 && (
-            <>
-              <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
-              <p className="type-title-3 text-danger">{euro(overdue)}</p>
-            </>
-          )}
+          <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
+          <p className="type-title-3 text-danger">{euro(overdue)}</p>
         </>
       )}
-      <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
+      <div className={`mt-auto grid gap-1.5 pt-3 ${first ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {first && (
           <Link
             to={`/buildings/${buildingId}/finance/pay?unit=${first.unitId}`}
-            className="type-caption-strong flex h-9 items-center rounded-pill bg-action px-3 text-action-text"
+            className="type-caption-strong flex h-9 items-center justify-center rounded-pill bg-action px-2 text-action-text"
           >
             {t.home.pay}
           </Link>
         )}
         <Link
           to={`/buildings/${buildingId}/finance`}
-          className="type-caption-strong flex h-9 items-center rounded-pill bg-action-soft px-3 text-action"
+          className="type-caption-strong flex h-9 items-center justify-center rounded-pill bg-surface px-2 text-action"
         >
           {t.home.details}
         </Link>
@@ -106,16 +95,25 @@ function DueCard({ buildingId }: { buildingId: string }) {
 }
 
 /** The open poll I can still vote in; otherwise the newest open one. */
-function useOpenPoll(buildingId: string): Poll | undefined {
+function PollCard({ buildingId }: { buildingId: string }) {
   const polls = useQuery({
     queryKey: [...communityKey(buildingId), 'polls'],
     queryFn: () => fetchPolls(buildingId),
   });
   const open = (polls.data ?? []).filter((p) => !p.closed);
-  return open.find((p) => p.canVote && p.myOptionId === null) ?? open[0];
-}
+  const poll: Poll | undefined = open.find((p) => p.canVote && p.myOptionId === null) ?? open[0];
 
-function PollCard({ poll, buildingId }: { poll: Poll; buildingId: string }) {
+  if (!poll) {
+    return (
+      <section className={`${CARD} flex flex-col`}>
+        <h2 className="type-body-strong text-text">{t.home.noPoll}</h2>
+        <p className="type-micro mt-1 text-text-muted">{t.home.noPollText}</p>
+        <div className="mt-auto pt-3">
+          <PillLink to={`/buildings/${buildingId}/community?tab=polls`}>{t.home.polls}</PillLink>
+        </div>
+      </section>
+    );
+  }
   const share = percent(poll.votedUnits, poll.totalUnits);
   const canVote = poll.canVote && poll.myOptionId === null;
   return (
@@ -134,20 +132,34 @@ function PollCard({ poll, buildingId }: { poll: Poll; buildingId: string }) {
         {t.home.pollVoted(poll.votedUnits, poll.totalUnits)}
       </p>
       <div className="mt-auto pt-3">
-        <Link
-          to={`/buildings/${buildingId}/community?tab=polls`}
-          className="type-caption-strong flex h-9 w-fit items-center gap-1.5 rounded-pill bg-action-soft px-4 text-action"
-        >
+        <PillLink to={`/buildings/${buildingId}/community?tab=polls`}>
           {canVote ? t.home.vote : t.home.pollResults}
-          <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-        </Link>
+        </PillLink>
       </div>
     </section>
   );
 }
 
+function PillLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="type-caption-strong flex h-9 w-fit items-center gap-1.5 rounded-pill bg-action-soft px-4 text-action"
+    >
+      {children}
+      <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+    </Link>
+  );
+}
+
 /** The next three meetings that are not cancelled. */
-export function UpcomingCard({ buildingId }: { buildingId: string }) {
+export function UpcomingCard({
+  buildingId,
+  always = false,
+}: {
+  buildingId: string;
+  always?: boolean;
+}) {
   const meetings = useQuery({
     queryKey: meetingsKey(buildingId),
     queryFn: () => fetchMeetings(buildingId),
@@ -156,7 +168,7 @@ export function UpcomingCard({ buildingId }: { buildingId: string }) {
     .filter((m) => !m.past && !m.cancelled)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 3);
-  if (next.length === 0) return null;
+  if (next.length === 0 && !always) return null;
 
   return (
     <section className={CARD}>
@@ -170,9 +182,13 @@ export function UpcomingCard({ buildingId }: { buildingId: string }) {
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </Link>
       </div>
+      {meetings.data && next.length === 0 && (
+        <p className="type-body mt-2 text-text-muted">{t.home.noMeetings}</p>
+      )}
       <ul className="mt-2 divide-y divide-border">
         {next.map((meeting) => {
           const when = new Date(meeting.startsAt);
+          const weekday = when.toLocaleDateString('bg-BG', { weekday: 'long' });
           return (
             <li key={meeting.id} className="flex items-center gap-3.5 py-2.5">
               <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-action-soft py-1 text-action">
@@ -184,7 +200,7 @@ export function UpcomingCard({ buildingId }: { buildingId: string }) {
                   {t.meetings.kinds[meeting.kind]}
                 </p>
                 <p className="type-caption truncate text-text-muted">
-                  {when.toLocaleDateString('bg-BG', { weekday: 'long' })} ·{' '}
+                  {weekday[0]!.toUpperCase() + weekday.slice(1)} ·{' '}
                   {when.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })} ·{' '}
                   {meeting.place}
                 </p>
@@ -197,28 +213,33 @@ export function UpcomingCard({ buildingId }: { buildingId: string }) {
   );
 }
 
-/** My signals that are still open; the first one opens the Signals tab. */
+/** My signals that are still open; with none, a way to report one. */
 export function MySignalsCard({ buildingId }: { buildingId: string }) {
   const issues = useQuery({
     queryKey: [...communityKey(buildingId), 'issues', false],
     queryFn: () => fetchIssues(buildingId, false),
   });
   const mine = (issues.data ?? []).filter((issue) => issue.mine);
-  if (mine.length === 0) return null;
   return (
     <section className="rounded-xl bg-action-soft p-4">
       <div className="flex items-center gap-3">
         <Wrench size={22} strokeWidth={1.7} className="text-action" aria-hidden="true" />
         <div>
           <h2 className="type-title-3 text-action">{t.home.mySignals}</h2>
-          <p className="type-caption text-text-muted">{t.home.activeSignals(mine.length)}</p>
+          <p className="type-caption text-text-muted">
+            {mine.length ? t.home.activeSignals(mine.length) : t.home.noSignals}
+          </p>
         </div>
       </div>
       <Link
-        to={`/buildings/${buildingId}/community?tab=signals`}
+        to={
+          mine.length
+            ? `/buildings/${buildingId}/community?tab=signals`
+            : `/buildings/${buildingId}/community/signals/new`
+        }
         className="type-body mt-3 flex items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 text-text"
       >
-        <span className="truncate">{mine[0]!.title}</span>
+        <span className="truncate">{mine.length ? mine[0]!.title : t.home.reportSignal}</span>
         <ChevronRight
           size={18}
           strokeWidth={2}

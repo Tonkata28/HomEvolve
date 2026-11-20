@@ -1,0 +1,335 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Bell,
+  Building2,
+  CalendarDays,
+  CalendarX,
+  CheckCircle2,
+  FileText,
+  Home,
+  ListChecks,
+  LucideIcon,
+  Megaphone,
+  UserPlus,
+  Wallet,
+  Wrench,
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { AppLayout } from '../../components/AppLayout';
+import { FormMessage } from '../../components/FormMessage';
+import { RoundButton } from '../../components/RoundButton';
+import { errorMessage } from '../../lib/error-message';
+import { t } from '../../strings/bg';
+import { receiptNumber } from '../finance/cash-api';
+import { euro } from '../finance/finance-api';
+import { BackButton } from '../home/HelpScreen';
+import {
+  AppNotification,
+  fetchNotifications,
+  markAllRead,
+  markRead,
+  NotificationKind,
+  notificationsKey,
+} from './notifications-api';
+
+/**
+ * "Известия" (Figma 740:1715, empty 722:6523): what happened in my buildings, newest first,
+ * split into today and earlier. Tapping one marks it read and opens the place it is about.
+ * Push to the phone is not part of this yet; the list fills while the app is closed all the same.
+ */
+export function NotificationsScreen() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const list = useQuery({ queryKey: notificationsKey, queryFn: fetchNotifications });
+  const readAll = useMutation({
+    mutationFn: markAllRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsKey }),
+  });
+  const items = list.data?.items ?? [];
+  const today = items.filter((n) => isToday(n.createdAt));
+  const earlier = items.filter((n) => !isToday(n.createdAt));
+  const severalBuildings = new Set(items.map((n) => n.buildingId)).size > 1;
+
+  return (
+    <AppLayout
+      leading={
+        <BackButton
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/home'))}
+        />
+      }
+      title={t.notifications.title}
+      trailing={
+        list.data && list.data.unread > 0 ? (
+          <button
+            type="button"
+            disabled={readAll.isPending}
+            onClick={() => readAll.mutate()}
+            className="type-body-strong text-action disabled:opacity-60"
+          >
+            {t.notifications.markAll}
+          </button>
+        ) : undefined
+      }
+    >
+      {list.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {list.isError && <FormMessage kind="error">{errorMessage(list.error)}</FormMessage>}
+      {list.data && items.length === 0 && (
+        <div className="mt-6 flex flex-col items-center text-center">
+          <span className="flex size-[72px] items-center justify-center rounded-pill bg-action-soft text-action">
+            <Bell size={28} strokeWidth={1.6} aria-hidden="true" />
+          </span>
+          <h2 className="type-title-3 mt-4 text-text">{t.notifications.emptyTitle}</h2>
+          <p className="type-body mt-2 max-w-[280px] text-text-muted">
+            {t.notifications.emptyText}
+          </p>
+          <Link to="/profile/notifications" className="type-body-strong mt-5 text-action">
+            {t.notifications.settings}
+          </Link>
+        </div>
+      )}
+      {today.length > 0 && (
+        <Group title={t.notifications.today} items={today} showBuilding={severalBuildings} />
+      )}
+      {earlier.length > 0 && (
+        <Group title={t.notifications.earlier} items={earlier} showBuilding={severalBuildings} />
+      )}
+    </AppLayout>
+  );
+}
+
+function Group({
+  title,
+  items,
+  showBuilding,
+}: {
+  title: string;
+  items: AppNotification[];
+  showBuilding: boolean;
+}) {
+  return (
+    <section className="mb-5">
+      <h2 className="type-caption-strong mb-2 px-1 text-text-muted">{title}</h2>
+      <ul className="divide-y divide-border rounded-xl bg-surface px-4">
+        {items.map((item) => (
+          <Row key={item.id} item={item} showBuilding={showBuilding} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const ICONS: Record<NotificationKind, LucideIcon> = {
+  POLL: ListChecks,
+  MEETING: CalendarDays,
+  MEETING_CANCELLED: CalendarX,
+  PROTOCOL: FileText,
+  ISSUE_STATUS: Wrench,
+  WITHDRAWAL_DECIDED: Wrench,
+  JOIN_REQUEST: UserPlus,
+  JOIN_DECIDED: Home,
+  ANNOUNCEMENT: Megaphone,
+  CASH_RECEIPT: Wallet,
+  PAYMENT: CheckCircle2,
+  BUILDING_DELETED: Building2,
+};
+
+function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const Icon = ICONS[item.kind] ?? Bell;
+  const { title, detail } = describe(item);
+  const meta = [when(item.createdAt), t.notifications.sections[item.kind]];
+  if (showBuilding) meta.push(item.buildingName);
+  const success = item.kind === 'PAYMENT';
+
+  async function open() {
+    if (!item.read) {
+      await markRead(item.id).catch(() => undefined);
+      queryClient.invalidateQueries({ queryKey: notificationsKey });
+    }
+    navigate(target(item));
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={open}
+        className="flex w-full items-start gap-3.5 py-3.5 text-left"
+      >
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+            success ? 'bg-success-bg text-success' : 'bg-action-soft text-action'
+          }`}
+          aria-hidden="true"
+        >
+          <Icon size={20} strokeWidth={1.7} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="type-body-strong block text-text">{title}</span>
+          {detail && <span className="type-caption block text-text">{detail}</span>}
+          <span className="type-micro mt-0.5 block text-text-muted">{meta.join(' · ')}</span>
+        </span>
+        {!item.read && (
+          <span className="mt-1.5 size-2.5 shrink-0 rounded-pill bg-action">
+            <span className="sr-only">{t.notifications.unread}</span>
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/** The sentence for each kind, from the data the server stored. */
+function describe(item: AppNotification): { title: string; detail: string | null } {
+  const p = item.params;
+  const text = (key: string) => String(p[key] ?? '');
+  const n = t.notifications;
+  switch (item.kind) {
+    case 'POLL':
+      return { title: n.poll(text('question')), detail: n.pollDeadline(dateOf(text('closesAt'))) };
+    case 'MEETING':
+      return {
+        title: n.meeting(kindName(text('kind'))),
+        detail: `${dateTimeOf(text('startsAt'))} · ${text('place')}`,
+      };
+    case 'MEETING_CANCELLED':
+      return {
+        title: n.meetingCancelled(kindName(text('kind'))),
+        detail: dateTimeOf(text('startsAt')),
+      };
+    case 'PROTOCOL':
+      return {
+        title: n.protocol,
+        detail: n.protocolDetail(kindName(text('kind')), dateOf(text('startsAt'))),
+      };
+    case 'ISSUE_STATUS':
+      return {
+        title: text('status') === 'RESOLVED' ? n.issueResolved : n.issueInProgress,
+        detail: text('title'),
+      };
+    case 'WITHDRAWAL_DECIDED':
+      return {
+        title: p.approved ? n.withdrawalApproved : n.withdrawalRejected,
+        detail: text('title'),
+      };
+    case 'JOIN_REQUEST':
+      return {
+        title: n.joinRequest,
+        detail: n.joinRequestDetail(
+          text('name'),
+          text('unit'),
+          text('entrance'),
+          text('role') === 'OWNER',
+        ),
+      };
+    case 'JOIN_DECIDED':
+      return {
+        title: p.approved ? n.joinApproved : n.joinRejected,
+        detail: n.joinDetail(text('unit'), text('entrance')),
+      };
+    case 'ANNOUNCEMENT':
+      return { title: n.announcement, detail: text('text') };
+    case 'CASH_RECEIPT':
+      return {
+        title: n.cashReceipt,
+        detail: `${n.cashReceiptDetail(euro(Number(p.amountCents)), receiptNumber(Number(p.number)))} · ${n.cashReceiptBy(text('receivedBy'))}`,
+      };
+    case 'PAYMENT':
+      return { title: n.payment, detail: euro(Number(p.amountCents)) };
+    case 'BUILDING_DELETED':
+      return {
+        title: n.buildingDeleted(text('buildingName')),
+        detail: n.buildingDeletedBy(text('by')),
+      };
+    default:
+      return { title: t.notifications.title, detail: null };
+  }
+}
+
+/** Where tapping a notification leads. */
+function target(item: AppNotification): string {
+  const building = `/buildings/${item.buildingId}`;
+  switch (item.kind) {
+    case 'POLL':
+      return `${building}/community?tab=polls`;
+    case 'MEETING':
+    case 'MEETING_CANCELLED':
+    case 'PROTOCOL':
+      return `${building}/community?tab=meetings`;
+    case 'ISSUE_STATUS':
+    case 'WITHDRAWAL_DECIDED':
+      return `${building}/community?tab=signals`;
+    case 'JOIN_REQUEST':
+      return `${building}/manage/requests`;
+    case 'JOIN_DECIDED':
+      return item.params.approved ? building : '/home';
+    case 'ANNOUNCEMENT':
+      return `${building}/community`;
+    case 'CASH_RECEIPT':
+      return `${building}/finance/cash/receipts/${String(item.params.receiptId)}`;
+    case 'PAYMENT':
+      return `${building}/finance`;
+    case 'BUILDING_DELETED':
+      return '/home';
+    default:
+      return building;
+  }
+}
+
+function kindName(kind: string): string {
+  return t.meetings.kinds[kind as keyof typeof t.meetings.kinds] ?? kind;
+}
+
+// The server stores UTC without a zone ("2026-11-19T09:12:00"); the app shows local time.
+function parse(iso: string): Date {
+  return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+}
+
+function isToday(iso: string): boolean {
+  return parse(iso).toDateString() === new Date().toDateString();
+}
+
+function dateOf(iso: string): string {
+  return parse(iso).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+}
+
+function dateTimeOf(iso: string): string {
+  const date = parse(iso);
+  return `${date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' })}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function when(iso: string): string {
+  const date = parse(iso);
+  if (isToday(iso)) return date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return t.notifications.yesterday;
+  return date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+}
+
+/** The bell at the top of a building's screens, with a dot while something is unread. */
+export function NotificationsButton() {
+  const navigate = useNavigate();
+  const list = useQuery({
+    queryKey: notificationsKey,
+    queryFn: fetchNotifications,
+    staleTime: 30_000,
+  });
+  const unread = list.data?.unread ?? 0;
+  return (
+    <RoundButton
+      label={unread ? t.notifications.openUnread(unread) : t.notifications.open}
+      onClick={() => navigate('/notifications')}
+      className="relative"
+    >
+      <Bell size={20} strokeWidth={1.8} />
+      {unread > 0 && (
+        <span
+          className="absolute top-2 right-2.5 size-2.5 rounded-pill bg-danger ring-2 ring-surface"
+          aria-hidden="true"
+        />
+      )}
+    </RoundButton>
+  );
+}

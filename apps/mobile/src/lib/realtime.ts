@@ -14,6 +14,7 @@ type Nudge =
   | { type: 'chat'; buildingId: string; conversationId: string }
   | { type: 'community'; buildingId: string }
   | { type: 'unlock'; requestId: string }
+  | { type: 'notifications' }
   | { type: 'ready' };
 
 export function useRealtime(signedIn: boolean): void {
@@ -40,9 +41,13 @@ export function useRealtime(signedIn: boolean): void {
           if (retry > 0) {
             queryClient.invalidateQueries({ queryKey: ['chat'] });
             queryClient.invalidateQueries({ queryKey: ['community'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
           }
           retry = 0;
           return;
+        }
+        if (nudge.type === 'notifications') {
+          queryClient.invalidateQueries({ queryKey: ['notifications'] });
         }
         if (nudge.type === 'unlock') {
           // The controller answered: the waiting unlock screen reloads the request at once.

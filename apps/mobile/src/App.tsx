@@ -2,6 +2,7 @@ import { ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
+import { NotificationsScreen } from './features/notifications/NotificationsScreen';
 import { DocumentsScreen, OffersScreen, ShelfScreen } from './features/documents/DocumentsScreens';
 import {
   AboutScreen,
@@ -46,6 +47,7 @@ import { NewSignalScreen } from './features/community/SignalsTab';
 import { BuildingHomeScreen } from './features/home/BuildingHomeScreen';
 import { HelpScreen } from './features/home/HelpScreen';
 import {
+  DeleteBuildingScreen,
   EntrancesScreen,
   JoinRequestsScreen,
   ManagementScreen,
@@ -129,6 +131,14 @@ export function App() {
         element={
           <SignedInOnly>
             <ProfileScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <SignedInOnly>
+            <NotificationsScreen />
           </SignedInOnly>
         }
       />
@@ -321,6 +331,14 @@ export function App() {
         element={
           <SignedInOnly>
             <JoinRequestsScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/manage/delete"
+        element={
+          <SignedInOnly>
+            <DeleteBuildingScreen />
           </SignedInOnly>
         }
       />

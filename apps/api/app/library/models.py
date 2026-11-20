@@ -19,6 +19,10 @@ from app.db import Base
 
 
 class LibraryCategory(enum.StrEnum):
+    """The shelves a manager uploads to. Offers have their own tables; "my documents" are automatic."""
+
+    PROTOCOLS = "PROTOCOLS"  # e.g. scanned protocols and invitations from before the app
+    FINANCE = "FINANCE"  # reports, invoices that are not tied to a cash expense
     RULES = "RULES"  # rules of the condominium, maintenance contracts
     TECHNICAL = "TECHNICAL"  # lift papers, the building's technical passport
 
@@ -62,8 +66,12 @@ class OfferTopic(Base):
     note: Mapped[str | None] = mapped_column(String)  # e.g. "за събранието на 12 февруари"
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = _created_at()
+    removed_at: Mapped[datetime | None] = mapped_column(Timestamp)  # gone with its last offer
 
-    offers: Mapped[list["Offer"]] = relationship(order_by="Offer.amount_cents")
+    offers: Mapped[list["Offer"]] = relationship(
+        order_by="Offer.amount_cents",
+        primaryjoin="and_(Offer.topic_id == OfferTopic.id, Offer.removed_at.is_(None))",
+    )
 
 
 class Offer(Base):
@@ -91,3 +99,5 @@ class Offer(Base):
     # Chosen by the general meeting; the manager records it with a short note.
     chosen_at: Mapped[datetime | None] = mapped_column(Timestamp)
     chosen_note: Mapped[str | None] = mapped_column(String)
+    # Taken down by the manager; kept for the record, no longer listed.
+    removed_at: Mapped[datetime | None] = mapped_column(Timestamp)

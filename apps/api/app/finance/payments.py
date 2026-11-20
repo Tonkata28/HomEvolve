@@ -233,6 +233,17 @@ def settle(db: DbSession, ref: str, outcome: Outcome) -> None:
         payment.status = PaymentStatus.FAILED
     else:
         confirm(db, payment)
+        if payment.user_id:
+            from app.notifications import service as notifications  # imports finance models itself
+
+            unit = db.get(Unit, payment.unit_id)
+            notifications.notify(
+                db,
+                [payment.user_id],
+                unit.entrance.building_id,
+                notifications.Kind.PAYMENT,
+                {"amountCents": payment.amount_cents},
+            )
     db.commit()
 
 

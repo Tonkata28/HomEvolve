@@ -47,6 +47,8 @@ from app.community.schemas import (
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import units_of
+from app.notifications import service as notifications
+from app.notifications.service import Kind
 from app.realtime import hub
 
 ACTIVE = (IssueStatus.NEW, IssueStatus.IN_PROGRESS)
@@ -139,6 +141,15 @@ def set_status(db: DbSession, user: User, issue_id: uuid.UUID, data: StatusIn) -
     if item.status == IssueStatus.RESOLVED:
         item.closed_at = item.updated_at
     _event(db, item, user, IssueEventKind.STATUS, item.status, data.note)
+    if item.author_id:
+        notifications.notify(
+            db,
+            [item.author_id],
+            item.building_id,
+            Kind.ISSUE_STATUS,
+            {"issueId": str(item.id), "title": item.title, "status": item.status.value},
+            skip=user.id,
+        )
     db.commit()
     _nudge(db, item.building_id)
     return _issue_out(db, user, item, with_history=True)
@@ -217,6 +228,15 @@ def decide_withdrawal(db: DbSession, user: User, withdrawal_id: uuid.UUID, appro
         item.closed_at = item.updated_at = now
     kind = IssueEventKind.WITHDRAWAL_APPROVED if approve else IssueEventKind.WITHDRAWAL_REJECTED
     _event(db, item, user, kind, item.status if approve else None, request.reason)
+    if request.requester_id:
+        notifications.notify(
+            db,
+            [request.requester_id],
+            item.building_id,
+            Kind.WITHDRAWAL_DECIDED,
+            {"issueId": str(item.id), "title": item.title, "approved": approve},
+            skip=user.id,
+        )
     db.commit()
     _nudge(db, item.building_id)
     return _withdrawal_out(db, request)
@@ -254,6 +274,14 @@ def create_poll(db: DbSession, user: User, building_id: uuid.UUID, data: PollIn)
     db.add(poll)
     db.flush()
     db.add_all([PollOption(poll_id=poll.id, text=text, position=i) for i, text in enumerate(data.options)])
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, condominium.id),
+        building_id,
+        Kind.POLL,
+        {"pollId": str(poll.id), "question": poll.question, "closesAt": poll.closes_at.isoformat()},
+        skip=user.id,
+    )
     db.commit()
     _nudge(db, building_id)
     return _poll_out(db, user, poll)

@@ -39,9 +39,12 @@ import {
   libraryKey,
   Offer,
   OfferTopic,
+  isUploadShelf,
   removeFromShelf,
+  removeOffer,
   Shelf,
   SHELVES,
+  UPLOAD_SHELVES,
   UploadShelf,
 } from './documents-api';
 
@@ -69,6 +72,7 @@ export function DocumentsScreen() {
   });
   const [query, setQuery] = useState('');
   const [uploading, setUploading] = useState(false);
+  const removal = useRemoval(buildingId);
   const data = library.data;
   const total = data?.shelves.reduce((sum, s) => sum + s.count, 0) ?? 0;
   const canUpload = Boolean(data?.managed.length);
@@ -152,6 +156,7 @@ export function DocumentsScreen() {
                         key={`${item.shelf}-${item.id}`}
                         item={item}
                         buildingId={buildingId}
+                        onRemove={() => removal.ask(item)}
                       />
                     ))}
                   </Card>
@@ -164,8 +169,36 @@ export function DocumentsScreen() {
       {uploading && data && (
         <UploadSheet buildingId={buildingId} library={data} onClose={() => setUploading(false)} />
       )}
+      {removal.dialog}
     </AppLayout>
   );
+}
+
+/** Asks before taking a document down; used on a shelf and in "Последно добавени". */
+function useRemoval(buildingId: string) {
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState<LibraryItem | null>(null);
+  const remove = useMutation({
+    mutationFn: (item: LibraryItem) => removeFromShelf(item.id),
+    onSuccess: () => {
+      setRemoving(null);
+      queryClient.invalidateQueries({ queryKey: libraryKey(buildingId) });
+    },
+  });
+  const dialog = removing && (
+    <ConfirmDialog
+      title={t.documents.removeTitle}
+      text={remove.isError ? errorMessage(remove.error) : t.documents.removeText}
+      confirm={t.documents.remove}
+      busy={remove.isPending}
+      onConfirm={() => remove.mutate(removing)}
+      onCancel={() => {
+        setRemoving(null);
+        remove.reset();
+      }}
+    />
+  );
+  return { ask: setRemoving, dialog };
 }
 
 function Empty() {
@@ -235,28 +268,35 @@ function SearchResults({ buildingId, query }: { buildingId: string; query: strin
 export function ShelfScreen() {
   const { buildingId = '', shelf = 'RULES' } = useParams() as { buildingId: string; shelf: Shelf };
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const items = useQuery({
     queryKey: [...libraryKey(buildingId), shelf],
     queryFn: () => fetchShelf(buildingId, shelf),
   });
-  const [removing, setRemoving] = useState<LibraryItem | null>(null);
-  const remove = useMutation({
-    mutationFn: (item: LibraryItem) => removeFromShelf(item.id),
-    onSuccess: () => {
-      setRemoving(null);
-      queryClient.invalidateQueries({ queryKey: libraryKey(buildingId) });
-    },
+  const library = useQuery({
+    queryKey: libraryKey(buildingId),
+    queryFn: () => fetchLibrary(buildingId),
   });
+  const removal = useRemoval(buildingId);
+  const [uploading, setUploading] = useState(false);
+  const canUpload = isUploadShelf(shelf) && Boolean(library.data?.managed.length);
+  const keptElsewhere = items.data?.some(
+    (item) => item.meetingId || (shelf === 'FINANCE' && !item.canRemove),
+  );
 
   return (
     <AppLayout
       leading={<BackButton onClick={() => navigate(`/buildings/${buildingId}/documents`)} />}
       title={t.documents.shelves[shelf] ?? t.documents.title}
+      trailing={
+        canUpload ? (
+          <RoundButton label={t.documents.upload} tone="action" onClick={() => setUploading(true)}>
+            <Plus size={22} strokeWidth={2} />
+          </RoundButton>
+        ) : undefined
+      }
     >
       {items.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
       {items.isError && <FormMessage kind="error">{errorMessage(items.error)}</FormMessage>}
-      {remove.isError && <FormMessage kind="error">{errorMessage(remove.error)}</FormMessage>}
       {items.data?.length === 0 && (
         <p className="type-body rounded-xl bg-surface p-4 text-text-muted">
           {t.documents.shelfEmpty}
@@ -269,21 +309,23 @@ export function ShelfScreen() {
               key={item.id}
               item={item}
               buildingId={buildingId}
-              onRemove={() => setRemoving(item)}
+              onRemove={() => removal.ask(item)}
             />
           ))}
         </Card>
       )}
-      {removing && (
-        <ConfirmDialog
-          title={t.documents.removeTitle}
-          text={t.documents.removeText}
-          confirm={t.documents.remove}
-          busy={remove.isPending}
-          onConfirm={() => remove.mutate(removing)}
-          onCancel={() => setRemoving(null)}
+      {canUpload && keptElsewhere && (
+        <p className="type-caption mt-4 px-1 text-text-muted">{t.documents.keptNote}</p>
+      )}
+      {uploading && library.data && isUploadShelf(shelf) && (
+        <UploadSheet
+          buildingId={buildingId}
+          library={library.data}
+          initial={shelf}
+          onClose={() => setUploading(false)}
         />
       )}
+      {removal.dialog}
     </AppLayout>
   );
 }
@@ -379,14 +421,16 @@ async function openFile(path: string): Promise<void> {
 function UploadSheet({
   buildingId,
   library,
+  initial = 'RULES',
   onClose,
 }: {
   buildingId: string;
   library: Library;
+  initial?: UploadShelf;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [shelf, setShelf] = useState<UploadShelf>('RULES');
+  const [shelf, setShelf] = useState<UploadShelf>(initial);
   const [condominiumId, setCondominiumId] = useState(library.managed[0]!.id);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -415,10 +459,7 @@ function UploadSheet({
         <Choice
           label={t.documents.shelf}
           value={shelf}
-          options={[
-            ['RULES', t.documents.shelves.RULES],
-            ['TECHNICAL', t.documents.shelves.TECHNICAL],
-          ]}
+          options={UPLOAD_SHELVES.map((key): [string, string] => [key, t.documents.shelves[key]])}
           onChange={(v) => setShelf(v as UploadShelf)}
         />
         {library.managed.length > 1 && (
@@ -438,9 +479,7 @@ function UploadSheet({
           required
         />
         <FilePicker label={t.documents.file} file={file} onChange={setFile} />
-        {save.isError && (
-          <FormMessage kind="error">{errorMessage(save.error)}</FormMessage>
-        )}
+        {save.isError && <FormMessage kind="error">{errorMessage(save.error)}</FormMessage>}
         <button
           type="submit"
           disabled={!file || title.trim().length < 2 || save.isPending}
@@ -594,6 +633,14 @@ function OfferActions({
       onClose();
     },
   });
+  const [confirming, setConfirming] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => removeOffer(offer.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: libraryKey(buildingId) });
+      onClose();
+    },
+  });
   return (
     <BottomSheet label={offer.company} onClose={onClose}>
       <h2 className="type-title-3 text-text">{offer.company}</h2>
@@ -630,10 +677,30 @@ function OfferActions({
             >
               {offer.chosen ? t.documents.offers.chooseSave : t.documents.offers.choose}
             </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="type-body-strong flex h-12 items-center justify-center gap-2 rounded-pill bg-danger-bg text-danger"
+            >
+              <Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />
+              {t.documents.offers.remove}
+            </button>
           </>
         )}
-        {(error || choose.isError) && (
-          <FormMessage kind="error">{error ?? errorMessage(choose.error)}</FormMessage>
+        {(error || choose.isError || remove.isError) && (
+          <FormMessage kind="error">
+            {error ?? errorMessage(choose.isError ? choose.error : remove.error)}
+          </FormMessage>
+        )}
+        {confirming && (
+          <ConfirmDialog
+            title={t.documents.offers.removeTitle}
+            text={t.documents.offers.removeText}
+            confirm={t.documents.remove}
+            busy={remove.isPending}
+            onConfirm={() => remove.mutate()}
+            onCancel={() => setConfirming(false)}
+          />
         )}
       </div>
     </BottomSheet>

@@ -32,7 +32,7 @@ test('a manager plans a meeting and drafts the protocol with the assistant', asy
   await page.goto(`${community}?tab=meetings`);
   await expect(page.getByText('Няма насрочено събрание')).toBeVisible();
   await page.getByRole('link', { name: 'Насрочи събрание' }).click();
-  await page.getByLabel('Дата').fill(date);
+  await page.getByLabel('Дата', { exact: true }).fill(date);
   await page.getByLabel('Място').fill('Фоайе, вход А');
   await page.getByRole('textbox', { name: 'Точка 1' }).fill('Ремонт на покрива');
   await page.getByRole('button', { name: 'Добави точка' }).click();

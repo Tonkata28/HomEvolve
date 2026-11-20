@@ -356,3 +356,7 @@ class RegisterUnitOut(CamelModel):
 
 class RegisterOut(CamelModel):
     units: list[RegisterUnitOut]
+
+
+class DeleteBuildingIn(CamelModel):
+    password: str = Field(min_length=1, max_length=128)

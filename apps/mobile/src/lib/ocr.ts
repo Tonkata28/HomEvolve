@@ -101,7 +101,13 @@ function linesFromPdfItems(items: PdfTextItem[]): string {
 async function recognize(images: (File | HTMLCanvasElement)[], onProgress: (p: OcrProgress) => void): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   let done = 0;
+  // Everything comes from the app itself (vite.config.ts copies it), never from a CDN.
+  const base = `${import.meta.env.BASE_URL}ocr`;
   const worker = await createWorker(['bul', 'eng'], undefined, {
+    workerPath: `${base}/worker.min.js`,
+    corePath: base,
+    langPath: `${base}/lang`,
+    gzip: false,
     logger: (message) => {
       if (message.status === 'recognizing text') {
         const percent = ((done + message.progress) / images.length) * 100;

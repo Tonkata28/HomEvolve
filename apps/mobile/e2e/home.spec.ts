@@ -69,7 +69,11 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
     'aria-selected',
     'true',
   );
-  await expect(page.getByText('Ап. 7, Вход А · собственик')).toBeVisible();
+  // The personal dashboard keeps the design's layout even with nothing to show (Figma 714:2995).
+  await expect(page.getByRole('region', { name: /За плащане ·/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Няма активна анкета' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Подай сигнал' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'home-personal');
 
@@ -106,7 +110,7 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await page.getByRole('button', { name: 'Изход' }).click();
   await signIn(page, newcomer.email, PASSWORD);
   await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
-  await expect(page.getByText('Ап. 9, Вход Б · собственик')).toBeVisible();
+  await expect(page.getByRole('region', { name: /За плащане ·/ })).toBeVisible();
   // Not a manager: no tabs and no "Управление" in "Още".
   await expect(page.getByRole('tab')).toHaveCount(0);
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
@@ -116,6 +120,11 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await page.getByRole('button', { name: 'Защо заявката ми чака одобрение?' }).click();
   await expect(page.getByText('Кодът само намира сградата.')).toBeVisible();
   await shot(page, 'help');
+
+  // Apartment 9 is in "Сграда → Моите обекти" (it is not a card on Home, as in the design).
+  await page.getByRole('button', { name: 'Назад' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Сграда' }).click();
+  await expect(page.getByRole('link', { name: /Апартамент 9/ })).toBeVisible();
 });
 
 test('the personal home shows what is due, the open poll, meetings and my signals', async ({

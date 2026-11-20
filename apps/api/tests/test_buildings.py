@@ -272,3 +272,88 @@ def test_a_different_name_is_shown_and_added_as_a_co_owner(client, db, world):
     client.post(f"/api/join-requests/{request['id']}/approve", headers=as_(world, "manager_a"))
     db.expire_all()
     assert db.query(Ownership).filter_by(unit_id=world["units"]["A1"], ended_at=None).count() == 2
+
+
+# ── deleting a building ──
+
+
+def test_a_manager_of_one_entrance_cannot_delete_the_whole_building(client, world):
+    path = "/api/buildings/{}".format(
+        client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()["buildings"][0]["id"]
+    )
+    body = {"password": "HomEvolve-Demo-2026"}
+    assert client.request("DELETE", path, headers=as_(world, "manager_a"), json=body).status_code == 403
+    assert client.request("DELETE", path, headers=as_(world, "owner"), json=body).status_code == 403
+    assert client.request("DELETE", path, headers=as_(world, "stranger"), json=body).status_code == 404
+
+
+def test_the_manager_deletes_a_building_and_everybody_loses_it_but_the_money_stays(client, db, monkeypatch):
+    from datetime import timedelta
+
+    from sqlalchemy import func, select
+
+    from app.auth.models import User
+    from app.buildings.models import Building, Condominium, Membership, Ownership
+    from app.finance.charges import generate_current_month, this_month
+    from app.finance.models import Charge, JournalEntry
+    from app.seed import seed, seed_finance
+
+    seed(db)
+    seed_finance(db)
+    izgrev = db.scalar(select(Building).where(Building.name == "Блок „Изгрев“"))
+    maria = db.scalar(select(User).where(User.email == "upravitel@example.com"))
+    georgi = db.scalar(select(User).where(User.email == "sobstvenik@example.com"))
+    manager, owner = (
+        bearer(sessions.create_session(db, maria, None).access_token),
+        bearer(sessions.create_session(db, georgi, None).access_token),
+    )
+    journal = db.scalar(select(func.count()).select_from(JournalEntry))
+    path = f"/api/buildings/{izgrev.id}"
+
+    wrong = client.request("DELETE", path, headers=manager, json={"password": "wrong-password"})
+    assert wrong.status_code == 401
+    assert (
+        client.request("DELETE", path, headers=manager, json={"password": "HomEvolve-Demo-2026"}).status_code
+        == 204
+    )
+
+    # Gone for everybody: the list, the start screen, the join code.
+    for headers in (manager, owner):
+        names = [b["name"] for b in client.get("/api/my-buildings", headers=headers).json()["buildings"]]
+        assert "Блок „Изгрев“" not in names
+        assert client.get(f"{path}/home", headers=headers).status_code == 404
+    assert client.post("/api/join/lookup", headers=owner, json={"code": "IZGREV55"}).status_code == 404
+    # The owner is told; the manager who did it is not.
+    bell = client.get("/api/notifications", headers=owner).json()["items"]
+    assert [n["params"]["buildingName"] for n in bell if n["kind"] == "BUILDING_DELETED"] == ["Блок „Изгрев“"]
+
+    # History stays, ended now; the journal is untouched; nothing new is charged.
+    db.expire_all()
+    assert db.get(Building, izgrev.id).deleted_at is not None
+    condos = list(db.scalars(select(Condominium.id).where(Condominium.building_id == izgrev.id)))
+    assert not db.scalar(
+        select(func.count())
+        .select_from(Membership)
+        .where(Membership.condominium_id.in_(condos), Membership.ended_at.is_(None))
+    )
+    assert (
+        db.scalar(
+            select(func.count())
+            .select_from(Ownership)
+            .where(
+                Ownership.ended_at.is_(None),
+                Ownership.unit_id.in_(select(Charge.unit_id).where(Charge.condominium_id.in_(condos))),
+            )
+        )
+        == 0
+    )
+    assert db.scalar(select(func.count()).select_from(JournalEntry)) == journal
+    # Start-up charging for next month: other buildings get charges, the deleted one does not.
+    from app.finance import charges
+
+    upcoming = (this_month() + timedelta(days=32)).replace(day=1)
+    monkeypatch.setattr(charges, "this_month", lambda: upcoming)
+    generate_current_month(db)
+    future = select(func.count()).select_from(Charge).where(Charge.period == upcoming)
+    assert db.scalar(future) > 0
+    assert db.scalar(future.where(Charge.condominium_id.in_(condos))) == 0

@@ -43,14 +43,21 @@ def library(db: DbSession, user: User, building_id: uuid.UUID) -> LibraryOut:
     condos = _member_condominiums(db, user, building_id)
     items = {shelf: _shelf(db, user, building_id, condos, shelf) for shelf in SHELVES if shelf != "OFFERS"}
     offers = db.scalars(
-        select(Offer).join(OfferTopic).where(OfferTopic.condominium_id.in_([c.id for c in condos]))
+        select(Offer)
+        .join(OfferTopic)
+        .where(OfferTopic.condominium_id.in_([c.id for c in condos]), Offer.removed_at.is_(None))
     ).all()
     shelves = [
         ShelfOut(key=shelf, count=len(offers) if shelf == "OFFERS" else len(items[shelf]))
         for shelf in SHELVES
     ]
-    # "Последно добавени": what the management put up, not the receipts or old protocols.
-    uploaded = items["RULES"] + items["TECHNICAL"] + items["FINANCE"]
+    # "Последно добавени": what the management put up, not receipts or protocols made in the app.
+    uploaded = [
+        i
+        for shelf in ("PROTOCOLS", "FINANCE", "RULES", "TECHNICAL")
+        for i in items[shelf]
+        if i.meeting_id is None
+    ]
     uploaded += [
         ItemOut(
             id=o.id,
@@ -106,7 +113,7 @@ def topics(db: DbSession, user: User, building_id: uuid.UUID) -> list[TopicOut]:
     condos = _member_condominiums(db, user, building_id)
     found = db.scalars(
         select(OfferTopic)
-        .where(OfferTopic.condominium_id.in_([c.id for c in condos]))
+        .where(OfferTopic.condominium_id.in_([c.id for c in condos]), OfferTopic.removed_at.is_(None))
         .order_by(OfferTopic.created_at.desc())
     ).all()
     out = [_topic_out(db, user, t) for t in found]
@@ -150,9 +157,7 @@ def add_offer(db: DbSession, user: User, topic_id: uuid.UUID, data: OfferIn) -> 
 
 def choose(db: DbSession, user: User, offer_id: uuid.UUID, data: ChooseIn) -> TopicOut:
     """Records the offer the general meeting chose. Choosing again moves the mark."""
-    offer = db.get(Offer, offer_id)
-    if offer is None:
-        raise _not_found()
+    offer = _offer(db, offer_id)
     topic = _topic(db, user, offer.topic_id)
     _require_manager(db, user, topic.condominium_id)
     db.execute(update(Offer).where(Offer.topic_id == topic.id).values(chosen_at=None, chosen_note=None))
@@ -164,24 +169,54 @@ def choose(db: DbSession, user: User, offer_id: uuid.UUID, data: ChooseIn) -> To
     return _topic_out(db, user, topic)
 
 
+def remove_offer(db: DbSession, user: User, offer_id: uuid.UUID) -> None:
+    """Takes an offer down. A repair job left without offers goes with it."""
+    offer = _offer(db, offer_id)
+    topic = _topic(db, user, offer.topic_id)
+    _require_manager(db, user, topic.condominium_id)
+    now = utcnow()
+    offer.removed_at = now
+    offer.chosen_at = None
+    db.flush()
+    db.refresh(topic)
+    if not topic.offers:
+        topic.removed_at = now
+    db.commit()
+
+
 # ── helpers ──
+
+
+def _offer(db: DbSession, offer_id: uuid.UUID) -> Offer:
+    offer = db.get(Offer, offer_id)
+    if offer is None or offer.removed_at is not None:
+        raise _not_found()
+    return offer
 
 
 def _shelf(
     db: DbSession, user: User, building_id: uuid.UUID, condos: list[Condominium], key: Shelf
 ) -> list[ItemOut]:
     ids = [c.id for c in condos]
-    if key in ("RULES", "TECHNICAL"):
-        items = db.scalars(
-            select(LibraryItem)
-            .where(
+    if key == "MINE":
+        return _my_receipts(db, user, ids)
+    uploaded = [
+        _item_out(i, can_remove=access.is_manager(db, user, i.condominium_id))
+        for i in db.scalars(
+            select(LibraryItem).where(
                 LibraryItem.condominium_id.in_(ids),
                 LibraryItem.category == LibraryCategory(key),
                 LibraryItem.removed_at.is_(None),
             )
-            .order_by(LibraryItem.created_at.desc())
-        ).all()
-        return [_item_out(i, can_remove=access.is_manager(db, user, i.condominium_id)) for i in items]
+        )
+    ]
+    # Protocols and invoices also come from Meetings and the cash book. Those are official
+    # records (the cash book cannot change at all), so they are listed but never removed here.
+    kept = _kept_elsewhere(db, ids, key)
+    return sorted(uploaded + kept, key=lambda i: i.created_at, reverse=True)
+
+
+def _kept_elsewhere(db: DbSession, ids: list[uuid.UUID], key: Shelf) -> list[ItemOut]:
     if key == "PROTOCOLS":
         meetings = db.scalars(
             select(Meeting)
@@ -222,7 +257,11 @@ def _shelf(
             )
             for e in expenses
         ]
-    # MINE: the cash receipts of the apartments I own or live in.
+    return []
+
+
+def _my_receipts(db: DbSession, user: User, ids: list[uuid.UUID]) -> list[ItemOut]:
+    """The cash receipts of the apartments I own or live in."""
     mine = set()
     for table in (Ownership, Occupancy):
         mine.update(
@@ -271,7 +310,7 @@ def _label(condominium: Condominium) -> str:
 
 def _topic(db: DbSession, user: User, topic_id: uuid.UUID) -> OfferTopic:
     topic = db.get(OfferTopic, topic_id)
-    if topic is None or not access.is_member(db, user, topic.condominium_id):
+    if topic is None or topic.removed_at is not None or not access.is_member(db, user, topic.condominium_id):
         raise _not_found()
     return topic
 

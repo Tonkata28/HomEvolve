@@ -67,3 +67,8 @@ def add_offer(topic_id: uuid.UUID, body: OfferIn, user: CurrentUser, db: Db) -> 
 @router.post("/offers/{offer_id}/choose")
 def choose(offer_id: uuid.UUID, body: ChooseIn, user: CurrentUser, db: Db) -> TopicOut:
     return service.choose(db, user, offer_id, body)
+
+
+@router.delete("/offers/{offer_id}", status_code=204)
+def remove_offer(offer_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
+    service.remove_offer(db, user, offer_id)

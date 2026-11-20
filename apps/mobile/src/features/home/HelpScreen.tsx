@@ -44,7 +44,12 @@ export function HelpScreen() {
         <li>
           <Link to="/terms" className="flex items-center gap-3 py-4">
             <span className="type-body min-w-0 flex-1 text-text">{t.help.terms}</span>
-            <ChevronRight size={18} strokeWidth={2} className="text-text-muted" aria-hidden="true" />
+            <ChevronRight
+              size={18}
+              strokeWidth={2}
+              className="text-text-muted"
+              aria-hidden="true"
+            />
           </Link>
         </li>
         <li className="flex items-center gap-3 py-4">
