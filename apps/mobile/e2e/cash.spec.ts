@@ -41,19 +41,32 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Разписката е записана' })).toBeVisible();
   await expect(page.getByText('№ 000001')).toBeVisible();
   await shot(page, 'receipt');
+  // The receipt is a PDF document now, not a text message. Without a share sheet it opens.
+  const opened = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Сподели разписката (PDF)' }).click();
+  expect((await opened).url()).toMatch(/^blob:/);
   await page.getByRole('button', { name: 'Към касовата книга' }).click();
   await expect(page.getByText('5,00 €').first()).toBeVisible();
 
   // An expense without a document (AT14).
   await page.getByRole('link', { name: 'Разход' }).click();
   await page.getByLabel('Сума').fill('35');
-  await page.getByLabel('Доставчик или майстор').fill('Георги Колев · ел. техник');
+  // The craftsman's name is optional without a document: left empty here.
   await page.getByText('Нямам документ').click();
+  await expect(page.getByLabel('Име на майстора (по избор)')).toHaveValue('');
   await page.getByLabel('Причина').fill('Майстор без бележка');
   await page.getByLabel('Телефон на майстора').fill('0888123456');
   await page.getByLabel('Описание').fill('Смяна на ключ в мазето');
   await shot(page, 'cash-expense-no-document');
   await page.getByRole('button', { name: 'Запиши разхода' }).click();
+  // Only 5,00 € are in the box: a warning, then the manager goes ahead knowingly.
+  await expect(
+    page.getByText(
+      'В касата има 5,00 €, а разходът е 35,00 €. След него наличността ще е −30,00 €.',
+    ),
+  ).toBeVisible();
+  await shot(page, 'low-cash-warning');
+  await page.getByRole('button', { name: 'Запиши въпреки това' }).click();
   await expect(page.getByText('Майстор без бележка')).toBeVisible();
   await expect(page.getByText('Не е оспорван · записът не е променян')).toBeVisible();
   await shot(page, 'expense-detail');
@@ -62,7 +75,7 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   for (const attempt of [1, 2]) {
     await page.goto(`${base}/cash/expense?condominium=${fresh.condominiumId}`);
     await page.getByLabel('Сума').fill('120');
-    await page.getByLabel('Доставчик или майстор').fill('Електро Сервиз ЕООД');
+    await page.getByLabel('Доставчик', { exact: true }).fill('Електро Сервиз ЕООД');
     await page.getByLabel('ЕИК').fill('204581337');
     await page.getByLabel('№ на документа').fill(`418${attempt}`);
     await page.getByLabel('Фактура или бележка').setInputFiles({
@@ -78,6 +91,9 @@ test('a manager keeps the cash book', async ({ page, request }) => {
       await shot(page, 'duplicate-warning');
       await page.getByRole('button', { name: 'Запиши въпреки това' }).click();
     }
+    // The box is below zero already: each of these asks once more.
+    await expect(page.getByText(/^В касата има/)).toBeVisible();
+    await page.getByRole('button', { name: 'Запиши въпреки това' }).click();
     await expect(page.getByRole('button', { name: 'Отвори документа' })).toBeVisible();
   }
 

@@ -452,8 +452,9 @@ function CashCard({ to, balance, awaiting }: { to: string; balance: number; awai
   const [path, query] = to.split('?');
   return (
     <section className="rounded-xl bg-surface p-3.5">
-      <div className="flex items-center gap-3">
-        <Link to={to} className="flex min-w-0 flex-1 items-center gap-3">
+      {/* On a narrow phone the two buttons move under the balance instead of squeezing it. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to={to} className="flex min-w-max flex-1 items-center gap-3">
           <span
             className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
             aria-hidden="true"
@@ -461,24 +462,30 @@ function CashCard({ to, balance, awaiting }: { to: string; balance: number; awai
             <Banknote size={22} strokeWidth={1.7} />
           </span>
           <span className="min-w-0">
-            <span className="type-caption block text-text-muted">{t.cash.card}</span>
-            <span className="type-body-strong block text-text">{euro(balance)}</span>
+            <span className="type-caption block whitespace-nowrap text-text-muted">
+              {t.cash.card}
+            </span>
+            <span className="type-body-strong block whitespace-nowrap text-text">
+              {euro(balance)}
+            </span>
           </span>
         </Link>
-        <Link
-          to={`${path}/income?${query}`}
-          className="type-caption-strong flex h-9 items-center gap-1 rounded-pill bg-action-soft px-3 text-action"
-        >
-          <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
-          {t.cash.income}
-        </Link>
-        <Link
-          to={`${path}/expense?${query}`}
-          className="type-caption-strong flex h-9 items-center gap-1 rounded-pill bg-action-soft px-3 text-action"
-        >
-          <Minus size={15} strokeWidth={2.4} aria-hidden="true" />
-          {t.cash.expense}
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            to={`${path}/income?${query}`}
+            className="type-caption-strong flex h-9 items-center gap-1 rounded-pill bg-action-soft px-3 text-action"
+          >
+            <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+            {t.cash.income}
+          </Link>
+          <Link
+            to={`${path}/expense?${query}`}
+            className="type-caption-strong flex h-9 items-center gap-1 rounded-pill bg-action-soft px-3 text-action"
+          >
+            <Minus size={15} strokeWidth={2.4} aria-hidden="true" />
+            {t.cash.expense}
+          </Link>
+        </div>
       </div>
       {awaiting > 0 && (
         <p className="type-caption mt-2 text-warning">{t.cash.awaitingCount(awaiting)}</p>

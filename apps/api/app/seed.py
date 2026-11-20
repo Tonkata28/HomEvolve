@@ -246,6 +246,7 @@ def seed_cash(db: DbSession) -> bool:
     ]
     if owed:
         cash.record_income(db, maria, izgrev.id, IncomeIn(unit_id=unit.id, charge_ids=owed))
+    _cover_cash(db, maria, izgrev, 5900)  # enough for the two expenses below
     invoice = cash.upload_document(
         db,
         maria,
@@ -294,6 +295,45 @@ def seed_cash(db: DbSession) -> bool:
     if georgi is not None:
         cash.set_controller(db, maria, izgrev.id, ControllerIn(person_id=georgi.id))
     return True
+
+
+def _cover_cash(db: DbSession, manager: User, condominium: Condominium, needed_cents: int) -> bool:
+    """Takes last months' fees in cash from apartments whose owners have no account, until the cash
+    box holds `needed_cents`. Returns True if anything was recorded. Safe to run again."""
+    from app.buildings.access import unit_has_registered_owner
+    from app.cash import service as cash
+    from app.cash.schemas import IncomeIn
+    from app.finance.payments import paid_by_charge
+
+    recorded = False
+    for unit in units_of(db, condominium.id):
+        if cash.cash_balance(db, condominium.id) >= needed_cents:
+            break
+        if unit_has_registered_owner(db, unit.id):
+            continue  # registered owners pay for themselves in the demo
+        charges = [
+            c for c in db.scalars(select(Charge).where(Charge.unit_id == unit.id)) if c.period < this_month()
+        ]
+        paid = paid_by_charge(db, [c.id for c in charges])
+        owed = [c.id for c in charges if c.amount_cents > paid.get(c.id, 0)]
+        if owed:
+            cash.record_income(db, manager, condominium.id, IncomeIn(unit_id=unit.id, charge_ids=owed))
+            recorded = True
+    return recorded
+
+
+def seed_cash_balance(db: DbSession) -> bool:
+    """An older demo database could hold more cash expenses than income (the cash book of „Изгрев“
+    was below zero). Brings it back above zero; does nothing when it already is."""
+    izgrev = db.scalar(select(Condominium).where(Condominium.join_code == "IZGREV55"))
+    maria = db.scalar(select(User).where(User.email == "upravitel@example.com"))
+    if izgrev is None or maria is None:
+        return False
+    from app.cash import service as cash
+
+    if cash.cash_balance(db, izgrev.id) >= 0:
+        return False
+    return _cover_cash(db, maria, izgrev, 0)
 
 
 def seed_community(db: DbSession) -> bool:
@@ -584,6 +624,7 @@ def main() -> None:
         created = seed(db)
         fees = seed_finance(db)
         cash = seed_cash(db)
+        cash_fixed = seed_cash_balance(db)
         community = seed_community(db)
         devices = seed_access(db)
         library = seed_library(db)
@@ -592,6 +633,8 @@ def main() -> None:
         print("Demo fees created.")
     if cash:
         print("Demo cash book created.")
+    if cash_fixed:
+        print("Demo cash book brought back above zero.")
     if community:
         print("Demo community created.")
     if devices:

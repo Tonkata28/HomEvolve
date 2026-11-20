@@ -10,7 +10,6 @@ import { TextField } from '../../components/TextField';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
-import { shareOrCopy } from '../buildings/create/create-api';
 import {
   BookEntry,
   cashKey,
@@ -23,6 +22,7 @@ import {
   recordExpense,
   recordIncome,
   reverseRecord,
+  shareReceiptPdf,
   uploadDocument,
 } from './cash-api';
 import { CATEGORIES, dayMonth, euro, FeeCategory, financeKey, parseEuro } from './finance-api';
@@ -356,17 +356,12 @@ export function ReceiptScreen() {
   const date = new Date(receipt.createdAt);
   const when = `${date.toLocaleDateString('bg-BG')}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
   async function share() {
-    const result = await shareOrCopy(
-      t.cash.shareText(
-        number,
-        receipt!.unitLabel,
-        euro(receipt!.amountCents),
-        receipt!.covers,
-        receipt!.receivedBy,
-        when,
-      ),
-    );
-    if (result === 'copied') setNotice(t.cash.copied);
+    setNotice(null);
+    try {
+      await shareReceiptPdf(receipt!.id, receipt!.number);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
   }
 
   return (
@@ -414,7 +409,7 @@ export function ReceiptScreen() {
         )}
         {notice && (
           <div className="mt-3">
-            <FormMessage kind="success">{notice}</FormMessage>
+            <FormMessage kind="error">{notice}</FormMessage>
           </div>
         )}
         {reverse.isError && (
@@ -487,7 +482,11 @@ export function CashExpenseScreen() {
   });
   const [document, setDocument] = useState<DocumentInfo | null>(null);
   const [checked, setChecked] = useState(false);
-  const [duplicate, setDuplicate] = useState<string | null>(null);
+  // A warning the manager may confirm: the same invoice again, or more than the cash box holds.
+  const [warning, setWarning] = useState<{ kind: 'duplicate' | 'lowCash'; text: string } | null>(
+    null,
+  );
+  const [confirmed, setConfirmed] = useState({ duplicate: false, lowCash: false });
   const fileInput = useRef<HTMLInputElement>(null);
   const cents = parseEuro(form.amount);
   const set =
@@ -499,12 +498,13 @@ export function CashExpenseScreen() {
     onSuccess: setDocument,
   });
   const save = useMutation({
-    mutationFn: (confirmDuplicate: boolean) =>
+    mutationFn: (confirm: { duplicate: boolean; lowCash: boolean }) =>
       recordExpense(condominiumId, {
         amountCents: cents!,
         spentOn: form.spentOn,
         category: form.category,
-        supplier: form.supplier,
+        // Without a document the craftsman's name is optional.
+        supplier: form.supplier.trim() || null,
         eik: form.noDocument ? null : form.eik || null,
         documentNo: form.noDocument ? null : form.documentNo || null,
         documentId: form.noDocument ? null : (document?.id ?? null),
@@ -513,7 +513,8 @@ export function CashExpenseScreen() {
         noDocumentReason: form.noDocument ? form.reason : null,
         craftsmanPhone: form.noDocument ? form.phone : null,
         assemblyDecision: form.category === 'REPAIR_FUND' ? form.assembly : null,
-        confirmDuplicate,
+        confirmDuplicate: confirm.duplicate,
+        confirmLowCash: confirm.lowCash,
       }),
     onSuccess: (expense) => {
       queryClient.invalidateQueries({ queryKey: financeKey(buildingId) });
@@ -521,7 +522,9 @@ export function CashExpenseScreen() {
     },
     onError: (error) => {
       if (error instanceof ApiRequestError && error.code === 'DUPLICATE_DOCUMENT') {
-        setDuplicate(error.fields._ ?? t.errors.DUPLICATE_DOCUMENT);
+        setWarning({ kind: 'duplicate', text: error.fields._ ?? t.errors.DUPLICATE_DOCUMENT });
+      } else if (error instanceof ApiRequestError && error.code === 'LOW_CASH') {
+        setWarning({ kind: 'lowCash', text: error.fields._ ?? t.errors.LOW_CASH });
       }
     },
   });
@@ -530,7 +533,7 @@ export function CashExpenseScreen() {
   const valid =
     cents !== null &&
     cents > 0 &&
-    form.supplier.trim().length >= 2 &&
+    (form.noDocument || form.supplier.trim().length >= 2) &&
     form.description.trim().length >= 2 &&
     (form.noDocument ? form.reason.trim() && form.phone.trim() : document) &&
     (form.category !== 'REPAIR_FUND' || form.assembly.trim());
@@ -538,8 +541,11 @@ export function CashExpenseScreen() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    setDuplicate(null);
-    if (valid) save.mutate(false);
+    // A new attempt (maybe with a changed amount) asks again; earlier confirmations do not carry over.
+    const fresh = { duplicate: false, lowCash: false };
+    setWarning(null);
+    setConfirmed(fresh);
+    if (valid) save.mutate(fresh);
   }
 
   return (
@@ -590,10 +596,10 @@ export function CashExpenseScreen() {
           />
         )}
         <TextField
-          label={t.cash.supplier}
+          label={form.noDocument ? t.cash.craftsman : t.cash.supplier}
           value={form.supplier}
           onChange={set('supplier')}
-          error={missing(form.supplier)}
+          error={form.noDocument ? undefined : missing(form.supplier)}
         />
         {!form.noDocument && (
           <div className="grid grid-cols-2 gap-3">
@@ -699,10 +705,19 @@ export function CashExpenseScreen() {
           error={missing(form.description)}
         />
         <p className="type-caption px-1 text-text-muted">{t.cash.visibleNote}</p>
-        {duplicate ? (
+        {warning ? (
           <div className="flex flex-col gap-3 rounded-xl bg-warning-bg p-4">
-            <p className="type-body text-warning">{duplicate}</p>
-            <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate(true)}>
+            <p className="type-body text-warning">{warning.text}</p>
+            <Button
+              variant="secondary"
+              loading={save.isPending}
+              onClick={() => {
+                const next = { ...confirmed, [warning.kind]: true };
+                setConfirmed(next);
+                setWarning(null);
+                save.mutate(next);
+              }}
+            >
               {t.cash.duplicateConfirm}
             </Button>
           </div>

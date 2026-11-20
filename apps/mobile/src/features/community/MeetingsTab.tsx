@@ -139,7 +139,8 @@ function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: s
       )}
       {meeting.canIntend && (
         <>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
+          {/* One under the other on the narrowest phones, so neither label breaks in two. */}
+          <div className="mt-4 grid grid-cols-1 gap-2.5 min-[390px]:grid-cols-2">
             <button
               type="button"
               aria-pressed={meeting.myIntention === true}

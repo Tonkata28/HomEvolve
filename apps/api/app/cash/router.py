@@ -70,6 +70,16 @@ def record_income(condominium_id: uuid.UUID, body: IncomeIn, user: CurrentUser, 
     return service.record_income(db, user, condominium_id, body)
 
 
+@router.get("/cash/receipts/{receipt_id}/receipt.pdf")
+def receipt_pdf(receipt_id: uuid.UUID, user: CurrentUser, db: Db) -> Response:
+    content, name = service.receipt_pdf(db, user, receipt_id)
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "private, no-store"},
+    )
+
+
 @router.get("/cash/receipts/{receipt_id}")
 def receipt(receipt_id: uuid.UUID, user: CurrentUser, db: Db) -> ReceiptOut:
     return service.get_receipt(db, user, receipt_id)
