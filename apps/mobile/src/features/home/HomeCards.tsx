@@ -103,6 +103,14 @@ function PollCard({ buildingId }: { buildingId: string }) {
   const open = (polls.data ?? []).filter((p) => !p.closed);
   const poll: Poll | undefined = open.find((p) => p.canVote && p.myOptionId === null) ?? open[0];
 
+  if (polls.isPending) {
+    // Not "Няма активна анкета" before the answer arrives: that would be a false statement.
+    return (
+      <section className={`${CARD} flex flex-col`}>
+        <p className="type-caption text-text-muted">{t.common.loading}</p>
+      </section>
+    );
+  }
   if (!poll) {
     return (
       <section className={`${CARD} flex flex-col`}>
@@ -227,7 +235,11 @@ export function MySignalsCard({ buildingId }: { buildingId: string }) {
         <div>
           <h2 className="type-title-3 text-action">{t.home.mySignals}</h2>
           <p className="type-caption text-text-muted">
-            {mine.length ? t.home.activeSignals(mine.length) : t.home.noSignals}
+            {issues.isPending
+              ? t.common.loading
+              : mine.length
+                ? t.home.activeSignals(mine.length)
+                : t.home.noSignals}
           </p>
         </div>
       </div>
