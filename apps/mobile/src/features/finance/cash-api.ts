@@ -64,7 +64,7 @@ export interface Expense {
   amountCents: number;
   spentOn: string;
   category: FeeCategory;
-  supplier: string;
+  supplier: string | null;
   eik: string | null;
   documentNo: string | null;
   document: DocumentInfo | null;
@@ -86,7 +86,8 @@ export interface Expense {
 
 export interface ExpenseRow {
   id: string;
-  supplier: string;
+  supplier: string | null;
+  description: string;
   category: FeeCategory;
   amountCents: number;
   spentOn: string;
@@ -100,7 +101,7 @@ export interface ExpenseInput {
   amountCents: number;
   spentOn: string;
   category: FeeCategory;
-  supplier: string;
+  supplier: string | null;
   eik: string | null;
   documentNo: string | null;
   documentId: string | null;
@@ -189,6 +190,26 @@ export async function uploadDocument(condominiumId: string, file: File): Promise
 }
 
 /** Opens an uploaded invoice in a new tab (or the phone's viewer). */
+/**
+ * Shares the receipt as a PDF file (Viber, e-mail, saving) where the phone can share files;
+ * otherwise opens it, from where it is saved or printed.
+ */
+export async function shareReceiptPdf(receiptId: string, number: number): Promise<void> {
+  const blob = await apiFile(`/cash/receipts/${receiptId}/receipt.pdf`);
+  const file = new File([blob], `razpiska-${String(number).padStart(6, '0')}.pdf`, {
+    type: 'application/pdf',
+  });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+      return;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return; // closed the sheet
+    }
+  }
+  window.open(URL.createObjectURL(file), '_blank');
+}
+
 export async function openDocument(documentId: string): Promise<void> {
   const file = await apiFile(`/documents/${documentId}`);
   window.open(URL.createObjectURL(file), '_blank');

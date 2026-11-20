@@ -10,7 +10,6 @@ import { TextField } from '../../components/TextField';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
-import { shareOrCopy } from '../buildings/create/create-api';
 import {
   BookEntry,
   cashKey,
@@ -23,6 +22,7 @@ import {
   recordExpense,
   recordIncome,
   reverseRecord,
+  shareReceiptPdf,
   uploadDocument,
 } from './cash-api';
 import { CATEGORIES, dayMonth, euro, FeeCategory, financeKey, parseEuro } from './finance-api';
@@ -356,17 +356,12 @@ export function ReceiptScreen() {
   const date = new Date(receipt.createdAt);
   const when = `${date.toLocaleDateString('bg-BG')}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
   async function share() {
-    const result = await shareOrCopy(
-      t.cash.shareText(
-        number,
-        receipt!.unitLabel,
-        euro(receipt!.amountCents),
-        receipt!.covers,
-        receipt!.receivedBy,
-        when,
-      ),
-    );
-    if (result === 'copied') setNotice(t.cash.copied);
+    setNotice(null);
+    try {
+      await shareReceiptPdf(receipt!.id, receipt!.number);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
   }
 
   return (
@@ -414,7 +409,7 @@ export function ReceiptScreen() {
         )}
         {notice && (
           <div className="mt-3">
-            <FormMessage kind="success">{notice}</FormMessage>
+            <FormMessage kind="error">{notice}</FormMessage>
           </div>
         )}
         {reverse.isError && (
@@ -504,7 +499,8 @@ export function CashExpenseScreen() {
         amountCents: cents!,
         spentOn: form.spentOn,
         category: form.category,
-        supplier: form.supplier,
+        // Without a document the craftsman's name is optional.
+        supplier: form.supplier.trim() || null,
         eik: form.noDocument ? null : form.eik || null,
         documentNo: form.noDocument ? null : form.documentNo || null,
         documentId: form.noDocument ? null : (document?.id ?? null),
@@ -530,7 +526,7 @@ export function CashExpenseScreen() {
   const valid =
     cents !== null &&
     cents > 0 &&
-    form.supplier.trim().length >= 2 &&
+    (form.noDocument || form.supplier.trim().length >= 2) &&
     form.description.trim().length >= 2 &&
     (form.noDocument ? form.reason.trim() && form.phone.trim() : document) &&
     (form.category !== 'REPAIR_FUND' || form.assembly.trim());
@@ -590,10 +586,10 @@ export function CashExpenseScreen() {
           />
         )}
         <TextField
-          label={t.cash.supplier}
+          label={form.noDocument ? t.cash.craftsman : t.cash.supplier}
           value={form.supplier}
           onChange={set('supplier')}
-          error={missing(form.supplier)}
+          error={form.noDocument ? undefined : missing(form.supplier)}
         />
         {!form.noDocument && (
           <div className="grid grid-cols-2 gap-3">

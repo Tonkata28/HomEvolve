@@ -198,6 +198,52 @@ def get_receipt(db: DbSession, user: User, receipt_id: uuid.UUID) -> ReceiptOut:
     return _receipt_out(db, receipt)
 
 
+def receipt_pdf(db: DbSession, user: User, receipt_id: uuid.UUID) -> tuple[bytes, str]:
+    """The receipt as a PDF to keep, print or send; the same people may see it as the screen."""
+    from app.meetings.documents import Line, local, long_date, to_pdf  # the shared PDF writer
+
+    out = get_receipt(db, user, receipt_id)  # checks the rights
+    condominium = db.get(Condominium, out.condominium_id)
+    building = condominium.building
+    moment = local(out.created_at.replace(tzinfo=None))
+    number = f"№ {out.number:06d}"
+    payer = out.payer_name or "не е въведен"
+    lines = [
+        Line(f"Разписка {number}", "title"),
+        Line(f"{building.name} · {building.address}, {building.city}", "subtitle"),
+        Line("Плащане в брой към етажната собственост", "subtitle"),
+    ]
+    if out.reversed:
+        lines.append(Line("СТОРНИРАНА: тази разписка е отменена и не доказва плащане.", "heading"))
+    lines += [
+        Line("Обект", "heading"),
+        Line(out.unit_label),
+        Line("Платил", "heading"),
+        Line(payer),
+        Line("За", "heading"),
+        Line(out.covers),
+        Line("Сума", "heading"),
+        Line(f"{_money(out.amount_cents)} в брой"),
+        Line("Получил", "heading"),
+        Line(f"{out.received_by}, {long_date(out.created_at.replace(tzinfo=None))}, {moment:%H:%M} ч."),
+        Line(
+            "Разписката доказва, че парите са предадени на етажната собственост. Тя не е фактура "
+            "или касов бон. Номерата са поредни и без пропуски; същият запис е в касовата книга в HomEvolve.",
+            "note",
+        ),
+        Line(
+            "Получил: ............................          Платил: ............................", "signature"
+        ),
+    ]
+    return to_pdf(lines, f"Разписка {number}"), f"razpiska-{out.number:06d}.pdf"
+
+
+def _money(cents: int) -> str:
+    """4835 → "48,35 €", as in the app."""
+    whole, rest = divmod(cents, 100)
+    return f"{whole:,}".replace(",", " ") + f",{rest:02d} €"
+
+
 # --- Expenses -----------------------------------------------------------------------------------
 
 
@@ -210,6 +256,9 @@ def record_expense(db: DbSession, user: User, condominium_id: uuid.UUID, data: E
             raise _invalid("craftsmanPhone", "Въведи телефона на майстора")
         document = None
     else:
+        # With an invoice the supplier is the company on it: the first thing owners see in the book.
+        if len((data.supplier or "").strip()) < 2:
+            raise _invalid("supplier", "Въведи доставчика")
         document = db.get(Document, data.document_id) if data.document_id else None
         if document is None or document.condominium_id != condominium_id:
             raise _invalid("documentId", "Качи фактурата или бележката")
@@ -223,7 +272,7 @@ def record_expense(db: DbSession, user: User, condominium_id: uuid.UUID, data: E
         amount_cents=data.amount_cents,
         spent_on=data.spent_on,
         category=data.category,
-        supplier=data.supplier.strip(),
+        supplier=_blank(data.supplier),
         eik=_blank(data.eik),
         document_no=None if data.no_document else _blank(data.document_no),
         document_id=document.id if document else None,
@@ -365,7 +414,7 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
                 kind="EXPENSE",
                 id=e.id,
                 target_id=None,
-                title=e.supplier,
+                title=e.supplier or e.description,
                 detail=f"{detail} · {_short(e.created_by_name)}",
                 amount_cents=-e.amount_cents,
                 created_at=_utc(e.created_at),
@@ -380,7 +429,7 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
             label, amount = f"№ {original.number:06d}", -original.payment.amount_cents
         else:
             original = expense_by_id[rev.expense_id]
-            label, amount = original.supplier, original.amount_cents
+            label, amount = original.supplier or original.description, original.amount_cents
         entries.append(
             BookEntryOut(
                 kind="REVERSAL",
@@ -601,6 +650,7 @@ def _rows(db: DbSession, expenses) -> list[ExpenseRowOut]:
         ExpenseRowOut(
             id=e.id,
             supplier=e.supplier,
+            description=e.description,
             category=e.category,
             amount_cents=e.amount_cents,
             spent_on=e.spent_on,

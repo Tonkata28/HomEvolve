@@ -807,17 +807,7 @@ export const t = {
     },
     withoutProfile: 'без профил',
     payerUnknown: 'не е въведен',
-    share: 'Сподели разписката',
-    shareText: (
-      number: string,
-      unit: string,
-      amount: string,
-      covers: string,
-      by: string,
-      date: string,
-    ) =>
-      `Разписка ${number} · HomEvolve\n${unit}\nЗа: ${covers}\nСума: ${amount} в брой\nПолучил: ${by}, ${date}\nРазписката е доказателство за предадени пари, не е фактура.`,
-    copied: 'Текстът на разписката е копиран.',
+    share: 'Сподели разписката (PDF)',
     toBook: 'Към касовата книга',
     reversedReceipt: 'Разписката е сторнирана.',
     // Expense (Figma 740:1351)
@@ -825,7 +815,8 @@ export const t = {
     amount: 'Сума',
     date: 'Дата',
     categoryOrFund: 'Перо или фонд',
-    supplier: 'Доставчик или майстор',
+    supplier: 'Доставчик',
+    craftsman: 'Име на майстора (по избор)',
     eik: 'ЕИК',
     documentNo: '№ на документа',
     invoice: 'Фактура или бележка',

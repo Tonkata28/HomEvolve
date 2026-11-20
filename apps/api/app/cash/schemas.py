@@ -64,7 +64,8 @@ class ExpenseIn(CamelModel):
     amount_cents: int = Field(gt=0, le=MAX_AMOUNT_CENTS)
     spent_on: date
     category: FeeCategory
-    supplier: str = Field(min_length=2, max_length=160)
+    # Required with an invoice (the company on it); optional without one (a craftsman's name).
+    supplier: str | None = Field(default=None, max_length=160)
     eik: str | None = Field(default=None, max_length=13)
     document_no: str | None = Field(default=None, max_length=40)
     document_id: uuid.UUID | None = None
@@ -104,7 +105,7 @@ class ExpenseOut(CamelModel):
     amount_cents: int
     spent_on: date
     category: FeeCategory
-    supplier: str
+    supplier: str | None
     eik: str | None
     document_no: str | None
     document: DocumentOut | None
@@ -151,7 +152,8 @@ class CashBookOut(CamelModel):
 
 class ExpenseRowOut(CamelModel):
     id: uuid.UUID
-    supplier: str
+    supplier: str | None
+    description: str  # shown instead of a missing craftsman's name
     category: FeeCategory
     amount_cents: int
     spent_on: date

@@ -296,3 +296,41 @@ def test_files_and_the_repair_fund_are_checked(client, b):
     assert {f["fund"]: f["balanceCents"] for f in history["funds"]}["REPAIR"] == -fund["amountCents"]
     manage = client.get(f"/api/buildings/{b['building']}/finance/manage", headers=b["manager"]).json()
     assert manage["cashBalanceCents"] == -12000
+
+
+def test_the_craftsman_name_is_optional_without_a_document_but_not_the_supplier_on_an_invoice(client, b):
+    no_doc = {
+        "noDocument": True,
+        "supplier": None,
+        "documentNo": None,
+        "eik": None,
+        "amountCents": 2000,
+        "noDocumentReason": "Майстор без бележка",
+        "craftsmanPhone": "0888123456",
+        "description": "Смяна на крушка",
+    }
+    saved = expense(client, b, **no_doc)
+    assert saved.status_code == 201 and saved.json()["supplier"] is None
+    # Without a name the book shows what was done.
+    titles = [entry["title"] for entry in book(client, b).json()["entries"]]
+    assert "Смяна на крушка" in titles
+
+    missing = expense(client, b, supplier="  ")
+    assert missing.status_code == 400 and missing.json()["fields"] == {"supplier": "Въведи доставчика"}
+
+
+def test_a_receipt_is_a_pdf_for_the_payer_and_the_management_only(client, b):
+    unit = client.get(f"/api/condominiums/{b['condo']}/cash/units/{b['unit5']}", headers=b["manager"]).json()
+    ids = [i["id"] for i in unit["finance"]["months"][0]["items"]]
+    receipt = client.post(
+        f"/api/condominiums/{b['condo']}/cash/incomes",
+        headers=b["manager"],
+        json={"unitId": b["unit5"], "chargeIds": ids},
+    ).json()
+    pdf = client.get(f"/api/cash/receipts/{receipt['id']}/receipt.pdf", headers=b["manager"])
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF") and "razpiska-000001.pdf" in pdf.headers["content-disposition"]
+    # Ап. 5 is not Георги's: he cannot read someone else's receipt.
+    assert (
+        client.get(f"/api/cash/receipts/{receipt['id']}/receipt.pdf", headers=b["owner"]).status_code == 404
+    )

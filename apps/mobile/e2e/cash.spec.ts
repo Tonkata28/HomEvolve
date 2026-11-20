@@ -41,14 +41,19 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Разписката е записана' })).toBeVisible();
   await expect(page.getByText('№ 000001')).toBeVisible();
   await shot(page, 'receipt');
+  // The receipt is a PDF document now, not a text message. Without a share sheet it opens.
+  const opened = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Сподели разписката (PDF)' }).click();
+  expect((await opened).url()).toMatch(/^blob:/);
   await page.getByRole('button', { name: 'Към касовата книга' }).click();
   await expect(page.getByText('5,00 €').first()).toBeVisible();
 
   // An expense without a document (AT14).
   await page.getByRole('link', { name: 'Разход' }).click();
   await page.getByLabel('Сума').fill('35');
-  await page.getByLabel('Доставчик или майстор').fill('Георги Колев · ел. техник');
+  // The craftsman's name is optional without a document: left empty here.
   await page.getByText('Нямам документ').click();
+  await expect(page.getByLabel('Име на майстора (по избор)')).toHaveValue('');
   await page.getByLabel('Причина').fill('Майстор без бележка');
   await page.getByLabel('Телефон на майстора').fill('0888123456');
   await page.getByLabel('Описание').fill('Смяна на ключ в мазето');
@@ -62,7 +67,7 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   for (const attempt of [1, 2]) {
     await page.goto(`${base}/cash/expense?condominium=${fresh.condominiumId}`);
     await page.getByLabel('Сума').fill('120');
-    await page.getByLabel('Доставчик или майстор').fill('Електро Сервиз ЕООД');
+    await page.getByLabel('Доставчик', { exact: true }).fill('Електро Сервиз ЕООД');
     await page.getByLabel('ЕИК').fill('204581337');
     await page.getByLabel('№ на документа').fill(`418${attempt}`);
     await page.getByLabel('Фактура или бележка').setInputFiles({
