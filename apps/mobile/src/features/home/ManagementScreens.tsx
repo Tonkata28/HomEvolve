@@ -127,7 +127,7 @@ export function ManagementScreen() {
               <Row
                 to={`/buildings/${buildingId}/manage/delete`}
                 label={t.deleteBuilding.row}
-                tone="danger"
+                destructive
               />
             </Group>
           )}
@@ -227,6 +227,8 @@ function Row(props: {
   tone?: 'muted' | 'warning' | 'danger';
   to?: string;
   onClick?: () => void;
+  /** An action that cannot be undone: the label itself is red. */
+  destructive?: boolean;
 }) {
   const color =
     props.tone === 'warning'
@@ -236,7 +238,11 @@ function Row(props: {
         : 'text-text-muted';
   const content: ReactNode = (
     <>
-      <span className="type-body min-w-0 flex-1 text-text">{props.label}</span>
+      <span
+        className={`min-w-0 flex-1 ${props.destructive ? 'type-body-strong text-danger' : 'type-body text-text'}`}
+      >
+        {props.label}
+      </span>
       {props.value && <span className={`type-caption shrink-0 ${color}`}>{props.value}</span>}
       {(props.to || props.onClick) && (
         <ChevronRight

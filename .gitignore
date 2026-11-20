@@ -58,3 +58,6 @@ homevolve-source.zip
 specifications/
 AGENTS.md
 .claude/
+
+# Copied from node_modules by vite.config.ts (ocrAssets); the language data in public/ocr/lang stays.
+apps/mobile/public/ocr/*.js
