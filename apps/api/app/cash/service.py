@@ -231,9 +231,6 @@ def receipt_pdf(db: DbSession, user: User, receipt_id: uuid.UUID) -> tuple[bytes
             "или касов бон. Номерата са поредни и без пропуски; същият запис е в касовата книга в HomEvolve.",
             "note",
         ),
-        Line(
-            "Получил: ............................          Платил: ............................", "signature"
-        ),
     ]
     return to_pdf(lines, f"Разписка {number}"), f"razpiska-{out.number:06d}.pdf"
 
