@@ -196,6 +196,8 @@ export const t = {
     moreClose: 'Затвори менюто',
     help: 'Помощ',
     manage: 'Управление',
+    profile: 'Профил',
+    contactsMenu: 'Контакти',
   },
 
   building: {

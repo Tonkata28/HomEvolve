@@ -156,6 +156,10 @@ pnpm --filter @homevolve/mobile android:sync
 - **Реалното време** е WebSocket на адрес `wss://homevolve.onrender.com/api/ws`. Безплатният Render заспива след 15 минути без заявки и затваря връзките; приложението се свързва наново само и дотегля пропуснатото. Външна проверка на `/api/health` на всеки 5 минути (напр. UptimeRobot) държи сървъра буден.
 - **Плащанията** минават през Stripe Checkout: приложението отваря страницата на Stripe, а Stripe връща човека на `/payments/<id>`. Ключовете са `STRIPE_SECRET_KEY` и `STRIPE_WEBHOOK_SECRET` в Render. Webhook-ът в Stripe сочи към `https://homevolve.onrender.com/api/payments/stripe-webhook` и слуша `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` и `checkout.session.async_payment_failed`. Тестова карта: `4242 4242 4242 4242`, произволна бъдеща дата и CVC.
 - **Безплатният план на Render** заспива след 15 минути без заявки. Първото отваряне след това чака 30–60 секунди.
+- **Миграциите** се пускат сами: командата Start на сървъра първо прави `alembic upgrade head`. Нищо не се пуска на ръка след сливане в `main`.
+- **Демо данните** не се пускат сами. Пускат се от компютъра, към базата в Render: в Render → базата → Connections се копира External Database URL, после от `apps/api`:
+  `DATABASE_URL="<External Database URL>" uv run python -m app.seed`.
+  Повторното пускане не променя нищо; добавя само частите, които още ги няма (например документите и офертите на „Изгрев“).
 
 ## 7. Проверките
 

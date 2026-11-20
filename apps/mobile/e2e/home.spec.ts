@@ -36,7 +36,8 @@ async function newcomerAsking(
   request: APIRequestContext,
 ): Promise<{ email: string; name: string }> {
   const email = `home-${test.info().project.name}-${Date.now()}@example.com`;
-  const name = `Нов Съсед ${test.info().project.name}`;
+  // Unique per run: a run that failed half-way leaves its request behind, and names must not clash.
+  const name = `Нов Съсед ${test.info().project.name} ${Date.now() % 100000}`;
   await request.post(`${API}/auth/register`, {
     data: { fullName: name, email, password: PASSWORD, acceptedTerms: true },
   });
@@ -83,7 +84,8 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
 
   // "Още" opens the speed dial; "Управление" leads to the management list.
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  await expect(page.getByRole('button', { name: 'Помощ' })).toBeVisible();
+  // For a manager "Управление" takes the place of "Помощ" (Figma 723:7361).
+  await expect(page.getByRole('button', { name: 'Помощ' })).toHaveCount(0);
   await shot(page, 'home-more-open');
   await page.getByRole('button', { name: 'Управление', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Управление на сградата' })).toBeVisible();
@@ -156,4 +158,33 @@ test('the management home shows what was collected and the signals to process', 
   await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'home-management-dashboard');
+});
+
+test('"Още" has the four items of the design, in its order', async ({ page }) => {
+  // Top to bottom (Figma 723:7181 resident, 723:7361 manager); Документи sits nearest the thumb.
+  const menu = page.locator('ul').filter({ has: page.getByRole('button', { name: 'Документи' }) });
+
+  await signIn(page, 'sobstvenik@example.com', DEMO_PASSWORD);
+  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+  await expect(menu.getByRole('button')).toHaveText(['Помощ', 'Профил', 'Контакти', 'Документи']);
+  await shot(page, 'more-resident');
+  await menu.getByRole('button', { name: 'Контакти' }).click();
+  await expect(page).toHaveURL(/\/community\/contacts$/);
+
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Профил' }).click();
+  await page.getByRole('button', { name: 'Изход' }).click();
+  await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
+  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+  await expect(menu.getByRole('button')).toHaveText([
+    'Управление',
+    'Профил',
+    'Контакти',
+    'Документи',
+  ]);
+  await shot(page, 'more-manager');
+  await menu.getByRole('button', { name: 'Профил' }).click();
+  await expect(page).toHaveURL(/\/profile$/);
 });

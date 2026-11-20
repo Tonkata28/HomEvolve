@@ -1,16 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Banknote,
-  ChevronRight,
-  HelpCircle,
-  Minus,
-  Plus,
-  ReceiptText,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Banknote, ChevronRight, Minus, Plus, ReceiptText } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { BottomNav, MoreItem } from '../../components/BottomNav';
+import { BottomNav } from '../../components/BottomNav';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
@@ -40,7 +32,6 @@ import {
  */
 export function FinanceScreen() {
   const { buildingId = '' } = useParams();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   const data = home.data;
@@ -54,23 +45,6 @@ export function FinanceScreen() {
       : hasPersonal
         ? 'personal'
         : 'management';
-
-  const more: MoreItem[] = [
-    ...(hasManagement
-      ? [
-          {
-            label: t.home.manage,
-            icon: SlidersHorizontal,
-            onSelect: () => navigate(`/buildings/${buildingId}/manage`),
-          },
-        ]
-      : []),
-    {
-      label: t.home.help,
-      icon: HelpCircle,
-      onSelect: () => navigate(`/buildings/${buildingId}/help`),
-    },
-  ];
 
   return (
     <div className="app-column flex flex-col">
@@ -102,7 +76,7 @@ export function FinanceScreen() {
           </>
         )}
       </main>
-      <BottomNav more={more} buildingId={buildingId} active="finance" />
+      <BottomNav buildingId={buildingId} active="finance" />
     </div>
   );
 }
