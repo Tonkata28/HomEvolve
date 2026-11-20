@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { HelpCircle, SlidersHorizontal } from 'lucide-react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { BottomNav, MoreItem } from '../../components/BottomNav';
+import {} from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router';
+import { BottomNav } from '../../components/BottomNav';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
@@ -23,30 +23,12 @@ const TABS: CommunityTab[] = ['chat', 'polls', 'signals', 'meetings'];
  */
 export function CommunityScreen() {
   const { buildingId = '' } = useParams();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   const requested = params.get('tab') as CommunityTab | null;
   const tab: CommunityTab = requested && TABS.includes(requested) ? requested : 'chat';
   const hasManagement = Boolean(home.data?.management);
   const management = hasManagement && params.get('view') === 'management';
-
-  const more: MoreItem[] = [
-    ...(hasManagement
-      ? [
-          {
-            label: t.home.manage,
-            icon: SlidersHorizontal,
-            onSelect: () => navigate(`/buildings/${buildingId}/manage`),
-          },
-        ]
-      : []),
-    {
-      label: t.home.help,
-      icon: HelpCircle,
-      onSelect: () => navigate(`/buildings/${buildingId}/help`),
-    },
-  ];
 
   return (
     <div className="app-column flex flex-col">
@@ -102,7 +84,7 @@ export function CommunityScreen() {
           </>
         )}
       </main>
-      <BottomNav more={more} buildingId={buildingId} active="community" />
+      <BottomNav buildingId={buildingId} active="community" />
     </div>
   );
 }

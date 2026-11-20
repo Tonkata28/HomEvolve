@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, HelpCircle, Lock, SlidersHorizontal } from 'lucide-react';
+import { ClipboardList, Lock } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { BottomNav, MoreItem } from '../../components/BottomNav';
+import { Link, useParams } from 'react-router';
+import { BottomNav } from '../../components/BottomNav';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
@@ -12,7 +12,7 @@ import { accessKey, fetchAccess } from '../access/access-api';
 import {
   CollectedCard,
   DueAndPoll,
-  MySignalsCard,
+  MonthlyFeeCard,
   SignalsToProcessCard,
   UpcomingCard,
 } from './HomeCards';
@@ -26,7 +26,6 @@ import { BuildingHome, fetchHome, homeKey } from './home-api';
  */
 export function BuildingHomeScreen() {
   const { buildingId = '' } = useParams();
-  const navigate = useNavigate();
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   const [tab, setTab] = useState<'personal' | 'management' | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -43,23 +42,6 @@ export function BuildingHomeScreen() {
   const hasManagement = Boolean(data?.management);
   // A manager without an apartment here has nothing personal to see.
   const current = tab ?? (hasPersonal ? 'personal' : 'management');
-
-  const more: MoreItem[] = [
-    ...(hasManagement
-      ? [
-          {
-            label: t.home.manage,
-            icon: SlidersHorizontal,
-            onSelect: () => navigate(`/buildings/${buildingId}/manage`),
-          },
-        ]
-      : []),
-    {
-      label: t.home.help,
-      icon: HelpCircle,
-      onSelect: () => navigate(`/buildings/${buildingId}/help`),
-    },
-  ];
 
   return (
     <div className="app-column flex flex-col">
@@ -83,7 +65,7 @@ export function BuildingHomeScreen() {
                 <>
                   <DueAndPoll buildingId={buildingId} />
                   <UpcomingCard buildingId={buildingId} always />
-                  <MySignalsCard buildingId={buildingId} />
+                  <MonthlyFeeCard buildingId={buildingId} />
                 </>
               ) : (
                 <>
@@ -106,7 +88,7 @@ export function BuildingHomeScreen() {
           <Lock size={22} strokeWidth={1.9} aria-hidden="true" />
         </Link>
       )}
-      <BottomNav more={more} buildingId={buildingId} active="home" onOpenChange={setMoreOpen} />
+      <BottomNav buildingId={buildingId} active="home" onOpenChange={setMoreOpen} />
     </div>
   );
 }

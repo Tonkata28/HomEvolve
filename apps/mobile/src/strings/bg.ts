@@ -168,8 +168,6 @@ export const t = {
     noPollText: 'Когато има анкета, ще гласуваш оттук.',
     polls: 'Анкети',
     noMeetings: 'Няма насрочени събрания.',
-    noSignals: 'Нямаш активни сигнали',
-    reportSignal: 'Подай сигнал',
     contacts: 'Контакти на сградата',
     pay: 'Плати',
     details: 'Детайли',
@@ -179,8 +177,8 @@ export const t = {
     pollResults: 'Резултати',
     upcoming: 'Предстоящи',
     allMeetings: 'Събрания',
-    mySignals: 'Моите сигнали',
-    activeSignals: (n: number) => (n === 1 ? '1 активен сигнал' : `${n} активни сигнала`),
+    monthlyFee: (month: string) => `Таксата ти · ${month}`,
+    feePart: (name: string, amount: string) => `${name} · ${amount}`,
     collectedFor: (month: string) => `Събрано за ${month}`,
     collectedLine: (collected: string, charged: string, unpaid: number) =>
       `${collected} / ${charged}` +
@@ -196,6 +194,8 @@ export const t = {
     moreClose: 'Затвори менюто',
     help: 'Помощ',
     manage: 'Управление',
+    profile: 'Профил',
+    contactsMenu: 'Контакти',
   },
 
   building: {

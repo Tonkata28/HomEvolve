@@ -1,37 +1,41 @@
 import {
   Building2,
-  FolderOpen,
+  Contact,
   CreditCard,
+  FileText,
+  HelpCircle,
   House,
   LucideIcon,
   MessageSquareText,
   MoreHorizontal,
+  SlidersHorizontal,
+  UserRound,
   X,
 } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { chatKey, fetchConversations } from '../features/community/chat-api';
+import { fetchHome, homeKey } from '../features/home/home-api';
 import { t } from '../strings/bg';
 
-export interface MoreItem {
+interface MoreItem {
   label: string;
   icon: LucideIcon;
-  onSelect: () => void;
+  to: string;
 }
 
 /**
- * Bottom navigation of a building (Figma 714:3210) with "Още" as a speed dial (723:7181):
- * up to four pills above the button, no dimmed background; the icon turns into X.
- * Sections that are not built yet are shown muted and cannot be pressed.
+ * Bottom navigation of a building (Figma 714:3210) with "Още" as a speed dial: four pills above
+ * the button, no dimmed background; the icon turns into X. The same four on every screen of the
+ * building, top to bottom as in the design: Помощ (Управление for a manager, 723:7361), Профил,
+ * Контакти, Документи; the most used one sits nearest the thumb.
  */
 export function BottomNav({
-  more,
   buildingId,
   active,
   onOpenChange,
 }: {
-  more: MoreItem[];
   buildingId: string;
   active: 'building' | 'home' | 'finance' | 'community';
   /** Told when "Още" opens or closes; Home hides its lock button meanwhile (Figma 723:7181). */
@@ -40,14 +44,15 @@ export function BottomNav({
   const [open, setOpen] = useState(false);
   useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   const navigate = useNavigate();
-  // „Документи“ is in the menu on every screen of a building, first as in the design.
+  const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
+  const building = `/buildings/${buildingId}`;
   const items: MoreItem[] = [
-    {
-      label: t.documents.menu,
-      icon: FolderOpen,
-      onSelect: () => navigate(`/buildings/${buildingId}/documents`),
-    },
-    ...more,
+    home.data?.management
+      ? { label: t.home.manage, icon: SlidersHorizontal, to: `${building}/manage` }
+      : { label: t.home.help, icon: HelpCircle, to: `${building}/help` },
+    { label: t.home.profile, icon: UserRound, to: '/profile' },
+    { label: t.home.contactsMenu, icon: Contact, to: `${building}/community/contacts` },
+    { label: t.documents.menu, icon: FileText, to: `${building}/documents` },
   ];
   // A dot on „Общност“ when a conversation has something unread (the list is shared with the chat tab).
   const chats = useQuery({
@@ -85,7 +90,7 @@ export function BottomNav({
                   type="button"
                   onClick={() => {
                     setOpen(false);
-                    item.onSelect();
+                    navigate(item.to);
                   }}
                   className="type-body-strong flex h-[50px] w-[172px] items-center gap-3 rounded-pill bg-surface pr-5 pl-2 text-text shadow-speed-dial"
                 >

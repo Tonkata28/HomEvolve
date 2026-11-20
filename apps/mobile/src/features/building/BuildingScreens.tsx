@@ -6,17 +6,15 @@ import {
   ChevronRight,
   ClipboardCheck,
   DoorOpen,
-  HelpCircle,
   Home,
   KeyRound,
   LucideIcon,
   Search,
-  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { BottomNav, MoreItem } from '../../components/BottomNav';
+import { Link, useParams } from 'react-router';
+import { BottomNav } from '../../components/BottomNav';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
@@ -54,7 +52,7 @@ export function BuildingScreen() {
   const current = tab ?? (hasPersonal ? 'personal' : 'management');
 
   return (
-    <Section buildingId={buildingId} hasManagement={hasManagement}>
+    <Section buildingId={buildingId}>
       {home.isError && <FormMessage kind="error">{errorMessage(home.error)}</FormMessage>}
       {home.data && hasPersonal && hasManagement && <ViewTabs value={current} onChange={setTab} />}
       {home.data &&
@@ -482,7 +480,7 @@ export function UnitRegisterScreen() {
   ];
 
   return (
-    <Section buildingId={buildingId} hasManagement>
+    <Section buildingId={buildingId}>
       <BackTitle to={`/buildings/${buildingId}/building`} title={t.building.register} />
       {register.isError && <FormMessage kind="error">{errorMessage(register.error)}</FormMessage>}
       <label className="mt-3 flex h-12 items-center gap-3 rounded-pill bg-surface px-4">
@@ -553,34 +551,8 @@ export function UnitRegisterScreen() {
 
 // ── building blocks ──
 
-function Section({
-  buildingId,
-  hasManagement,
-  children,
-}: {
-  buildingId: string;
-  hasManagement?: boolean;
-  children: ReactNode;
-}) {
-  const navigate = useNavigate();
+function Section({ buildingId, children }: { buildingId: string; children: ReactNode }) {
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
-  const manages = hasManagement ?? Boolean(home.data?.management);
-  const more: MoreItem[] = [
-    ...(manages
-      ? [
-          {
-            label: t.home.manage,
-            icon: SlidersHorizontal,
-            onSelect: () => navigate(`/buildings/${buildingId}/manage`),
-          },
-        ]
-      : []),
-    {
-      label: t.home.help,
-      icon: HelpCircle,
-      onSelect: () => navigate(`/buildings/${buildingId}/help`),
-    },
-  ];
   return (
     <div className="app-column flex flex-col">
       <PhotoBand />
@@ -591,7 +563,7 @@ function Section({
         />
         {children}
       </main>
-      <BottomNav more={more} buildingId={buildingId} active="building" />
+      <BottomNav buildingId={buildingId} active="building" />
     </div>
   );
 }
