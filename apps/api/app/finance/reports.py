@@ -132,6 +132,9 @@ def history(db: DbSession, user: User, building_id: uuid.UUID, condominium_id: u
         funds["REPAIR" if charge.category == FeeCategory.REPAIR_FUND else "MAINTENANCE"] += collected
         by_month[charge.period][0] += charge.amount_cents
         by_month[charge.period][1] += collected
+    # The cash the building had before the app, in the fund the manager named.
+    for fund, amount in cash.opening_by_fund(db, condominium.id).items():
+        funds[fund] += amount
     # FIN06: spending from the repair fund comes out of the repair fund only.
     for expense in cash.expenses_of(db, condominium.id):
         funds["REPAIR" if expense.category == FeeCategory.REPAIR_FUND else "MAINTENANCE"] -= (

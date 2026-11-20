@@ -30,6 +30,10 @@ import {
   CashIncomeScreen,
   ReceiptScreen,
 } from './features/finance/CashScreens';
+import {
+  OpeningBalanceDetailScreen,
+  OpeningBalanceScreen,
+} from './features/finance/OpeningBalanceScreens';
 import { ControllerScreen, ExpenseScreen } from './features/finance/ExpenseScreens';
 import { FeeRuleEditScreen, FeeRulesScreen } from './features/finance/FeeRulesScreens';
 import { HistoryScreen, ReportsScreen, UnpaidScreen } from './features/finance/FinanceSubScreens';
@@ -435,6 +439,22 @@ export function App() {
         element={
           <SignedInOnly>
             <CashExpenseScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/cash/opening"
+        element={
+          <SignedInOnly>
+            <OpeningBalanceScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/cash/opening/:openingId"
+        element={
+          <SignedInOnly>
+            <OpeningBalanceDetailScreen />
           </SignedInOnly>
         }
       />

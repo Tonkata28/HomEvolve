@@ -360,3 +360,114 @@ def test_an_expense_larger_than_the_cash_box_is_a_warning_not_a_refusal(client, 
     confirmed = expense(client, b, amountCents=2000, confirmLowCash=True, **cash)
     assert confirmed.status_code == 201
     assert book(client, b).json()["balanceCents"] == -1700
+
+
+def opening(client, b, who="manager", **changes):
+    body = {
+        "amountCents": 25000,
+        "asOf": "2026-10-31",
+        "fund": "MAINTENANCE",
+        "note": "Предадени от Иван",
+        **changes,
+    }
+    return client.post(f"/api/condominiums/{b['condo']}/cash/opening-balance", headers=b[who], json=body)
+
+
+def history(client, b):
+    return client.get(
+        f"/api/buildings/{b['building']}/finance/history?condominiumId={b['condo']}", headers=b["manager"]
+    )
+
+
+def test_the_opening_balance_is_entered_once_and_counts_everywhere(client, db, b):
+    """3.1: a building that already had cash enters it once; the book, the funds and the
+    low-cash warning count it; a wrong one is reversed and entered again, never edited."""
+    assert book(client, b).json()["openingBalance"] is None
+    assert opening(client, b, who="owner").status_code == 404
+    assert opening(client, b, who="controller").status_code == 404
+    assert opening(client, b, asOf="2999-01-01").json()["fields"] == {
+        "asOf": "Датата не може да е в бъдещето"
+    }
+    assert opening(client, b, amountCents=0).status_code == 400
+    assert opening(client, b, fund="OTHER").status_code == 400
+
+    first = opening(client, b)
+    assert first.status_code == 201, first.json()
+    first = first.json()
+    assert first["createdBy"] == "Мария Иванова" and first["canReverse"] is True
+    again = opening(client, b, amountCents=100)
+    assert again.status_code == 409
+    assert again.json()["fields"]["_"] == "Началната наличност вече е въведена. Сторнирай я, ако е грешна."
+
+    cash = book(client, b).json()
+    assert cash["balanceCents"] == 25000
+    assert cash["openingBalance"]["id"] == first["id"]
+    row = next(e for e in cash["entries"] if e["kind"] == "OPENING")
+    assert row["title"] == "Начална наличност"
+    assert row["detail"] == "Предадени от Иван · Мария И."
+    assert row["amountCents"] == 25000 and row["createdAt"].startswith("2026-10-31")
+    # The controller sees the book and the record but cannot reverse it; owners see neither.
+    choices = client.get(f"/api/condominiums/{b['condo']}/controller", headers=b["manager"]).json()
+    petar = next(c for c in choices["candidates"] if c["name"] == "Петър Николов")
+    client.put(
+        f"/api/condominiums/{b['condo']}/controller",
+        headers=b["manager"],
+        json={"personId": petar["personId"]},
+    )
+    assert book(client, b, "controller").json()["openingBalance"]["canReverse"] is False
+    seen = client.get(f"/api/cash/opening-balances/{first['id']}", headers=b["controller"])
+    assert seen.status_code == 200 and seen.json()["canReverse"] is False
+    assert client.get(f"/api/cash/opening-balances/{first['id']}", headers=b["owner"]).status_code == 404
+
+    # The funds of the history count it in the fund the manager named.
+    funds = {f["fund"]: f["balanceCents"] for f in history(client, b).json()["funds"]}
+    assert funds == {"REPAIR": 0, "MAINTENANCE": 25000}
+    management = client.get(
+        f"/api/buildings/{b['building']}/finance/manage?condominiumId={b['condo']}", headers=b["manager"]
+    ).json()
+    assert management["cashBalanceCents"] == 25000
+
+    # The low-cash warning: 120 € from 250 € is no warning; another 200 € is.
+    spent = expense(client, b, confirmLowCash=False, documentId=upload(client, b).json()["id"])
+    assert spent.status_code == 201, spent.json()
+    warned = expense(
+        client,
+        b,
+        amountCents=20000,
+        documentNo="0000009999",
+        confirmLowCash=False,
+        documentId=upload(client, b, PDF_OTHER).json()["id"],
+    )
+    assert warned.json()["code"] == "LOW_CASH"
+    assert warned.json()["fields"]["_"].startswith("В касата има 130,00 €")
+
+    # A wrong amount: reversed with a reason, then entered again. Both rows stay.
+    reversed_ = client.post(
+        "/api/cash/reversals",
+        headers=b["manager"],
+        json={"openingBalanceId": first["id"], "reason": "Грешна сума"},
+    )
+    assert reversed_.status_code == 204
+    cash = book(client, b).json()
+    assert cash["openingBalance"] is None and cash["balanceCents"] == -12000
+    reversal = next(e for e in cash["entries"] if e["kind"] == "REVERSAL")
+    assert reversal["title"] == "Сторно на началната наличност" and reversal["amountCents"] == -25000
+    assert reversal["targetId"] == first["id"]
+    detail = client.get(f"/api/cash/opening-balances/{first['id']}", headers=b["manager"]).json()
+    assert detail["reversedReason"] == "Грешна сума" and detail["canReverse"] is False
+
+    second = opening(client, b, amountCents=30000, fund="REPAIR", note=None)
+    assert second.status_code == 201
+    cash = book(client, b).json()
+    assert cash["balanceCents"] == 30000 - 12000
+    assert [e["kind"] for e in cash["entries"]].count("OPENING") == 2
+    funds = {f["fund"]: f["balanceCents"] for f in history(client, b).json()["funds"]}
+    assert funds == {"REPAIR": 30000, "MAINTENANCE": -12000}
+
+    for statement in (
+        "UPDATE cash_opening_balances SET amount_cents = 1",
+        "DELETE FROM cash_opening_balances",
+    ):
+        with pytest.raises(DBAPIError):
+            db.execute(text(statement))
+        db.rollback()

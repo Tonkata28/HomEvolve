@@ -13,6 +13,7 @@ import binascii
 import hashlib
 import uuid
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session as DbSession
@@ -29,7 +30,15 @@ from app.buildings.models import (
     Person,
     Unit,
 )
-from app.cash.models import CashReceipt, Document, Expense, ExpenseDecision, ExpenseDispute, Reversal
+from app.cash.models import (
+    CashReceipt,
+    Document,
+    Expense,
+    ExpenseDecision,
+    ExpenseDispute,
+    OpeningBalance,
+    Reversal,
+)
 from app.cash.schemas import (
     MAX_FILE_BYTES,
     BookEntryOut,
@@ -46,6 +55,8 @@ from app.cash.schemas import (
     ExpenseOut,
     ExpenseRowOut,
     IncomeIn,
+    OpeningBalanceIn,
+    OpeningBalanceOut,
     ReceiptOut,
     ReversalIn,
 )
@@ -67,6 +78,7 @@ from app.finance.reports import _unit_finance
 from app.notifications import service as notifications
 from app.notifications.service import Kind
 
+SOFIA = ZoneInfo("Europe/Sofia")
 # FIN10: an expense without a document above this needs the controller (100 € by default).
 NO_DOCUMENT_LIMIT_CENTS = 10_000
 # The first bytes of each allowed file type; the name and the declared type alone prove nothing.
@@ -243,6 +255,57 @@ def _money(cents: int) -> str:
     return f"{whole:,}".replace(",", " ") + f",{rest:02d} €"
 
 
+# --- Opening balance ----------------------------------------------------------------------------
+
+
+def record_opening_balance(
+    db: DbSession, user: User, condominium_id: uuid.UUID, data: OpeningBalanceIn
+) -> OpeningBalanceOut:
+    """The cash already in the box when the building starts with the app. Entered once; a wrong one
+    is reversed and entered again, so the book shows both."""
+    _require_manager(db, user, condominium_id)
+    if data.as_of > datetime.now(SOFIA).date():
+        raise _invalid("asOf", "Датата не може да е в бъдещето")
+    # FOR UPDATE on the condominium: two managers at the same moment cannot both enter one.
+    db.scalar(select(Condominium).where(Condominium.id == condominium_id).with_for_update())
+    if _opening_balance(db, condominium_id) is not None:
+        raise ApiError(
+            409,
+            ErrorCode.VALIDATION_FAILED,
+            "Opening balance already entered",
+            {"_": "Началната наличност вече е въведена. Сторнирай я, ако е грешна."},
+        )
+    opening = OpeningBalance(
+        condominium_id=condominium_id,
+        amount_cents=data.amount_cents,
+        as_of=data.as_of,
+        fund=data.fund,
+        note=_blank(data.note),
+        created_by_id=user.id,
+        created_by_name=user.full_name,
+    )
+    db.add(opening)
+    db.commit()
+    return _opening_out(db, user, opening)
+
+
+def get_opening_balance(db: DbSession, user: User, opening_id: uuid.UUID) -> OpeningBalanceOut:
+    """The manager and the controller see it, like the rest of the book."""
+    opening = db.get(OpeningBalance, opening_id)
+    if opening is None or not (
+        access.is_manager(db, user, opening.condominium_id)
+        or access.is_controller(db, user, opening.condominium_id)
+    ):
+        raise _not_found()
+    return _opening_out(db, user, opening)
+
+
+def opening_by_fund(db: DbSession, condominium_id: uuid.UUID) -> dict[str, int]:
+    """The opening balance that counts, by fund (MAINTENANCE or REPAIR); empty without one."""
+    opening = _opening_balance(db, condominium_id)
+    return {opening.fund: opening.amount_cents} if opening else {}
+
+
 # --- Expenses -----------------------------------------------------------------------------------
 
 
@@ -328,19 +391,25 @@ def decide_expense(db: DbSession, user: User, expense_id: uuid.UUID, approve: bo
 
 
 def reverse(db: DbSession, user: User, data: ReversalIn) -> None:
-    """Cancels a receipt or an expense, with a reason. The original row stays; a new one cancels it.
+    """Cancels a receipt, an expense or the opening balance, with a reason. The original row stays;
+    a new one cancels it.
 
     Only the manager reverses.
     """
-    if (data.receipt_id is None) == (data.expense_id is None):
+    targets = [
+        (CashReceipt, Reversal.receipt_id, data.receipt_id),
+        (Expense, Reversal.expense_id, data.expense_id),
+        (OpeningBalance, Reversal.opening_balance_id, data.opening_balance_id),
+    ]
+    chosen = [(model, column, value) for model, column, value in targets if value is not None]
+    if len(chosen) != 1:
         raise _invalid("_", "Избери какво да се сторнира")
-    target = db.get(CashReceipt, data.receipt_id) if data.receipt_id else db.get(Expense, data.expense_id)
+    model, column, target_id = chosen[0]
+    target = db.get(model, target_id)
     if target is None:
         raise _not_found()
     _require_manager(db, user, target.condominium_id)
-    taken = select(Reversal.id).where(
-        Reversal.receipt_id == data.receipt_id if data.receipt_id else Reversal.expense_id == data.expense_id
-    )
+    taken = select(Reversal.id).where(column == target_id)
     if db.scalar(taken):
         raise ApiError(
             409, ErrorCode.VALIDATION_FAILED, "Already reversed", {"_": "Записът вече е сторниран"}
@@ -351,6 +420,7 @@ def reverse(db: DbSession, user: User, data: ReversalIn) -> None:
             condominium_id=target.condominium_id,
             receipt_id=data.receipt_id,
             expense_id=data.expense_id,
+            opening_balance_id=data.opening_balance_id,
             reason=data.reason.strip(),
             created_by_id=user.id,
             created_by_name=user.full_name,
@@ -385,13 +455,32 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
 
     receipts = db.scalars(select(CashReceipt).where(CashReceipt.condominium_id == condominium.id)).all()
     expenses = db.scalars(select(Expense).where(Expense.condominium_id == condominium.id)).all()
+    openings = db.scalars(select(OpeningBalance).where(OpeningBalance.condominium_id == condominium.id)).all()
     reversals = db.scalars(select(Reversal).where(Reversal.condominium_id == condominium.id)).all()
     reversed_receipts = {r.receipt_id for r in reversals if r.receipt_id}
     reversed_expenses = {r.expense_id for r in reversals if r.expense_id}
+    reversed_openings = {r.opening_balance_id for r in reversals if r.opening_balance_id}
     receipt_by_id = {r.id: r for r in receipts}
     expense_by_id = {e.id: e for e in expenses}
+    opening_by_id = {o.id: o for o in openings}
 
     entries: list[BookEntryOut] = []
+    for o in openings:
+        entries.append(
+            BookEntryOut(
+                kind="OPENING",
+                id=o.id,
+                target_id=None,
+                title="Начална наличност",
+                detail=" · ".join(filter(None, [o.note, _short(o.created_by_name)])),
+                amount_cents=o.amount_cents,
+                # The day the cash was counted, so it stands where it belongs in time.
+                created_at=datetime.combine(o.as_of, datetime.min.time(), UTC),
+                no_document=False,
+                status=None,
+                reversed=o.id in reversed_openings,
+            )
+        )
     for r in receipts:
         entries.append(
             BookEntryOut(
@@ -428,6 +517,8 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
         if rev.receipt_id:
             original = receipt_by_id[rev.receipt_id]
             label, amount = f"№ {original.number:06d}", -original.payment.amount_cents
+        elif rev.opening_balance_id:
+            label, amount = "началната наличност", -opening_by_id[rev.opening_balance_id].amount_cents
         else:
             original = expense_by_id[rev.expense_id]
             label, amount = original.supplier or original.description, original.amount_cents
@@ -435,7 +526,7 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
             BookEntryOut(
                 kind="REVERSAL",
                 id=rev.id,
-                target_id=rev.receipt_id or rev.expense_id,
+                target_id=rev.receipt_id or rev.expense_id or rev.opening_balance_id,
                 title=f"Сторно на {label}",
                 detail=f"{rev.reason} · {_short(rev.created_by_name)}",
                 amount_cents=amount,
@@ -447,9 +538,11 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
         )
     entries.sort(key=lambda entry: entry.created_at, reverse=True)
     month = this_month()
+    opening = _opening_balance(db, condominium.id)
     return CashBookOut(
         condominium_id=condominium.id,
         balance_cents=sum(entry.amount_cents for entry in entries),
+        opening_balance=_opening_out(db, user, opening) if opening else None,
         undocumented_this_month_cents=sum(
             e.amount_cents
             for e in expenses
@@ -462,7 +555,7 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
 
 
 def cash_balance(db: DbSession, condominium_id: uuid.UUID) -> int:
-    """Cash received minus cash spent, without reversed records."""
+    """The opening balance plus cash received minus cash spent, without reversed records."""
     income = db.scalar(
         select(func.coalesce(func.sum(Payment.amount_cents), 0))
         .join(CashReceipt, CashReceipt.payment_id == Payment.id)
@@ -475,7 +568,7 @@ def cash_balance(db: DbSession, condominium_id: uuid.UUID) -> int:
             Expense.condominium_id == condominium_id, ~_reversed(Reversal.expense_id == Expense.id)
         )
     )
-    return int(income) - int(spent)
+    return sum(opening_by_fund(db, condominium_id).values()) + int(income) - int(spent)
 
 
 def expenses_of(db: DbSession, condominium_id: uuid.UUID, month=None) -> list[Expense]:
@@ -627,7 +720,7 @@ def _warn_if_duplicate(
 
 def _warn_if_low_cash(db: DbSession, condominium_id: uuid.UUID, amount_cents: int) -> None:
     """Cash cannot be paid out of an empty box; the manager may still go ahead, knowingly
-    (an opening balance that was never entered, or money advanced from their own pocket)."""
+    (for example money advanced from their own pocket). The opening balance counts."""
     balance = cash_balance(db, condominium_id)
     if amount_cents > balance:
         message = (
@@ -791,6 +884,32 @@ def _require_manager(
 
 def _reversed(condition):
     return exists().where(condition)
+
+
+def _opening_balance(db: DbSession, condominium_id: uuid.UUID) -> OpeningBalance | None:
+    """The opening balance that counts: the one not reversed (at most one)."""
+    return db.scalar(
+        select(OpeningBalance).where(
+            OpeningBalance.condominium_id == condominium_id,
+            ~_reversed(Reversal.opening_balance_id == OpeningBalance.id),
+        )
+    )
+
+
+def _opening_out(db: DbSession, user: User, opening: OpeningBalance) -> OpeningBalanceOut:
+    reversal = db.scalar(select(Reversal).where(Reversal.opening_balance_id == opening.id))
+    return OpeningBalanceOut(
+        id=opening.id,
+        condominium_id=opening.condominium_id,
+        amount_cents=opening.amount_cents,
+        as_of=opening.as_of,
+        fund=opening.fund,
+        note=opening.note,
+        created_by=opening.created_by_name,
+        created_at=_utc(opening.created_at),
+        reversed_reason=reversal.reason if reversal else None,
+        can_reverse=reversal is None and access.is_manager(db, user, opening.condominium_id),
+    )
 
 
 def _document_out(document: Document) -> DocumentOut:

@@ -91,6 +91,7 @@ class DecisionIn(CamelModel):
 class ReversalIn(CamelModel):
     receipt_id: uuid.UUID | None = None
     expense_id: uuid.UUID | None = None
+    opening_balance_id: uuid.UUID | None = None
     reason: str = Field(min_length=3, max_length=300)
 
 
@@ -131,9 +132,9 @@ class ExpenseOut(CamelModel):
 class BookEntryOut(CamelModel):
     """One row of the cash book (Figma 740:1511)."""
 
-    kind: Literal["INCOME", "EXPENSE", "REVERSAL"]
-    id: uuid.UUID  # receipt id, expense id or reversal id
-    target_id: uuid.UUID | None  # for a reversal: the receipt or expense it cancels
+    kind: Literal["OPENING", "INCOME", "EXPENSE", "REVERSAL"]
+    id: uuid.UUID  # opening balance id, receipt id, expense id or reversal id
+    target_id: uuid.UUID | None  # for a reversal: the record it cancels
     title: str  # "Ап. 12 · Вход Б", supplier, "Сторно на № 000045"
     detail: str  # "Разписка № 000047 · Мария И.", "Фактура 0000004182 · Мария И.", reason
     amount_cents: int  # + money in, − money out
@@ -143,9 +144,31 @@ class BookEntryOut(CamelModel):
     reversed: bool
 
 
+class OpeningBalanceIn(CamelModel):
+    amount_cents: int = Field(gt=0, le=MAX_AMOUNT_CENTS)
+    as_of: date
+    fund: Literal["MAINTENANCE", "REPAIR"]
+    note: str | None = Field(default=None, max_length=300)
+
+
+class OpeningBalanceOut(CamelModel):
+    id: uuid.UUID
+    condominium_id: uuid.UUID
+    amount_cents: int
+    as_of: date
+    fund: Literal["MAINTENANCE", "REPAIR"]
+    note: str | None
+    created_by: str
+    created_at: datetime
+    reversed_reason: str | None
+    can_reverse: bool
+
+
 class CashBookOut(CamelModel):
     condominium_id: uuid.UUID
     balance_cents: int
+    # The opening balance that counts (not reversed), or None: the manager may enter one.
+    opening_balance: OpeningBalanceOut | None
     undocumented_this_month_cents: int
     entries: list[BookEntryOut]
     next_receipt_number: int

@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, Check, FileText, Minus, Plus, Undo2, Wrench } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  Check,
+  ChevronRight,
+  FileText,
+  Landmark,
+  Minus,
+  Plus,
+  Undo2,
+  Wrench,
+} from 'lucide-react';
 import { ChangeEvent, FormEvent, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '../../components/Button';
@@ -47,7 +57,11 @@ export function CashBookScreen() {
     queryFn: () => fetchBook(buildingId, condominiumId),
   });
   const data = book.data;
-  const entries = data?.entries.filter((e) => filter === 'ALL' || e.kind === filter) ?? [];
+  // The opening balance is money in, so "Приходи" shows it too.
+  const entries =
+    data?.entries.filter(
+      (e) => filter === 'ALL' || e.kind === filter || (filter === 'INCOME' && e.kind === 'OPENING'),
+    ) ?? [];
 
   return (
     <FinanceLayout
@@ -80,6 +94,24 @@ export function CashBookScreen() {
               </div>
             )}
           </section>
+          {data.canRecord && !data.openingBalance && (
+            <Link
+              to={cashPath(buildingId, condominiumId, '/opening')}
+              className="flex items-center gap-3 rounded-xl bg-surface p-4"
+            >
+              <span
+                className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-bg text-success"
+                aria-hidden="true"
+              >
+                <Landmark size={20} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="type-body-strong block text-text">{t.cash.openingAction}</span>
+                <span className="type-caption block text-text-muted">{t.cash.openingPrompt}</span>
+              </span>
+              <ChevronRight size={20} className="shrink-0 text-text-muted" aria-hidden="true" />
+            </Link>
+          )}
           <div className="flex flex-wrap gap-2" role="group">
             {(['ALL', 'INCOME', 'EXPENSE', 'REVERSAL'] as const).map((value) => (
               <button
@@ -122,7 +154,9 @@ export function CashBookScreen() {
 
 function BookRow({ entry, buildingId }: { entry: BookEntry; buildingId: string }) {
   const icon =
-    entry.kind === 'INCOME' ? (
+    entry.kind === 'OPENING' ? (
+      <Landmark size={20} aria-hidden="true" />
+    ) : entry.kind === 'INCOME' ? (
       <ArrowDownLeft size={20} aria-hidden="true" />
     ) : entry.kind === 'REVERSAL' ? (
       <Undo2 size={20} aria-hidden="true" />
@@ -131,20 +165,22 @@ function BookRow({ entry, buildingId }: { entry: BookEntry; buildingId: string }
     ) : (
       <FileText size={20} aria-hidden="true" />
     );
-  const tile =
-    entry.kind === 'INCOME'
-      ? 'bg-success-bg text-success'
-      : entry.kind === 'REVERSAL'
-        ? 'bg-bg text-text-muted'
-        : entry.noDocument
-          ? 'bg-warning-bg text-warning'
-          : 'bg-action-soft text-action';
+  const money = entry.kind === 'INCOME' || entry.kind === 'OPENING';
+  const tile = money
+    ? 'bg-success-bg text-success'
+    : entry.kind === 'REVERSAL'
+      ? 'bg-bg text-text-muted'
+      : entry.noDocument
+        ? 'bg-warning-bg text-warning'
+        : 'bg-action-soft text-action';
   const target =
     entry.kind === 'INCOME'
       ? `/buildings/${buildingId}/finance/cash/receipts/${entry.id}`
       : entry.kind === 'EXPENSE'
         ? `/buildings/${buildingId}/finance/expenses/${entry.id}`
-        : null;
+        : entry.kind === 'OPENING'
+          ? `/buildings/${buildingId}/finance/cash/opening/${entry.id}`
+          : null;
   const status = entry.status ? t.cash.status[entry.status] : '';
   const body = (
     <>
@@ -166,7 +202,7 @@ function BookRow({ entry, buildingId }: { entry: BookEntry; buildingId: string }
       </span>
       <span className="flex shrink-0 flex-col items-end">
         <span
-          className={`type-body-strong ${entry.kind === 'INCOME' ? 'text-success' : entry.kind === 'REVERSAL' ? 'text-text-muted' : 'text-text'}`}
+          className={`type-body-strong ${money ? 'text-success' : entry.kind === 'REVERSAL' ? 'text-text-muted' : 'text-text'}`}
         >
           {entry.amountCents > 0 ? '+' : '−'}
           {euro(Math.abs(entry.amountCents))}
@@ -487,6 +523,12 @@ export function CashExpenseScreen() {
     null,
   );
   const [confirmed, setConfirmed] = useState({ duplicate: false, lowCash: false });
+  // Without an opening balance the low-cash warning may only mean it was never entered.
+  const book = useQuery({
+    queryKey: [...cashKey(buildingId), 'book', condominiumId],
+    queryFn: () => fetchBook(buildingId, condominiumId),
+  });
+  const noOpening = book.data !== undefined && book.data.openingBalance === null;
   const fileInput = useRef<HTMLInputElement>(null);
   const cents = parseEuro(form.amount);
   const set =
@@ -708,6 +750,14 @@ export function CashExpenseScreen() {
         {warning ? (
           <div className="flex flex-col gap-3 rounded-xl bg-warning-bg p-4">
             <p className="type-body text-warning">{warning.text}</p>
+            {warning.kind === 'lowCash' && noOpening && (
+              <Link
+                to={cashPath(buildingId, condominiumId, '/opening')}
+                className="type-link text-action"
+              >
+                {t.cash.lowCashOpening}
+              </Link>
+            )}
             <Button
               variant="secondary"
               loading={save.isPending}

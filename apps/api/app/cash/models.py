@@ -130,8 +130,29 @@ class ExpenseDispute(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class OpeningBalance(Base):
+    """The cash the building already had when it started using the app, entered once by the manager.
+
+    A wrong one is reversed like any other record, and then a new one can be entered.
+    """
+
+    __tablename__ = "cash_opening_balances"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    condominium_id: Mapped[uuid.UUID] = _fk("condominiums")
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    as_of: Mapped[date] = mapped_column(Date)  # the day the cash was counted
+    fund: Mapped[str] = mapped_column(String)  # MAINTENANCE or REPAIR, as in the funds of the history
+    note: Mapped[str | None] = mapped_column(String)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by_name: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class Reversal(Base):
-    """Cancels one receipt or one expense, with a reason (AT17). Each can be reversed only once."""
+    """Cancels one receipt, expense or opening balance, with a reason (AT17). Each only once."""
 
     __tablename__ = "reversals"
 
@@ -142,6 +163,9 @@ class Reversal(Base):
     )
     expense_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("expenses.id", ondelete="RESTRICT"), unique=True
+    )
+    opening_balance_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cash_opening_balances.id", ondelete="RESTRICT"), unique=True
     )
     reason: Mapped[str] = mapped_column(String)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(

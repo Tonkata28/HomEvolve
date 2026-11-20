@@ -26,7 +26,7 @@ export interface Receipt {
 }
 
 export interface BookEntry {
-  kind: 'INCOME' | 'EXPENSE' | 'REVERSAL';
+  kind: 'OPENING' | 'INCOME' | 'EXPENSE' | 'REVERSAL';
   id: string;
   targetId: string | null;
   title: string;
@@ -38,9 +38,26 @@ export interface BookEntry {
   reversed: boolean;
 }
 
+/** The cash the building had before it started using the app (entered once, reversed if wrong). */
+export interface OpeningBalance {
+  id: string;
+  condominiumId: string;
+  amountCents: number;
+  asOf: string;
+  fund: CashFund;
+  note: string | null;
+  createdBy: string;
+  createdAt: string;
+  reversedReason: string | null;
+  canReverse: boolean;
+}
+
+export type CashFund = 'MAINTENANCE' | 'REPAIR';
+
 export interface CashBook {
   condominiumId: string;
   balanceCents: number;
+  openingBalance: OpeningBalance | null;
   undocumentedThisMonthCents: number;
   entries: BookEntry[];
   nextReceiptNumber: number;
@@ -134,6 +151,14 @@ export const fetchCashUnit = (condominiumId: string, unitId: string) =>
     `/condominiums/${condominiumId}/cash/units/${unitId}`,
   );
 
+export const recordOpeningBalance = (
+  condominiumId: string,
+  opening: { amountCents: number; asOf: string; fund: CashFund; note: string | null },
+) => api<OpeningBalance>('POST', `/condominiums/${condominiumId}/cash/opening-balance`, opening);
+
+export const fetchOpeningBalance = (openingId: string) =>
+  api<OpeningBalance>('GET', `/cash/opening-balances/${openingId}`);
+
 export const recordIncome = (condominiumId: string, unitId: string, chargeIds: string[]) =>
   api<Receipt>('POST', `/condominiums/${condominiumId}/cash/incomes`, { unitId, chargeIds });
 
@@ -160,8 +185,10 @@ export const disputeExpense = (expenseId: string, text: string) =>
 export const decideExpense = (expenseId: string, approve: boolean) =>
   api<Expense>('POST', `/expenses/${expenseId}/decision`, { approve });
 
-export const reverseRecord = (target: { receiptId?: string; expenseId?: string }, reason: string) =>
-  api<void>('POST', '/cash/reversals', { ...target, reason });
+export const reverseRecord = (
+  target: { receiptId?: string; expenseId?: string; openingBalanceId?: string },
+  reason: string,
+) => api<void>('POST', '/cash/reversals', { ...target, reason });
 
 export const fetchController = (condominiumId: string) =>
   api<{ current: ControllerChoice | null; candidates: ControllerChoice[] }>(

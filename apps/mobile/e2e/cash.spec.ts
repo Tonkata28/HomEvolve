@@ -109,3 +109,77 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   await expectNoHorizontalOverflow(page);
   await shot(page, 'cash-book');
 });
+
+test('a building that already had cash enters its opening balance', async ({ page, request }) => {
+  const fresh = await newBuilding(request, mail, 'opening');
+  await signInWith(page, fresh.refreshToken);
+  page.on('dialog', (dialog) => dialog.accept('Грешна сума'));
+  const book = `/buildings/${fresh.buildingId}/finance/cash?condominium=${fresh.condominiumId}`;
+  const noDocumentExpense = async (amount: string) => {
+    await page.goto(
+      `/buildings/${fresh.buildingId}/finance/cash/expense?condominium=${fresh.condominiumId}`,
+    );
+    await page.getByLabel('Сума').fill(amount);
+    await page.getByText('Нямам документ').click();
+    await page.getByLabel('Причина').fill('Майстор без бележка');
+    await page.getByLabel('Телефон на майстора').fill('0888123456');
+    await page.getByLabel('Описание').fill('Крушки за стълбището');
+    await page.getByRole('button', { name: 'Запиши разхода' }).click();
+  };
+
+  // An empty book offers the opening balance once.
+  await page.goto(book);
+  await page.getByRole('link', { name: /Въведи началната наличност/ }).click();
+  await expect(page.getByRole('heading', { name: 'Начална наличност', exact: true })).toBeVisible();
+  await page.getByLabel('Сума в касата').fill('250');
+  await page.getByLabel('Бележка (по избор)').fill('Предадени от Иван');
+  await expect(page.getByRole('button', { name: 'Поддръжка', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'opening-balance');
+  await page.getByRole('button', { name: 'Запиши началната наличност' }).click();
+
+  // In the book: the balance, the row, and no offer any more.
+  await expect(page.getByRole('heading', { name: 'Касова книга' })).toBeVisible();
+  await expect(page.getByText('250,00 €', { exact: true })).toBeVisible();
+  await expect(page.getByText('Начална наличност', { exact: true })).toBeVisible();
+  await expect(page.getByText('Предадени от Иван · Мария К.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Въведи началната наличност/ })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'book-with-opening');
+
+  // 20 € out of 250 € is no warning: the expense is saved straight away.
+  await noDocumentExpense('20');
+  await expect(page.getByText('Не е оспорван · записът не е променян')).toBeVisible();
+
+  // A wrong opening balance is reversed, never edited; then the book offers it again.
+  await page.goto(book);
+  await page.getByText('Начална наличност', { exact: true }).click();
+  await expect(page.getByText('Предадени от Иван', { exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'opening-detail');
+  await page.getByRole('button', { name: 'Сторнирай' }).click();
+  await expect(page.getByText('Сторнирана: Грешна сума. Можеш да въведеш нова.')).toBeVisible();
+  await page.goto(book);
+  await expect(page.getByText('Сторно на началната наличност')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Въведи началната наличност/ })).toBeVisible();
+
+  // Without it, the low-cash warning points to it.
+  await noDocumentExpense('30');
+  await expect(
+    page.getByText(
+      'В касата има −20,00 €, а разходът е 30,00 €. След него наличността ще е −50,00 €.',
+    ),
+  ).toBeVisible();
+  const hint = page.getByRole('link', {
+    name: 'Ако в касата е имало пари преди HomEvolve, първо въведи началната наличност.',
+    exact: true,
+  });
+  await expect(hint).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'low-cash-opening-hint');
+  await hint.click();
+  await expect(page.getByLabel('Сума в касата')).toBeVisible();
+});

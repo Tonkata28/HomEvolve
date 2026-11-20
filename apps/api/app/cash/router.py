@@ -23,6 +23,8 @@ from app.cash.schemas import (
     ExpenseOut,
     ExpenseRowOut,
     IncomeIn,
+    OpeningBalanceIn,
+    OpeningBalanceOut,
     ReceiptOut,
     ReversalIn,
 )
@@ -63,6 +65,18 @@ def cash_units(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> list[Cas
 @router.get("/condominiums/{condominium_id}/cash/units/{unit_id}")
 def cash_unit(condominium_id: uuid.UUID, unit_id: uuid.UUID, user: CurrentUser, db: Db) -> CashUnitFinanceOut:
     return service.cash_unit_finance(db, user, condominium_id, unit_id)
+
+
+@router.post("/condominiums/{condominium_id}/cash/opening-balance", status_code=201)
+def record_opening_balance(
+    condominium_id: uuid.UUID, body: OpeningBalanceIn, user: CurrentUser, db: Db
+) -> OpeningBalanceOut:
+    return service.record_opening_balance(db, user, condominium_id, body)
+
+
+@router.get("/cash/opening-balances/{opening_id}")
+def opening_balance(opening_id: uuid.UUID, user: CurrentUser, db: Db) -> OpeningBalanceOut:
+    return service.get_opening_balance(db, user, opening_id)
 
 
 @router.post("/condominiums/{condominium_id}/cash/incomes", status_code=201)
