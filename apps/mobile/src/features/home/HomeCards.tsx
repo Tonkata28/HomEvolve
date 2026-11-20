@@ -3,16 +3,12 @@ import { ArrowRight, ChevronRight, Wrench } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { t } from '../../strings/bg';
-import {
-  communityKey,
-  fetchIssues,
-  fetchPolls,
-  fetchSummary,
-  Poll,
-} from '../community/community-api';
+import { communityKey, fetchPolls, fetchSummary, Poll } from '../community/community-api';
 import { fetchMeetings, meetingsKey } from '../community/meetings-api';
 import {
+  CATEGORIES,
   currentMonth,
+  FeeCategory,
   dayMonth,
   euro,
   euroShort,
@@ -221,44 +217,70 @@ export function UpcomingCard({
   );
 }
 
-/** My signals that are still open; with none, a way to report one. */
-export function MySignalsCard({ buildingId }: { buildingId: string }) {
-  const issues = useQuery({
-    queryKey: [...communityKey(buildingId), 'issues', false],
-    queryFn: () => fetchIssues(buildingId, false),
+const FEE_COLOURS: Record<FeeCategory, string> = {
+  CLEANING: 'bg-fee-cleaning',
+  ELECTRICITY: 'bg-fee-electricity',
+  ELEVATOR: 'bg-fee-elevator',
+  MANAGEMENT: 'bg-fee-management',
+  MAINTENANCE: 'bg-fee-maintenance',
+  REPAIR_FUND: 'bg-fee-repair',
+  EXTRA: 'bg-fee-extra',
+};
+
+/**
+ * "Таксата ти · Ноември" (Figma 751:2844): this month's fee of my apartments, split by item,
+ * as a bar and a legend. With no fee this month the card is not shown.
+ */
+export function MonthlyFeeCard({ buildingId }: { buildingId: string }) {
+  const finance = useQuery({
+    queryKey: [...financeKey(buildingId), 'me'],
+    queryFn: () => fetchMyFinance(buildingId),
   });
-  const mine = (issues.data ?? []).filter((issue) => issue.mine);
+  const month = currentMonth();
+  const totals = new Map<FeeCategory, number>();
+  for (const unit of finance.data?.units ?? []) {
+    for (const item of unit.months.find((m) => m.period === month)?.items ?? []) {
+      totals.set(item.category, (totals.get(item.category) ?? 0) + item.amountCents);
+    }
+  }
+  const parts = CATEGORIES.filter((c) => (totals.get(c) ?? 0) > 0).map((category) => ({
+    category,
+    cents: totals.get(category)!,
+  }));
+  const total = parts.reduce((sum, p) => sum + p.cents, 0);
+  if (total === 0) return null;
+
   return (
-    <section className="rounded-xl bg-action-soft p-4">
-      <div className="flex items-center gap-3">
-        <Wrench size={22} strokeWidth={1.7} className="text-action" aria-hidden="true" />
-        <div>
-          <h2 className="type-title-3 text-action">{t.home.mySignals}</h2>
-          <p className="type-caption text-text-muted">
-            {issues.isPending
-              ? t.common.loading
-              : mine.length
-                ? t.home.activeSignals(mine.length)
-                : t.home.noSignals}
-          </p>
-        </div>
+    <section className={CARD} aria-label={t.home.monthlyFee(monthName(month, true))}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="type-title-3 text-action">{t.home.monthlyFee(monthName(month, true))}</h2>
+        <p className="type-title-3 text-action">{euro(total)}</p>
       </div>
-      <Link
-        to={
-          mine.length
-            ? `/buildings/${buildingId}/community?tab=signals`
-            : `/buildings/${buildingId}/community/signals/new`
-        }
-        className="type-body mt-3 flex items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 text-text"
-      >
-        <span className="truncate">{mine.length ? mine[0]!.title : t.home.reportSignal}</span>
-        <ChevronRight
-          size={18}
-          strokeWidth={2}
-          className="shrink-0 text-text-muted"
-          aria-hidden="true"
-        />
-      </Link>
+      <div className="mt-3 flex h-3 overflow-hidden rounded-pill" aria-hidden="true">
+        {parts.map((p) => (
+          <span
+            key={p.category}
+            className={FEE_COLOURS[p.category]}
+            style={{ width: `${(p.cents / total) * 100}%` }}
+          />
+        ))}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
+        {parts.map((p) => (
+          <li
+            key={p.category}
+            className={`type-caption flex items-center gap-2 text-text-muted ${
+              p.category === 'REPAIR_FUND' ? 'col-span-2' : ''
+            }`}
+          >
+            <span
+              className={`size-2.5 shrink-0 rounded-pill ${FEE_COLOURS[p.category]}`}
+              aria-hidden="true"
+            />
+            {t.home.feePart(t.finance.categories[p.category], euro(p.cents))}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

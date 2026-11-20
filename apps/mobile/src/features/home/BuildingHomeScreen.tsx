@@ -12,7 +12,7 @@ import { accessKey, fetchAccess } from '../access/access-api';
 import {
   CollectedCard,
   DueAndPoll,
-  MySignalsCard,
+  MonthlyFeeCard,
   SignalsToProcessCard,
   UpcomingCard,
 } from './HomeCards';
@@ -65,7 +65,7 @@ export function BuildingHomeScreen() {
                 <>
                   <DueAndPoll buildingId={buildingId} />
                   <UpcomingCard buildingId={buildingId} always />
-                  <MySignalsCard buildingId={buildingId} />
+                  <MonthlyFeeCard buildingId={buildingId} />
                 </>
               ) : (
                 <>

@@ -74,7 +74,8 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await expect(page.getByRole('region', { name: /За плащане ·/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Няма активна анкета' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Подай сигнал' })).toBeVisible();
+  // „Липите“ А has no fees yet: the monthly fee card is left out (Figma 751:2844 has it only with a fee).
+  await expect(page.getByRole('region', { name: /Таксата ти ·/ })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await shot(page, 'home-personal');
 
@@ -129,7 +130,7 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await expect(page.getByRole('link', { name: /Апартамент 9/ })).toBeVisible();
 });
 
-test('the personal home shows what is due, the open poll, meetings and my signals', async ({
+test('the personal home shows what is due, the open poll, meetings and the monthly fee', async ({
   page,
 }) => {
   await signIn(page, 'sobstvenik@example.com', DEMO_PASSWORD);
@@ -141,7 +142,10 @@ test('the personal home shows what is due, the open poll, meetings and my signal
   await expect(page.getByText('Да бъде ли обновено осветлението във входа?')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
   await expect(page.getByText('Общо събрание').first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Моите сигнали' })).toBeVisible();
+  // Instead of signals, this month's fee split by item (Figma 751:2844).
+  const fee = page.getByRole('region', { name: /Таксата ти ·/ });
+  await expect(fee).toBeVisible();
+  await expect(fee.getByText(/Почистване · \d/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'home-personal-dashboard');
 

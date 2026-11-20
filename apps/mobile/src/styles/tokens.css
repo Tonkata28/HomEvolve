@@ -32,6 +32,15 @@
   --color-warning: #9a6200;
   --color-warning-bg: #fff2d9;
   --color-success: #2a7454;
+
+  /* Colour: fee categories, for the "Таксата ти" bar on Home (Figma 751:2844) */
+  --color-fee-cleaning: #0b4f7f;
+  --color-fee-electricity: #4b8fc6;
+  --color-fee-elevator: #3b9a8b;
+  --color-fee-management: #d6a04a;
+  --color-fee-maintenance: #6f8597;
+  --color-fee-repair: #8a86c6;
+  --color-fee-extra: #c06b6b;
   --color-success-bg: #e6f4ec;
   --color-pay-button: #000000;
 
