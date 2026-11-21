@@ -712,6 +712,8 @@ export const t = {
       `${paid} от ${total} обекта са платили${due ? ` · падеж ${due}` : ''}`,
     notPaid: 'Не са платили',
     noneLate: 'Няма просрочени плащания.',
+    noOwner: 'Няма собственик в домовата книга',
+    withoutProfile: 'без профил',
     months: (n: number) => (n === 1 ? '1 месец' : `${n} месеца`),
     seeAll: (n: number, amount: string) => `Виж всички ${n} · ${amount} общо`,
     chargeMonth: (month: string) => `Начисления за ${month}`,

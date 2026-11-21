@@ -73,3 +73,20 @@ test('a manager sets the fees and pays for their apartment in two parts', async 
   await expect(page.getByText('1 от 4 обекта са платили')).toBeVisible();
   await shot(page, 'finance-all-paid');
 });
+
+test('the manager sees whose apartment owes, even without a profile', async ({ page }) => {
+  // Demo data: in „Липите“ Вход Б, ап. 1 and ап. 2 belong to people from the house book.
+  await page.goto('/login');
+  await page.getByLabel('Имейл').fill('upravitel@example.com');
+  await page.getByLabel('Парола', { exact: true }).fill('HomEvolve-Demo-2026');
+  await page.getByRole('button', { name: 'Влез' }).click();
+  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+  await expect(page).toHaveURL(/\/buildings\/[\w-]+/);
+  const buildingId = page.url().match(/buildings\/([\w-]+)/)![1];
+  await page.goto(`/buildings/${buildingId}/finance?view=management`);
+  await expect(page.getByText('Ап. 2 · Вход Б', { exact: true })).toBeVisible();
+  await expect(page.getByText('Антонио Симеонов', { exact: true })).toBeVisible();
+  await expect(page.getByText(/ · без профил$/).first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await shot(page, 'unpaid-with-owners');
+});

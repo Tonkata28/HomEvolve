@@ -503,8 +503,12 @@ export function UnpaidRow({ unit }: { unit: ManagementFinance['unpaid'][number] 
       </span>
       <span className="min-w-0 flex-1">
         <span className="type-body-strong block text-text">{unit.unitLabel}</span>
+        <span className="type-caption block truncate text-text">
+          {unit.ownerName || t.finance.noOwner}
+        </span>
         <span className="type-caption block truncate text-text-muted">
           {unit.months.map((m) => monthName(m, true)).join(', ')}
+          {unit.ownerName && !unit.registered ? ` · ${t.finance.withoutProfile}` : ''}
         </span>
       </span>
       <span className="flex flex-col items-end gap-1">

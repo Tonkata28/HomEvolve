@@ -282,11 +282,21 @@ def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitO
         if due > 0:
             debts[charge.unit_id][charge.period] += due
             units[charge.unit_id] = charge.unit
+    owners: dict[uuid.UUID, list[Person]] = defaultdict(list)
+    for unit_id, person in db.execute(
+        select(Ownership.unit_id, Person)
+        .join(Person, Person.id == Ownership.person_id)
+        .where(Ownership.unit_id.in_(list(debts)), Ownership.ended_at.is_(None))
+        .order_by(Person.full_name)
+    ):
+        owners[unit_id].append(person)
     result = [
         UnpaidUnitOut(
             unit_id=unit_id,
             unit_number=units[unit_id].number,
             unit_label=unit_label(units[unit_id], units[unit_id].entrance),
+            owner_name=", ".join(p.full_name for p in owners[unit_id]),
+            registered=any(p.user_id for p in owners[unit_id]),
             months=sorted(months),
             due_cents=sum(months.values()),
         )

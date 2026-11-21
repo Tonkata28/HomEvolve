@@ -9,7 +9,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.auth import sessions
-from app.buildings.models import CondominiumStatus, ManagementMode
+from app.buildings.models import CondominiumStatus, ManagementMode, Ownership, Person
 from app.buildings.setup import find_unit
 from app.finance.charges import amounts_for, generate_month, next_month, this_month
 from app.finance.models import Charge, FeeBasis, FeeRule, JournalEntry, JournalKind, Payment
@@ -220,6 +220,11 @@ def test_manager_overview_history_report_and_csv(client, db, building):
 
 
 def test_overdue_units_are_listed(client, db, building):
+    offline = Person(full_name="Антонио Симеонов")  # from the house book, never registered
+    db.add(offline)
+    db.flush()
+    db.add(Ownership(unit_id=find_unit(db, building["condo"], "А", "4").id, person_id=offline.id))
+    db.commit()
     add_rule(client, building)
     charge = db.scalars(select(Charge)).first()
     db.execute(text("UPDATE charges SET due_date = due_date - 40"))
@@ -228,6 +233,11 @@ def test_overdue_units_are_listed(client, db, building):
         f"/api/buildings/{building['building_id']}/finance/manage", headers=building["manager"]
     ).json()
     assert len(unpaid["unpaid"]) == 6 and unpaid["unpaid"][0]["dueCents"] == charge.amount_cents
+    # The manager sees whose apartment it is: an owner with a profile, one only in the house book, or nobody.
+    rows = {u["unitLabel"]: (u["ownerName"], u["registered"]) for u in unpaid["unpaid"]}
+    assert rows["Ап. 2 · Вход А"] == ("Георги", True)
+    assert rows["Ап. 4 · Вход А"] == ("Антонио Симеонов", False)
+    assert rows["Ап. 5 · Вход А"] == ("", False)
     owner = my_finance(client, building).json()["units"][0]
     assert owner["overdueMonths"] == 1 and owner["months"][0]["overdue"]
 

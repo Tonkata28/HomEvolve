@@ -124,6 +124,10 @@ class UnpaidUnitOut(CamelModel):
     unit_id: uuid.UUID
     unit_number: str
     unit_label: str
+    # Who owns it, from the house book ("" if nobody), and whether any of them has a profile:
+    # an owner without one never sees the debt in the app, so the manager has to reach them.
+    owner_name: str
+    registered: bool
     months: list[date]
     due_cents: int
 

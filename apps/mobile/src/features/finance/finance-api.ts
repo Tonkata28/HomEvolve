@@ -54,6 +54,10 @@ export interface UnpaidUnit {
   unitId: string;
   unitNumber: string;
   unitLabel: string;
+  /** From the house book; "" when nobody is entered. */
+  ownerName: string;
+  /** Whether any owner has a profile (one without it never sees the debt in the app). */
+  registered: boolean;
   months: string[];
   dueCents: number;
 }
