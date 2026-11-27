@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import Enum, ForeignKey, Index, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +54,8 @@ class AccessDevice(Base):
         Timestamp, default=utcnow, server_default=func.current_timestamp()
     )
     revoked_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+    key_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
     entrance: Mapped[Entrance] = relationship()
 

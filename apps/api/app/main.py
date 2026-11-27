@@ -16,6 +16,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
+from app.access import device_link
+from app.access.device_connections import DeviceConnections
+from app.access.device_endpoint import router as device_router
 from app.access.router import router as access_router
 from app.auth.router import router as auth_router
 from app.buildings.router import router as buildings_router
@@ -66,6 +69,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logging.getLogger("homevolve").exception("Monthly charges failed at start-up")
     yield
+    await _app.state.device_connections.close()
 
 
 def create_app() -> FastAPI:
@@ -79,6 +83,8 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json" if docs else None,
         lifespan=lifespan,
     )
+    app.state.device_connections = DeviceConnections()
+    device_link.links = app.state.device_connections
     install_error_handlers(app)
 
     @app.middleware("http")
@@ -114,6 +120,7 @@ def create_app() -> FastAPI:
     app.include_router(community_router, prefix="/api")
     app.include_router(meetings_router, prefix="/api")
     app.include_router(access_router, prefix="/api")
+    app.include_router(device_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
     return app

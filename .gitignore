@@ -13,6 +13,8 @@ coverage/
 *.jks
 google-services.json
 firmware/esp32/include/secrets.h
+firmware/esp32/.pio/
+firmware/esp32/build/
 
 # Android build output
 apps/mobile/android/.gradle/
@@ -61,3 +63,6 @@ AGENTS.md
 
 # Copied from node_modules by vite.config.ts (ocrAssets); the language data in public/ocr/lang stays.
 apps/mobile/public/ocr/*.js
+
+# Local WSS certificates and development-only credentials
+apps/api/.local-device/

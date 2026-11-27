@@ -8,6 +8,7 @@ import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { BottomSheet } from '../community/ui';
+import { useHoldToUnlock } from './use-hold-to-unlock';
 import {
   accessKey,
   EntranceAccess,
@@ -18,8 +19,8 @@ import {
   unlockKey,
 } from './access-api';
 
-/** How long the screen shows "unlocked"; the same time the controller keeps the lock released. */
-const UNLOCKED_MS = 15_000;
+/** The controller confirms after both calibrated movements have completed. */
+const RESULT_MS = 2000;
 
 type Phase = 'idle' | 'sending' | 'done' | 'failed';
 
@@ -62,10 +63,10 @@ export function UnlockScreen() {
 
   const phase = phaseOf(press.isPending, press.isError, requestId ? request.data : undefined);
 
-  // After the unlocked time the screen goes back to "locked".
+  // Briefly show confirmation after the complete open/return cycle.
   useEffect(() => {
     if (phase !== 'done') return;
-    const timer = window.setTimeout(() => setRequestId(null), UNLOCKED_MS);
+    const timer = window.setTimeout(() => setRequestId(null), RESULT_MS);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
@@ -159,8 +160,9 @@ export function UnlockScreen() {
             </div>
 
             <UnlockButton
+              key={entrance.entranceId}
               phase={phase}
-              disabled={entrance.deviceName === null || phase === 'sending'}
+              disabled={entrance.deviceName === null || phase === 'sending' || phase === 'done'}
               onPress={() => press.mutate(entrance.entranceId)}
             />
 
@@ -232,6 +234,7 @@ function UnlockButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const { holding, handlers } = useHoldToUnlock(disabled, onPress);
   const label =
     phase === 'sending' ? t.access.sending : phase === 'done' ? t.access.unlocked : t.access.button;
   return (
@@ -248,8 +251,8 @@ function UnlockButton({
       <button
         type="button"
         disabled={disabled}
-        onClick={onPress}
-        className={`relative flex size-[196px] flex-col items-center justify-center gap-4 rounded-pill text-action-text shadow-fab transition-[filter] active:brightness-95 disabled:cursor-not-allowed ${
+        {...handlers}
+        className={`relative flex size-[196px] touch-none select-none flex-col items-center justify-center gap-4 rounded-pill text-action-text shadow-fab transition-[filter] active:brightness-95 disabled:cursor-not-allowed ${
           phase === 'done'
             ? 'bg-success'
             : 'bg-linear-to-b from-action/85 to-action disabled:opacity-60'
@@ -260,7 +263,7 @@ function UnlockButton({
         ) : (
           <Lock size={56} strokeWidth={1.6} aria-hidden="true" />
         )}
-        <span className="type-caption-strong tracking-wider uppercase">{label}</span>
+        <span className="type-caption-strong tracking-wider uppercase">{holding ? t.access.holding : label}</span>
       </button>
     </div>
   );

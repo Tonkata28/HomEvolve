@@ -40,6 +40,8 @@
 | smtp-server, mailparser | прихващане на имейли в тестовете | MIT-0 / MIT |
 | embedded-postgres | PostgreSQL без Docker при разработка | MIT |
 | PostgreSQL | база данни | PostgreSQL License |
+| arduinoWebSockets (Links2004), WebSockets 2.7.2 | WSS клиент на ESP32 | LGPL-2.1-or-later |
+| ArduinoJson 7.4.2 | JSON договорът на ESP32 | MIT |
 
 ## Шрифт
 

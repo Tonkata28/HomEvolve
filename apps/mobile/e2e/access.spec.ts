@@ -8,6 +8,17 @@ import { expect, Page, test } from '@playwright/test';
 
 const DEMO_PASSWORD = 'HomEvolve-Demo-2026';
 
+async function holdUnlock(page: Page): Promise<void> {
+  const button = page.getByRole('button', { name: 'Отключи', exact: true });
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (!box) throw new Error('Unlock button is not visible');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1150);
+  await page.mouse.up();
+}
+
 async function shot(page: Page, name: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
@@ -51,7 +62,7 @@ test('an owner opens "Моят вход" and an offline controller is reported a
   await expectNoHorizontalOverflow(page);
   await shot(page, 'unlock-idle');
 
-  await page.getByRole('button', { name: 'Отключи', exact: true }).click();
+  await holdUnlock(page);
   await expect(page.getByText('Не успяхме да отключим')).toBeVisible();
   await expect(
     page.getByText('Устройството на входа няма връзка. Опитай след малко.'),
@@ -98,4 +109,30 @@ test('a tenant can open "Моят вход" before a controller is fitted', asyn
   await page.getByRole('link', { name: 'Отключи входа' }).click();
   await expect(page.getByRole('heading', { name: 'Наемател' })).toBeVisible();
   await expect(page.getByText('Няма устройство на входа')).toBeVisible();
+});
+
+
+test('unlock requires a hold and cancelling the hold sends no command', async ({ page }) => {
+  await openLipite(page, 'sobstvenik@example.com');
+  await page.getByRole('link', { name: 'Отключи входа' }).click();
+  const button = page.getByRole('button', { name: 'Отключи', exact: true });
+  let requests = 0;
+  await page.route('**/api/entrances/*/unlock', async (route) => {
+    requests += 1;
+    await route.fulfill({ status: 201, json: {
+      id: '00000000-0000-4000-8000-000000000001', status: 'FAILED', reason: 'DEVICE_OFFLINE',
+    } });
+  });
+  await button.click();
+  await page.waitForTimeout(1100);
+  expect(requests).toBe(0);
+  await button.focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(250);
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(1100);
+  expect(requests).toBe(0);
+  await holdUnlock(page);
+  expect(requests).toBe(1);
+  await expect(page.getByText('Не успяхме да отключим')).toBeVisible();
 });
