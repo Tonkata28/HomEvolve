@@ -98,6 +98,21 @@ export const fetchProtocol = (id: string) => api<ProtocolData>('GET', `/meetings
 export const saveProtocol = (id: string, answers: ProtocolAnswers) =>
   api<ProtocolData>('PUT', `/meetings/${id}/protocol`, answers);
 
+export interface AiSuggestion {
+  field: 'summary' | 'proposal' | 'followUp' | 'notes';
+  agendaItemId: string | null;
+  original: string;
+  suggestion: string;
+}
+
+/** Reworded texts for the form as it is now; nothing is saved (MEET06). */
+export const fetchAiSuggestions = (id: string, answers: ProtocolAnswers) =>
+  api<{ suggestions: AiSuggestion[]; dropped: number }>(
+    'POST',
+    `/meetings/${id}/protocol/ai-suggestions`,
+    answers,
+  );
+
 export const publishProtocol = (id: string) =>
   api<ProtocolData>('POST', `/meetings/${id}/protocol/publish`);
 

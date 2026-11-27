@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.auth.router import CurrentUser
 from app.db import get_db
 from app.meetings import service
-from app.meetings.schemas import IntentionIn, MeetingIn, MeetingOut, ProtocolIn, ProtocolOut
+from app.meetings.schemas import AiSuggestionsOut, IntentionIn, MeetingIn, MeetingOut, ProtocolIn, ProtocolOut
 
 router = APIRouter(tags=["meetings"])
 
@@ -52,6 +52,12 @@ def protocol(meeting_id: uuid.UUID, user: CurrentUser, db: Db) -> ProtocolOut:
 @router.put("/meetings/{meeting_id}/protocol")
 def save_protocol(meeting_id: uuid.UUID, body: ProtocolIn, user: CurrentUser, db: Db) -> ProtocolOut:
     return service.save_protocol(db, user, meeting_id, body)
+
+
+@router.post("/meetings/{meeting_id}/protocol/ai-suggestions")
+def ai_suggestions(meeting_id: uuid.UUID, body: ProtocolIn, user: CurrentUser, db: Db) -> AiSuggestionsOut:
+    """Reworded texts for the draft in the form (not the saved one). Only the manager."""
+    return service.ai_suggestions(db, user, meeting_id, body)
 
 
 @router.post("/meetings/{meeting_id}/protocol/publish")

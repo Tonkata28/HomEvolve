@@ -144,3 +144,17 @@ class ProtocolOut(CamelModel):
     info: ProtocolInfoOut | None
     answers: ProtocolIn | None
     total_units: int
+
+
+class AiSuggestionOut(CamelModel):
+    """One reworded text. The manager accepts or ignores it; nothing is saved by the server."""
+
+    field: Literal["summary", "proposal", "followUp", "notes"]
+    agenda_item_id: uuid.UUID | None  # None for the general notes
+    original: str
+    suggestion: str
+
+
+class AiSuggestionsOut(CamelModel):
+    suggestions: list[AiSuggestionOut]
+    dropped: int  # suggestions that failed the checks (an invented number, a decision...)

@@ -20,7 +20,7 @@ from app.chat import service as chat
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import units_of
-from app.meetings import documents
+from app.meetings import ai_editor, documents
 from app.meetings.models import (
     AgendaItem,
     AttendanceIntention,
@@ -31,6 +31,7 @@ from app.meetings.models import (
 )
 from app.meetings.schemas import (
     AgendaItemOut,
+    AiSuggestionsOut,
     DecisionOut,
     MeetingIn,
     MeetingOut,
@@ -178,6 +179,11 @@ def save_protocol(db: DbSession, user: User, meeting_id: uuid.UUID, data: Protoc
         record.updated_at = utcnow()
     db.commit()
     return protocol(db, user, meeting.id)
+
+
+def ai_suggestions(db: DbSession, user: User, meeting_id: uuid.UUID, data: ProtocolIn) -> AiSuggestionsOut:
+    meeting = _managed(db, user, meeting_id)
+    return ai_editor.suggest(db, user, meeting, data)
 
 
 def publish(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:

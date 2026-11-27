@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileText, Plus, X } from 'lucide-react';
+import { Check, Download, FileText, Plus, Sparkles, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
@@ -10,8 +10,10 @@ import { t } from '../../strings/bg';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatSubLayout } from './ContactsScreens';
 import {
+  AiSuggestion,
   cancelMeeting,
   downloadDocx,
+  fetchAiSuggestions,
   fetchProtocol,
   MeetingFormat,
   MeetingKind,
@@ -592,6 +594,24 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
         />
       </fieldset>
 
+      {!published && (
+        <AiEditor
+          meetingId={meeting.id}
+          form={clean(form)}
+          titleOf={(id) => meeting.agenda.find((a) => a.id === id)?.title ?? ''}
+          onApply={(s) =>
+            s.agendaItemId === null
+              ? setForm((f) => ({ ...f, notes: s.suggestion }))
+              : setForm((f) => ({
+                  ...f,
+                  items: f.items.map((item) =>
+                    item.agendaItemId === s.agendaItemId ? { ...item, [s.field]: s.suggestion } : item,
+                  ),
+                }))
+          }
+        />
+      )}
+
       {save.isSuccess && !published && (
         <FormMessage kind="success">{t.meetings.saved(save.data.info!.version)}</FormMessage>
       )}
@@ -661,6 +681,92 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * „Изглади текста“ (MEET06): Gemini rewords what the manager wrote; the server checks every
+ * suggestion (no new numbers, names or decisions) and saves nothing. Each one is accepted on its
+ * own, into the form; the draft is saved with the usual button.
+ */
+function AiEditor({
+  meetingId,
+  form,
+  titleOf,
+  onApply,
+}: {
+  meetingId: string;
+  form: ProtocolAnswers;
+  titleOf: (agendaItemId: string) => string;
+  onApply: (suggestion: AiSuggestion) => void;
+}) {
+  const [left, setLeft] = useState<AiSuggestion[] | null>(null);
+  const ask = useMutation({
+    mutationFn: () => fetchAiSuggestions(meetingId, form),
+    onSuccess: (result) => setLeft(result.suggestions),
+  });
+  const take = (s: AiSuggestion) => {
+    onApply(s);
+    setLeft((all) => all?.filter((x) => x !== s) ?? null);
+  };
+  const place = (s: AiSuggestion) =>
+    s.agendaItemId === null
+      ? t.meetings.notes
+      : `${titleOf(s.agendaItemId)} · ${t.meetings.aiField[s.field]}`;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl bg-action-soft p-4">
+      <div className="flex items-start gap-3">
+        <Sparkles size={20} className="mt-0.5 shrink-0 text-action" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="type-body-strong text-text">{t.meetings.aiTitle}</p>
+          <p className="type-caption text-text-muted">{t.meetings.aiHint}</p>
+        </div>
+      </div>
+      <Button variant="secondary" size="regular" loading={ask.isPending} onClick={() => ask.mutate()}>
+        {t.meetings.aiRun}
+      </Button>
+      {ask.isError && <FormMessage kind="error">{fieldErrorMessage(ask.error)}</FormMessage>}
+      {ask.isSuccess && ask.data.dropped > 0 && (
+        <p className="type-caption text-text-muted">{t.meetings.aiDropped(ask.data.dropped)}</p>
+      )}
+      {left && left.length === 0 && ask.isSuccess && (
+        <p className="type-caption text-text-muted">{t.meetings.aiNothing}</p>
+      )}
+      {left && left.length > 1 && (
+        <button
+          type="button"
+          onClick={() => left.forEach(take)}
+          className="type-link self-start text-action"
+        >
+          {t.meetings.aiTakeAll(left.length)}
+        </button>
+      )}
+      {left?.map((s) => (
+        <article key={`${s.agendaItemId}-${s.field}`} className="rounded-lg bg-surface p-3">
+          <p className="type-caption-strong text-text-muted">{place(s)}</p>
+          <p className="type-caption mt-1 text-text-muted line-through decoration-1">{s.original}</p>
+          <p className="type-body mt-1 text-text">{s.suggestion}</p>
+          <div className="mt-2 flex gap-4">
+            <button
+              type="button"
+              onClick={() => take(s)}
+              className="type-caption-strong inline-flex items-center gap-1 text-action"
+            >
+              <Check size={16} aria-hidden="true" />
+              {t.meetings.aiTake}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeft((all) => all?.filter((x) => x !== s) ?? null)}
+              className="type-caption-strong text-text-muted"
+            >
+              {t.meetings.aiKeep}
+            </button>
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }
 

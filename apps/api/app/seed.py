@@ -587,6 +587,9 @@ def main() -> None:
         community = seed_community(db)
         devices = seed_access(db)
         library = seed_library(db)
+        from app.seed_life import seed_life  # imports seed.py itself, so it is loaded here
+
+        life = seed_life(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
@@ -598,6 +601,8 @@ def main() -> None:
         print("Demo entrance controller created.")
     if library:
         print("Demo documents and offers created.")
+    if life:
+        print("Demo residents, chats, polls, signals and meetings created.")
 
 
 if __name__ == "__main__":

@@ -108,6 +108,11 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
       />
       {finance.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
       {finance.isError && <FormMessage kind="error">{errorMessage(finance.error)}</FormMessage>}
+      {/* With one apartment there are no chips, so its label says which one this is: a manager
+          of entrance Б who lives in entrance А must see that these are entrance А's fees. */}
+      {units.length === 1 && unit && (
+        <p className="type-caption-strong mb-3 text-text-muted">{unit.unitLabel}</p>
+      )}
       {units.length > 1 && (
         <div className="mb-3 flex flex-wrap gap-2">
           {units.map((u) => (
@@ -168,7 +173,9 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
     return (
       <section className="rounded-xl bg-surface p-4">
         <h2 className="type-title-2 text-text">{t.finance.noCharges}</h2>
-        <p className="type-body mt-2 text-text-muted">{t.finance.noChargesHint}</p>
+        <p className="type-body mt-2 text-text-muted">
+          {t.finance.noChargesHintFor(unit.unitLabel)}
+        </p>
       </section>
     );
   }
