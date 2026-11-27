@@ -124,7 +124,10 @@ def unit(db: DbSession, user: User, unit_id: uuid.UUID) -> UnitDetailOut:
         household=[person(p, o.started_at) for p, o in occupants if o.kind == OccupancyKind.RESIDENT],
         tenants=[person(p, o.started_at) for p, o in occupants if o.kind == OccupancyKind.TENANT],
         is_owner=access.owns_unit(db, user, unit_id),
-        join_code=found.entrance.condominium.join_code if access.owns_unit(db, user, unit_id) else None,
+        can_manage=manager,
+        join_code=found.entrance.condominium.join_code
+        if manager or access.owns_unit(db, user, unit_id)
+        else None,
     )
 
 

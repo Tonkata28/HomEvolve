@@ -255,3 +255,67 @@ export function shortTime(iso: string): string {
   if (date.toDateString() === yesterday.toDateString()) return t.chat.yesterday;
   return date.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit' });
 }
+
+/**
+ * Asks for a short text in the app's own sheet (instead of the browser's grey prompt box):
+ * a note on a signal, the reason for a reversal, what is wrong with an expense.
+ */
+export function PromptSheet({
+  title,
+  placeholder,
+  confirm,
+  minLength = 2,
+  onSubmit,
+  onClose,
+}: {
+  title: string;
+  placeholder?: string;
+  confirm: string;
+  minLength?: number;
+  onSubmit: (text: string) => void;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState('');
+  const ready = text.trim().length >= minLength;
+  return (
+    <BottomSheet label={title} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ready) {
+            onSubmit(text.trim());
+            onClose();
+          }
+        }}
+      >
+        <h2 className="type-title-3 text-text">{title}</h2>
+        <textarea
+          autoFocus
+          rows={3}
+          maxLength={500}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={placeholder}
+          aria-label={title}
+          className="type-body mt-3 w-full resize-none rounded-md bg-surface p-3 text-text outline-1 -outline-offset-1 outline-border-strong placeholder:text-text-muted focus:outline-2 focus:outline-action"
+        />
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="type-body-strong h-11 rounded-pill bg-action-soft text-action"
+          >
+            {t.chat.cancel}
+          </button>
+          <button
+            type="submit"
+            disabled={!ready}
+            className="type-body-strong h-11 rounded-pill bg-action text-action-text disabled:opacity-50"
+          >
+            {confirm}
+          </button>
+        </div>
+      </form>
+    </BottomSheet>
+  );
+}

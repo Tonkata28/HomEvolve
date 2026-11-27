@@ -34,6 +34,7 @@ export interface UnitDetail {
   household: UnitPerson[];
   tenants: UnitPerson[];
   isOwner: boolean;
+  canManage: boolean;
   joinCode: string | null;
 }
 

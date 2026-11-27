@@ -113,7 +113,6 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
 
 function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: string }) {
   const queryClient = useQueryClient();
-  const [fileError, setFileError] = useState<unknown>(null);
   const intention = useMutation({
     mutationFn: (going: boolean) => setIntention(meeting.id, going),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: meetingsKey(buildingId) }),
@@ -170,16 +169,8 @@ function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: s
           <p className="type-micro mt-2 text-text-muted">{t.meetings.intentionNote}</p>
         </>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => openPdf(`/meetings/${meeting.id}/invitation.pdf`).catch(setFileError)}
-          className="type-caption-strong flex h-10 items-center gap-1.5 rounded-pill bg-action-soft px-4 text-action"
-        >
-          <FileText size={16} aria-hidden="true" />
-          {t.meetings.invitation}
-        </button>
-        {meeting.onlineUrl && (
+      {meeting.onlineUrl && (
+        <div className="mt-3 flex flex-wrap gap-2">
           <a
             href={meeting.onlineUrl}
             target="_blank"
@@ -188,8 +179,8 @@ function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: s
           >
             {t.meetings.join}
           </a>
-        )}
-      </div>
+        </div>
+      )}
       {meeting.canManage && (
         <div className="mt-3 border-t border-border pt-3">
           <p className="type-caption text-text-muted">
@@ -204,11 +195,11 @@ function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: s
           </Link>
         </div>
       )}
-      {intention.isError || fileError ? (
+      {intention.isError && (
         <div className="mt-2">
-          <FormMessage kind="error">{fieldErrorMessage(intention.error ?? fileError)}</FormMessage>
+          <FormMessage kind="error">{fieldErrorMessage(intention.error)}</FormMessage>
         </div>
-      ) : null}
+      )}
     </article>
   );
 }

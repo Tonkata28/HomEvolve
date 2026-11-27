@@ -28,6 +28,7 @@ import {
 import { CATEGORIES, dayMonth, euro, FeeCategory, financeKey, parseEuro } from './finance-api';
 import { FinanceLayout, InfoRow } from './FinanceLayout';
 import { ItemizedMonth, WholeMonth } from './PaymentScreens';
+import { PromptSheet } from '../community/ui';
 
 function useIds() {
   const { buildingId = '' } = useParams();
@@ -449,18 +450,27 @@ export function ReverseButton({
   pending: boolean;
   onReason: (reason: string) => void;
 }) {
+  const [asking, setAsking] = useState(false);
   return (
-    <button
-      type="button"
-      disabled={pending}
-      onClick={() => {
-        const reason = window.prompt(t.cash.reversePrompt)?.trim();
-        if (reason && reason.length >= 3) onReason(reason);
-      }}
-      className="type-link mx-auto py-2 text-danger disabled:opacity-60"
-    >
-      {t.cash.reverse}
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => setAsking(true)}
+        className="type-link mx-auto py-2 text-danger disabled:opacity-60"
+      >
+        {t.cash.reverse}
+      </button>
+      {asking && (
+        <PromptSheet
+          title={t.cash.reversePrompt}
+          confirm={t.cash.reverse}
+          minLength={3}
+          onSubmit={onReason}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 }
 

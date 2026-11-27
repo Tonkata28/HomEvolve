@@ -77,7 +77,11 @@ def test_the_people_of_a_unit_see_each_other_and_nobody_else_does(client, b):
     tenant = client.get(f"/api/units/{b['a2']}", headers=b["elena"]).json()
     assert tenant["isOwner"] is False and tenant["joinCode"] is None
     # The manager of the entrance sees it; a neighbour and a stranger do not.
-    assert client.get(f"/api/units/{b['a2']}", headers=b["maria"]).status_code == 200
+    manager = client.get(f"/api/units/{b['a2']}", headers=b["maria"])
+    assert manager.status_code == 200
+    # The manager may invite the owner from the house book (Ана has no profile yet).
+    assert manager.json()["canManage"] is True and manager.json()["joinCode"] == "UNITSTSA"
+    assert unit["canManage"] is False and tenant["canManage"] is False
     assert client.get(f"/api/units/{b['a2']}", headers=b["petar"]).status_code == 404
     assert client.get(f"/api/units/{b['a2']}", headers=b["stranger"]).status_code == 404
 

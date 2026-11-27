@@ -24,6 +24,7 @@ import {
   saveRule,
   stopRule,
 } from './finance-api';
+import { ConfirmDialog } from '../community/ui';
 
 /**
  * "Правила за разпределение": the fees of a condominium. No Figma frame yet; it follows the
@@ -158,6 +159,7 @@ function RuleForm({
       saveRule(condominiumId, { category, basis, amountCents: cents!, dueDay: day, starts }),
     onSuccess: onSaved,
   });
+  const [confirmStop, setConfirmStop] = useState(false);
   const stop = useMutation({ mutationFn: () => stopRule(rule!.id), onSuccess: onSaved });
 
   function submit(event: FormEvent) {
@@ -243,10 +245,23 @@ function RuleForm({
               variant="secondary"
               className="text-danger"
               loading={stop.isPending}
-              onClick={() => window.confirm(t.finance.stopConfirm) && stop.mutate()}
+              onClick={() => setConfirmStop(true)}
             >
               {t.finance.stop}
             </Button>
+          )}
+          {confirmStop && (
+            <ConfirmDialog
+              title={t.finance.stop}
+              text={t.finance.stopConfirm}
+              confirm={t.finance.stop}
+              busy={stop.isPending}
+              onConfirm={() => {
+                setConfirmStop(false);
+                stop.mutate();
+              }}
+              onCancel={() => setConfirmStop(false)}
+            />
           )}
         </div>
       </form>

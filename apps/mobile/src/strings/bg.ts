@@ -258,6 +258,17 @@ export const t = {
       `${names.join(', ')}${confirmed < names.length ? ` · ${names.length - confirmed} без профил` : ''}`,
     nothingFound: 'Няма обекти, които да отговарят.',
     privacyNote: 'Регистърът показва домовата книга. Личните данни на живущите остават скрити.',
+    unconfirmedFilter: 'Непотвърдени',
+    noProfile: 'Без профил',
+    noOwnerTitle: 'Няма собственик в домовата книга',
+    noOwnerText:
+      'Покани собственика с линк. Той се присъединява с кода, а заявката идва при теб за одобрение.',
+    withoutProfileTitle: (names: string) => `${names} още няма профил`,
+    withoutProfileText:
+      'Покани го с линк. След регистрацията заявката идва при теб и я сравняваш с домовата книга.',
+    inviteOwner: 'Покани собственика',
+    inviteOwnerText: (building: string, entrance: string, number: string, link: string) =>
+      `Здравейте! Поканени сте в HomEvolve за ${building}, вход ${entrance}, ап. ${number}: ${link}. Изберете „Собственик“ и апартамента; ще одобря заявката.`,
     rules: 'Правила',
     rulesText: (n: number) =>
       n ? `Документи на сградата · ${n}` : 'Документи на сградата',
@@ -269,7 +280,8 @@ export const t = {
       EMERGENCY: 'Аварии: ток, вода, газ',
       OTHER: 'Друго',
     },
-    supportEmpty: 'Домоуправителят още не е добавил контакти.',
+    supportEmptyTitle: 'Още няма контакти',
+    supportEmpty: 'Домоуправителят ще добави тук асансьорната фирма, домофона и аварийните служби.',
     supportEmptyManager: 'Добави кого да търсят живущите: асансьорна фирма, домофон, аварийни служби.',
     supportDanger: 'При непосредствена опасност звъни на 112.',
     addContact: 'Добави контакт',
@@ -288,7 +300,8 @@ export const t = {
     peopleSearch: 'Име, обект или роля',
     personLine: (relation: string, unit: string, entrance: string, hasAccount: boolean) =>
       `${relation} · Апартамент ${unit} · Вход ${entrance}${hasAccount ? '' : ' · без профил'}`,
-    peopleEmpty: 'Няма хора, които да отговарят.',
+    peopleEmpty: 'Няма хора, които да отговарят',
+    peopleEmptyText: 'Опитай с друго име, номер на апартамент или роля.',
     peopleNote: 'Данните са само за обектите, които управляваш в тази сграда.',
     devices: 'Устройства и достъп',
     devicesText: 'Входове · Гаражи · Разрешения',
@@ -301,7 +314,8 @@ export const t = {
     reasonPlaceholder: 'Защо правиш промяната',
     history: 'История на промените',
     historyText: 'Автор, време и основание',
-    historyEmpty: 'Още няма промени.',
+    historyEmpty: 'Още няма промени',
+    historyEmptyText: 'Тук ще се появи всяко одобрение, отказ и промяна в регистрите: кой, кога и защо.',
     historyNote:
       'Всеки запис пази автора, времето и основанието. Записите не могат да се променят или изтриват.',
     historyAction: {
@@ -1018,6 +1032,7 @@ export const t = {
     removeAttachment: 'Премахни прикачения файл',
     uploading: 'Качване…',
     announcement: 'Обявление от управлението',
+    pinnedAnnouncement: 'Закачено обявление',
     deletedUser: 'Изтрит потребител',
     blockedNote: 'Не можете да си пишете: единият от вас е блокирал другия.',
     sendFailed: 'Съобщението не беше изпратено. Опитай отново.',
@@ -1076,6 +1091,12 @@ export const t = {
     noContactsFound: 'Няма намерени съседи.',
     contactInfo: 'Контактна информация',
     writeMessage: 'Напиши съобщение',
+    contact: 'Контакт',
+    messageShort: 'Съобщение',
+    emailShort: 'Имейл',
+    unitsInBuilding: 'Обекти в сградата',
+    notSharedContact: 'Няма споделен телефон или имейл.',
+    notSharedPlace: 'Без споделен апартамент',
     contactTitle: 'Контакт',
     // Unified search filters
     entrance: 'Вход',
@@ -1161,6 +1182,7 @@ export const t = {
     resolve: 'Решен',
     addUpdate: 'Добави актуализация',
     updatePrompt: 'Какво е новото по сигнала? Вижда се от всички живущи.',
+    updatePlaceholder: 'напр. Техникът идва в четвъртък сутрин',
     // Withdrawal dialog (Figma 361:3942)
     withdrawTitle: 'Оттегляне на сигнал',
     withdrawText:
@@ -1346,7 +1368,8 @@ export const t = {
     represented: (total: number) => `Колко обекта са представени (от ${total})?`,
     proxies: 'Има ли пълномощни?',
     proxiesCount: 'Брой пълномощни',
-    proxiesNote: 'Бележка за пълномощните (по желание)',
+    proxiesNote: 'Кой кого е упълномощил (по желание)',
+    proxiesNotePlaceholder: 'напр. собственикът на ап. 5 е упълномощил съседа от ап. 7',
     yes: 'Да',
     no: 'Не',
     item: (n: number, title: string) => `Точка ${n}: ${title}`,

@@ -55,22 +55,26 @@ function DueCard({ buildingId }: { buildingId: string }) {
 
   return (
     <section className="flex flex-col rounded-xl bg-action-soft p-3.5" aria-label={label}>
-      <h2 className="type-caption text-text-muted">{label}</h2>
-      <p className="type-title-1 mt-1 text-action">{finance.data ? euro(total) : '…'}</p>
-      {finance.data && (
-        <p className="type-micro mt-0.5 text-text-muted">
-          {first && firstMonth
-            ? t.home.dueDate(dayMonth(firstMonth.dueDate), first.unitLabel.split(' · ')[0]!)
-            : t.home.nothingDueText}
-        </p>
-      )}
-      {overdue > 0 && (
-        <>
-          <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
-          <p className="type-title-3 text-danger">{euro(overdue)}</p>
-        </>
-      )}
-      <div className={`mt-auto grid gap-1.5 pt-3 ${first ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {/* The card is as tall as the poll beside it. Without overdue months the text would leave a
+          gap above the buttons, so it is centred in the free space instead. */}
+      <div className="flex flex-1 flex-col justify-center">
+        <h2 className="type-caption text-text-muted">{label}</h2>
+        <p className="type-title-1 mt-1 text-action">{finance.data ? euro(total) : '…'}</p>
+        {finance.data && (
+          <p className="type-micro mt-0.5 text-text-muted">
+            {first && firstMonth
+              ? t.home.dueDate(dayMonth(firstMonth.dueDate), first.unitLabel.split(' · ')[0]!)
+              : t.home.nothingDueText}
+          </p>
+        )}
+        {overdue > 0 && (
+          <>
+            <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
+            <p className="type-title-3 text-danger">{euro(overdue)}</p>
+          </>
+        )}
+      </div>
+      <div className={`grid gap-1.5 pt-3 ${first ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {first && (
           <Link
             to={`/buildings/${buildingId}/finance/pay?unit=${first.unitId}`}

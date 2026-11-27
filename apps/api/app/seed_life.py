@@ -89,6 +89,23 @@ def seed_life(db: DbSession) -> bool:
     ):
         if who.email in fresh:  # an account from a run that stopped half-way already has its link
             link(db, who, unit(condominium, entrance, number))
+    # Most demo people share where they live and how to reach them, so the contact cards have
+    # something to show. Елена shares nothing: her card shows what privacy looks like (CONTACTS01).
+    for who, phone in (
+        (maria, "+359888100200"),
+        (georgi, "+359888300400"),
+        (stoyan, "+359887111222"),
+        (vesela, None),
+        (boris, None),
+        (petar, "+359899555666"),
+        (desi, None),
+        (nikolay, None),
+        (radka, "+359878777888"),
+    ):
+        who.share_entrance = who.share_unit = who.share_email = True
+        if phone:
+            who.phone = phone
+            who.share_phone = True
     db.commit()
 
     # ── chats ──
@@ -301,6 +318,10 @@ def seed_life(db: DbSession) -> bool:
             community.set_status(db, maria, created.id, StatusIn(status=status, note=note))
         record = db.get(Issue, created.id)
         record.created_at = _ago(days)
+        # The last change came some time after the report (a status, a note), never "now".
+        record.updated_at = _ago(max(days - 1, 0.2)) if status else record.created_at
+        if record.closed_at is not None:
+            record.closed_at = record.updated_at
         db.commit()
 
     signal(

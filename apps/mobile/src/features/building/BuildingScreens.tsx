@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   Check,
@@ -12,11 +12,12 @@ import {
   KeyRound,
   LucideIcon,
   Search,
+  Share2,
   Users,
   Wrench,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BottomNav } from '../../components/BottomNav';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
@@ -224,6 +225,7 @@ function Registers({ buildingId }: { buildingId: string }) {
 /** One apartment (693:1439). Its owners and residents, and the manager, may open it. */
 export function UnitScreen() {
   const { buildingId = '', unitId = '' } = useParams();
+  const queryClient = useQueryClient();
   const unit = useQuery({ queryKey: ['unit', unitId], queryFn: () => fetchUnit(unitId) });
   const access = useQuery({
     queryKey: accessKey(buildingId),
@@ -232,6 +234,24 @@ export function UnitScreen() {
   const data = unit.data;
   const canOpen = access.data?.entrances.some((e) => e.entrance === data?.entrance);
   const occupants = (data?.household.length ?? 0) + (data?.tenants.length ?? 0);
+  const noOwner = data ? data.owners.length === 0 : false;
+  const withoutProfile = data?.owners.filter((p) => !p.hasAccount) ?? [];
+  const confirmed = data ? !noOwner && withoutProfile.length === 0 : false;
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function inviteOwner() {
+    if (!data?.joinCode) return;
+    const home = queryClient.getQueryData<{ building: { name: string } }>(homeKey(buildingId));
+    const result = await shareOrCopy(
+      t.building.inviteOwnerText(
+        home?.building.name ?? '',
+        data.entrance,
+        data.number,
+        joinLink(data.joinCode),
+      ),
+    );
+    if (result === 'copied') setNotice(t.building.copied);
+  }
 
   return (
     <Section buildingId={buildingId}>
@@ -251,12 +271,16 @@ export function UnitScreen() {
                 </p>
                 <p className="type-caption text-text-muted">{t.building.unitNumber(data.number)}</p>
               </div>
-              <span
-                className="flex size-7 items-center justify-center rounded-pill bg-success-bg text-success"
-                aria-label={t.building.confirmed}
-              >
-                <Check size={16} strokeWidth={2.2} aria-hidden="true" />
-              </span>
+              {confirmed ? (
+                <span
+                  className="flex size-7 items-center justify-center rounded-pill bg-success-bg text-success"
+                  aria-label={t.building.confirmed}
+                >
+                  <Check size={16} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+              ) : (
+                <Chip tone="warning">{noOwner ? t.building.toCheck : t.building.noProfile}</Chip>
+              )}
             </div>
             {data.owners.length > 0 && (
               <p className="type-caption mt-4 flex items-center gap-2 border-t border-border pt-3 text-text-muted">
@@ -267,6 +291,30 @@ export function UnitScreen() {
               </p>
             )}
           </section>
+          {/* The one thing the manager can do for such a unit: invite its owner. The owner joins
+              with the code, the request comes back to the manager, who checks it against the
+              house book and approves (BLD03). */}
+          {data.canManage && !confirmed && data.joinCode && (
+            <section className="mt-3 rounded-xl bg-warning-bg p-4">
+              <p className="type-body-strong text-text">
+                {noOwner
+                  ? t.building.noOwnerTitle
+                  : t.building.withoutProfileTitle(withoutProfile.map((p) => p.name).join(', '))}
+              </p>
+              <p className="type-caption mt-1 text-text-muted">
+                {noOwner ? t.building.noOwnerText : t.building.withoutProfileText}
+              </p>
+              <button
+                type="button"
+                onClick={() => void inviteOwner()}
+                className="type-caption-strong mt-3 inline-flex h-10 items-center gap-2 rounded-pill bg-action px-4 text-action-text"
+              >
+                <Share2 size={16} aria-hidden="true" />
+                {t.building.inviteOwner}
+              </button>
+              {notice && <p className="type-caption mt-2 text-success">{notice}</p>}
+            </section>
+          )}
           <List className="mt-3">
             <Row
               to={`/buildings/${buildingId}/building/units/${unitId}/people`}
@@ -537,7 +585,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-type Filter = 'all' | 'check' | `entrance:${string}`;
+type Filter = 'all' | 'check' | 'unconfirmed' | `entrance:${string}`;
 
 /** "Регистър на обектите" (693:1651), for the manager: search, entrance and "to check" filters. */
 export function UnitRegisterScreen() {
@@ -547,13 +595,18 @@ export function UnitRegisterScreen() {
     queryFn: () => fetchRegister(buildingId),
   });
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  // „Непотвърдени“ on the start screen opens the register already filtered (?filter=unconfirmed).
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(
+    params.get('filter') === 'unconfirmed' ? 'unconfirmed' : 'all',
+  );
   const units = useMemo(() => register.data?.units ?? [], [register.data]);
   const entrances = [...new Set(units.map((u) => u.entrance))];
   const shown = useMemo(() => {
     const words = query.trim().toLocaleLowerCase('bg-BG');
     return units.filter((unit) => {
       if (filter === 'check' && !unit.needsCheck) return false;
+      if (filter === 'unconfirmed' && unit.confirmedOwners >= unit.owners.length) return false;
       if (filter.startsWith('entrance:') && unit.entrance !== filter.slice(9)) return false;
       if (!words) return true;
       const haystack = [unit.number, String(unit.floor), ...unit.owners]
@@ -568,6 +621,7 @@ export function UnitRegisterScreen() {
       ? entrances.map((e): [Filter, string] => [`entrance:${e}`, t.building.entranceRow(e)])
       : []),
     ['check', t.building.toCheck],
+    ['unconfirmed', t.building.unconfirmedFilter],
   ];
 
   return (

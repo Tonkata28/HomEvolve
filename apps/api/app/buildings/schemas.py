@@ -318,7 +318,10 @@ class UnitDetailOut(CamelModel):
     household: list[UnitPersonOut]
     tenants: list[UnitPersonOut]
     is_owner: bool
-    # Only for an owner: to invite a tenant or family member, who then asks with this code.
+    # The manager of the entrance: may invite the owner from the house book.
+    can_manage: bool
+    # For an owner (to invite a tenant or family) and for the manager (to invite the owner):
+    # the person asks to join with this code and the request comes back for approval.
     join_code: str | None
 
 

@@ -9,6 +9,7 @@ import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatSubLayout } from './ContactsScreens';
+import { ConfirmDialog } from './ui';
 import {
   AiSuggestion,
   cancelMeeting,
@@ -338,6 +339,7 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
       navigate(`/buildings/${buildingId}/community?tab=meetings`, { replace: true });
     },
   });
+  const [confirming, setConfirming] = useState<'publish' | 'cancel' | null>(null);
   const setItem = (index: number, change: Partial<ProtocolItem>) =>
     setForm({
       ...form,
@@ -395,15 +397,18 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
             onChange={(v) => setForm({ ...form, proxies: v === 'yes' })}
           />
           {form.proxies && (
-            <div className="grid grid-cols-[1fr_2fr] gap-3">
+            <div className="flex flex-col gap-3">
               <TextField
                 label={t.meetings.proxiesCount}
                 inputMode="numeric"
+                className="max-w-40"
                 value={String(form.proxiesCount)}
                 onChange={(event) => setForm({ ...form, proxiesCount: number(event.target.value) })}
               />
+              {/* Free text for the protocol: who authorised whom. Not a file upload. */}
               <TextField
                 label={t.meetings.proxiesNote}
+                placeholder={t.meetings.proxiesNotePlaceholder}
                 value={form.proxiesNote ?? ''}
                 onChange={(event) => setForm({ ...form, proxiesNote: event.target.value })}
               />
@@ -605,7 +610,9 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
               : setForm((f) => ({
                   ...f,
                   items: f.items.map((item) =>
-                    item.agendaItemId === s.agendaItemId ? { ...item, [s.field]: s.suggestion } : item,
+                    item.agendaItemId === s.agendaItemId
+                      ? { ...item, [s.field]: s.suggestion }
+                      : item,
                   ),
                 }))
           }
@@ -661,7 +668,7 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
               variant="secondary"
               disabled={!meeting.past}
               loading={publish.isPending}
-              onClick={() => window.confirm(t.meetings.publishConfirm) && publish.mutate()}
+              onClick={() => setConfirming('publish')}
             >
               {t.meetings.publish}
             </Button>
@@ -673,13 +680,27 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
         {!meeting.past && !meeting.cancelled && (
           <button
             type="button"
-            onClick={() => window.confirm(t.meetings.cancelConfirm) && cancel.mutate()}
+            onClick={() => setConfirming('cancel')}
             className="type-link mx-auto py-2 text-danger"
           >
             {t.meetings.cancel}
           </button>
         )}
       </div>
+      {confirming && (
+        <ConfirmDialog
+          title={confirming === 'publish' ? t.meetings.publish : t.meetings.cancel}
+          text={confirming === 'publish' ? t.meetings.publishConfirm : t.meetings.cancelConfirm}
+          confirm={confirming === 'publish' ? t.meetings.publish : t.meetings.cancel}
+          busy={publish.isPending || cancel.isPending}
+          onConfirm={() => {
+            if (confirming === 'publish') publish.mutate();
+            else cancel.mutate();
+            setConfirming(null);
+          }}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
     </div>
   );
 }
@@ -723,7 +744,12 @@ function AiEditor({
           <p className="type-caption text-text-muted">{t.meetings.aiHint}</p>
         </div>
       </div>
-      <Button variant="secondary" size="regular" loading={ask.isPending} onClick={() => ask.mutate()}>
+      <Button
+        variant="secondary"
+        size="regular"
+        loading={ask.isPending}
+        onClick={() => ask.mutate()}
+      >
         {t.meetings.aiRun}
       </Button>
       {ask.isError && <FormMessage kind="error">{fieldErrorMessage(ask.error)}</FormMessage>}
@@ -745,7 +771,9 @@ function AiEditor({
       {left?.map((s) => (
         <article key={`${s.agendaItemId}-${s.field}`} className="rounded-lg bg-surface p-3">
           <p className="type-caption-strong text-text-muted">{place(s)}</p>
-          <p className="type-caption mt-1 text-text-muted line-through decoration-1">{s.original}</p>
+          <p className="type-caption mt-1 text-text-muted line-through decoration-1">
+            {s.original}
+          </p>
           <p className="type-body mt-1 text-text">{s.suggestion}</p>
           <div className="mt-2 flex gap-4">
             <button

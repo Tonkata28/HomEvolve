@@ -22,6 +22,7 @@ import {
   MessageCircle,
   MoreVertical,
   Phone,
+  Pin,
   Plus,
   Search,
   SendHorizontal,
@@ -41,6 +42,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
+import { PhotoBand } from '../../components/PhotoBand';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import {
@@ -48,9 +50,11 @@ import {
   attachmentUrl,
   chatKey,
   clearConversation,
+  Contact,
   ConversationDetail,
   conversationKey,
   fetchAttachments,
+  fetchContacts,
   fetchConversation,
   fetchDirect,
   fetchMessages,
@@ -67,6 +71,7 @@ import {
   updateState,
   uploadAttachment,
 } from './chat-api';
+import { ContactSheet } from './ContactsScreens';
 import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
 
 const PAGE = 50;
@@ -104,8 +109,18 @@ export function ConversationScreen() {
   );
 }
 
+/**
+ * The chat is exactly one screen tall: the header and the composer stay where they are and only
+ * the messages scroll (like Viber and WhatsApp). The background is the design's soft gradient
+ * with the building photo faded in at the top (Figma 503:4251).
+ */
 function Frame({ children }: { children: ReactNode }) {
-  return <div className="app-column flex min-h-dvh flex-col bg-bg">{children}</div>;
+  return (
+    <div className="app-column relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[linear-gradient(180deg,var(--color-action-soft)_0%,var(--color-bg)_45%,var(--color-bg)_100%)]">
+      <PhotoBand />
+      {children}
+    </div>
+  );
 }
 
 function Conversation({
@@ -182,7 +197,7 @@ function Conversation({
 
   return (
     <Frame>
-      <header className="sticky top-0 z-20 px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-2">
+      <header className="relative z-20 shrink-0 px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-2">
         {searchOpen && conversationId ? (
           <SearchBar
             conversationId={conversationId}
@@ -234,6 +249,7 @@ function Conversation({
             )}
           </div>
         )}
+        {!searchOpen && <PinnedAnnouncement messages={messages} />}
       </header>
 
       <MessageList
@@ -489,46 +505,115 @@ function MessageList({
   onModerate?: (message: Message) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // Whether the reader is at the newest message. While they are, the list stays glued to the
+  // bottom, also when its size changes (the pinned notice appears, the keyboard opens, an image
+  // loads). Someone reading older messages is never pulled down.
+  const atBottom = useRef(true);
   const lastId = messages.at(-1)?.id;
-  // New messages scroll into view; loading older ones keeps the place.
   useLayoutEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
+    atBottom.current = true;
   }, [lastId]);
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const glue = () => {
+      if (atBottom.current) element.scrollTop = element.scrollHeight;
+    };
+    const observer = new ResizeObserver(glue);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto px-[18px] pb-3" aria-live="polite">
-      {hasOlder && (
-        <div className="flex justify-center py-2">
-          <button
-            type="button"
-            disabled={loadingOlder}
-            onClick={onOlder}
-            className="type-caption-strong rounded-pill bg-surface px-3 py-1.5 text-action"
-          >
-            {loadingOlder ? t.common.loading : t.chat.olderMessages}
-          </button>
-        </div>
-      )}
-      {empty && <p className="type-caption mt-10 text-center text-text-muted">{t.chat.dayStart}</p>}
-      {messages.map((message, i) => {
-        const previous = messages[i - 1];
-        const newDay =
-          !previous ||
-          new Date(previous.createdAt).toDateString() !==
-            new Date(message.createdAt).toDateString();
-        const firstOfRun =
-          newDay ||
-          !previous ||
-          previous.senderId !== message.senderId ||
-          previous.kind !== message.kind;
-        return (
-          <Fragment key={message.id}>
-            {newDay && <DaySeparator iso={message.createdAt} />}
-            <Bubble message={message} group={group} showName={firstOfRun} onModerate={onModerate} />
-          </Fragment>
-        );
-      })}
-      <div ref={end} />
+    <div
+      ref={box}
+      onScroll={(event) => {
+        const el = event.currentTarget;
+        atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      }}
+      className="relative min-h-0 flex-1 overflow-y-auto px-[18px] pb-3"
+      aria-live="polite"
+    >
+      <div>
+        {hasOlder && (
+          <div className="flex justify-center py-2">
+            <button
+              type="button"
+              disabled={loadingOlder}
+              onClick={onOlder}
+              className="type-caption-strong rounded-pill bg-surface px-3 py-1.5 text-action"
+            >
+              {loadingOlder ? t.common.loading : t.chat.olderMessages}
+            </button>
+          </div>
+        )}
+        {empty && (
+          <p className="type-caption mt-10 text-center text-text-muted">{t.chat.dayStart}</p>
+        )}
+        {messages.map((message, i) => {
+          const previous = messages[i - 1];
+          const newDay =
+            !previous ||
+            new Date(previous.createdAt).toDateString() !==
+              new Date(message.createdAt).toDateString();
+          const firstOfRun =
+            newDay ||
+            !previous ||
+            previous.senderId !== message.senderId ||
+            previous.kind !== message.kind;
+          return (
+            <Fragment key={message.id}>
+              {newDay && <DaySeparator iso={message.createdAt} />}
+              <Bubble
+                message={message}
+                group={group}
+                showName={firstOfRun}
+                onModerate={onModerate}
+              />
+            </Fragment>
+          );
+        })}
+        <div ref={end} />
+      </div>
+    </div>
+  );
+}
+
+/** The newest announcement of the management, pinned under the header (tap: jump to it). */
+function PinnedAnnouncement({ messages }: { messages: Message[] }) {
+  const [closed, setClosed] = useState<string | null>(null);
+  const latest = [...messages].reverse().find((m) => m.kind === 'ANNOUNCEMENT' && !m.hidden);
+  if (!latest || closed === latest.id) return null;
+  return (
+    <div className="mt-2 flex items-center gap-2.5 rounded-[16px] bg-surface/95 px-3 py-2 shadow-sm">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-action-soft text-action">
+        <Pin size={16} aria-hidden="true" />
+      </span>
+      <button
+        type="button"
+        onClick={() =>
+          document
+            .getElementById(`m-${latest.id}`)
+            ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
+        className="min-w-0 flex-1 text-left"
+      >
+        <span className="type-micro block font-semibold text-action">
+          {t.chat.pinnedAnnouncement}
+        </span>
+        <span className="block truncate text-[13px] text-text">{latest.text}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setClosed(latest.id)}
+        aria-label={t.chat.close}
+        className="p-1 text-text-muted"
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -544,7 +629,13 @@ function DaySeparator({ iso }: { iso: string }) {
       : date.toDateString() === yesterday.toDateString()
         ? t.chat.yesterday
         : date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
-  return <p className="type-caption my-3 text-center text-text-muted">{label}</p>;
+  return (
+    <p className="my-3 text-center">
+      <span className="type-caption rounded-pill bg-surface/80 px-2.5 py-0.5 text-text-muted">
+        {label}
+      </span>
+    </p>
+  );
 }
 
 function Bubble({
@@ -582,14 +673,15 @@ function Bubble({
     return (
       <div
         id={`m-${message.id}`}
-        className="my-3 rounded-xl bg-warning-bg p-3.5 data-[hit=current]:ring-2 data-[hit=current]:ring-action"
+        className="mx-auto my-2.5 max-w-[88%] rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action"
       >
-        <p className="type-caption-strong flex items-center gap-1.5 text-warning">
-          <Megaphone size={15} aria-hidden="true" />
-          {t.chat.announcement} · {message.senderName}
+        <p className="type-micro flex items-center justify-center gap-1 font-semibold text-action">
+          <Megaphone size={12} aria-hidden="true" />
+          {t.chat.announcement} · {message.senderName} · {time}
         </p>
-        <p className="type-body mt-1 whitespace-pre-wrap text-text">{message.text}</p>
-        <p className="mt-1 text-right text-[11px] text-text-muted">{time}</p>
+        <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
+          {message.text}
+        </p>
       </div>
     );
   }
@@ -615,23 +707,27 @@ function Bubble({
         <div
           id={`m-${message.id}`}
           {...moderation}
-          className={`rounded-[18px] px-3.5 py-2.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
+          className={`relative rounded-[16px] px-3 pt-1.5 pb-1.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
             mine
               ? 'rounded-br-[6px] bg-action text-action-text'
               : 'rounded-bl-[6px] bg-surface text-text'
           }`}
         >
           {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
-          {message.text && (
-            <p className="text-[15px] leading-[21px] break-words whitespace-pre-wrap">
+          {message.text ? (
+            <p className="text-[15px] leading-[20px] break-words whitespace-pre-wrap">
               {message.text}
+              {/* Room for the time on the last line; the time itself is placed over it. */}
+              <span className="inline-block w-11" aria-hidden="true" />
             </p>
+          ) : (
+            <span className="block h-3" aria-hidden="true" />
           )}
-          <p
-            className={`mt-0.5 text-right text-[11px] ${mine ? 'text-action-text/75' : 'text-text-muted'}`}
+          <span
+            className={`absolute right-2.5 bottom-1 text-[11px] leading-none ${mine ? 'text-action-text/75' : 'text-text-muted'}`}
           >
             {time}
-          </p>
+          </span>
         </div>
       </div>
     </div>
@@ -760,7 +856,7 @@ function Composer({
   }
 
   return (
-    <div className="sticky bottom-0 z-10 px-[18px] pt-2 pb-[max(14px,env(safe-area-inset-bottom))]">
+    <div className="relative z-10 shrink-0 px-[18px] pt-2 pb-[max(14px,env(safe-area-inset-bottom))]">
       {(attachment || upload.isPending) && (
         <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-surface p-2.5">
           <FileText size={20} className="text-action" aria-hidden="true" />
@@ -952,6 +1048,13 @@ function InfoPanel({
   const isGroup = conversation.kind !== 'DIRECT';
   const muteValue: Mute = !conversation.muted ? 'off' : conversation.mutedUntil ? '8h' : 'forever';
   const members = allMembers ? detail.members : detail.members.slice(0, 5);
+  // A member opens the same contact card as in „Контакти“ (only what they chose to share).
+  const neighbours = useQuery({
+    queryKey: ['contacts', buildingId, 'all'],
+    queryFn: () => fetchContacts(buildingId),
+    enabled: isGroup,
+  });
+  const [openMember, setOpenMember] = useState<Contact | null>(null);
 
   return createPortal(
     <div className="fixed inset-0 z-40">
@@ -1089,15 +1192,34 @@ function InfoPanel({
         {isGroup && (
           <Card title={`${t.chat.participants} (${detail.members.length})`}>
             <ul>
-              {members.map((member) => (
-                <li key={member.userId} className="flex items-center gap-3 py-1.5">
-                  <Avatar name={member.fullName} size={32} />
-                  <span className="type-body text-text">
-                    {member.fullName}
-                    {member.me ? ` (${t.chat.you})` : ''}
-                  </span>
-                </li>
-              ))}
+              {members.map((member) => {
+                const card = !member.me && neighbours.data?.find((c) => c.userId === member.userId);
+                const body = (
+                  <>
+                    <Avatar name={member.fullName} size={32} />
+                    <span className="type-body flex-1 text-left text-text">
+                      {member.fullName}
+                      {member.me ? ` (${t.chat.you})` : ''}
+                    </span>
+                    {card && <ChevronRight size={18} className="text-action" aria-hidden="true" />}
+                  </>
+                );
+                return (
+                  <li key={member.userId}>
+                    {card ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpenMember(card)}
+                        className="flex w-full items-center gap-3 py-1.5"
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-3 py-1.5">{body}</div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {detail.members.length > 5 && !allMembers && (
               <button
@@ -1149,6 +1271,13 @@ function InfoPanel({
           busy={remove.isPending}
           onConfirm={() => remove.mutate()}
           onCancel={() => setConfirm(null)}
+        />
+      )}
+      {openMember && (
+        <ContactSheet
+          buildingId={buildingId}
+          contact={openMember}
+          onClose={() => setOpenMember(null)}
         />
       )}
     </div>,

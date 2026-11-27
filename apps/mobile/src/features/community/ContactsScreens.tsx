@@ -1,23 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Check,
   ChevronRight,
+  Copy,
   Mail,
   MessageCircle,
   Phone,
   Search,
   UsersRound,
-  X,
 } from 'lucide-react';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
-import { Contact, fetchContacts } from './chat-api';
-import { Avatar, BottomSheet } from './ui';
+import { Contact, fetchContacts, initials } from './chat-api';
+import { Avatar } from './ui';
 
 /** A neighbour in a list: name, and below it only what they chose to share (CONTACTS01). */
 export function ContactRow({ contact, onOpen }: { contact: Contact; onOpen: () => void }) {
@@ -36,9 +38,9 @@ export function ContactRow({ contact, onOpen }: { contact: Contact; onOpen: () =
           <span className="block truncate text-[15px] leading-5 font-medium text-text">
             {contact.fullName}
           </span>
-          {secondary && (
-            <span className="block truncate text-[13px] text-text-muted">{secondary}</span>
-          )}
+          <span className="block truncate text-[13px] text-text-muted">
+            {secondary || t.chat.notSharedPlace}
+          </span>
         </span>
         <ChevronRight size={18} className="text-action" aria-hidden="true" />
       </button>
@@ -46,7 +48,11 @@ export function ContactRow({ contact, onOpen }: { contact: Contact; onOpen: () =
   );
 }
 
-/** Contact card as a bottom sheet (Figma 432:1480). Fields that are not shared are left out entirely. */
+/**
+ * The contact card (Figma 503:4448): a full screen over the current one, with the building photo
+ * at the top, the initials, quick actions and only what the person chose to share (CONTACTS01).
+ * Kept under the old name, so every place that opens a contact gets the same screen.
+ */
 export function ContactSheet({
   buildingId,
   contact,
@@ -57,70 +63,150 @@ export function ContactSheet({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
-  const place = contact.units.length
-    ? contact.units.join(', ')
-    : contact.entrances.map(t.chat.entranceValue).join(', ');
-  return (
-    <BottomSheet label={contact.fullName} onClose={onClose}>
-      <div className="flex items-start gap-4">
-        <Avatar name={contact.fullName} size={56} />
-        <div className="min-w-0 flex-1 pt-1.5">
-          <p className="type-body-strong text-text">{contact.fullName}</p>
-          {place && <p className="type-caption text-text-muted">{place}</p>}
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [onClose]);
+  const write = () => {
+    onClose();
+    navigate(
+      contact.directConversationId
+        ? `/buildings/${buildingId}/chat/${contact.directConversationId}`
+        : `/buildings/${buildingId}/chat/direct/${contact.userId}`,
+    );
+  };
+  const copy = (value: string) => {
+    void navigator.clipboard?.writeText(value);
+    setCopied(value);
+    window.setTimeout(() => setCopied(null), 1500);
+  };
+  const places = [
+    ...contact.units,
+    ...(contact.units.length ? [] : contact.entrances.map(t.chat.entranceValue)),
+  ];
+  const shared = Boolean(contact.phone || contact.email);
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={contact.fullName}
+      className="fixed inset-0 z-50 overflow-y-auto bg-bg"
+    >
+      <div className="app-column relative flex min-h-dvh flex-col px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-[max(20px,env(safe-area-inset-bottom))]">
+        <PhotoBand />
+        <header className="relative flex items-center">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.common.back}
+            className="p-2 text-action"
+          >
+            <ArrowLeft size={24} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <h1 className="type-title-2 flex-1 pr-10 text-center text-text">{t.chat.contact}</h1>
+        </header>
+
+        <div className="relative mt-5 flex flex-col items-center text-center">
+          {/* Big initials in a light circle with a white ring, as in the design. */}
+          <span className="flex size-[104px] items-center justify-center rounded-pill border-4 border-surface bg-action-soft text-[40px] font-semibold text-action shadow-sm">
+            {initials(contact.fullName)}
+          </span>
+          <h2 className="type-title-1 mt-4 text-text">{contact.fullName}</h2>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t.chat.close}
-          className="p-1 text-action"
-        >
-          <X size={22} />
-        </button>
-      </div>
-      <Button
-        className="mt-6"
-        size="regular"
-        onClick={() => {
-          onClose();
-          navigate(
-            contact.directConversationId
-              ? `/buildings/${buildingId}/chat/${contact.directConversationId}`
-              : `/buildings/${buildingId}/chat/direct/${contact.userId}`,
-          );
-        }}
-      >
-        {t.chat.writeMessage}
-      </Button>
-      {(contact.phone || contact.email) && (
-        <section className="mt-5">
-          <h3 className="type-caption-strong text-text-muted">{t.chat.contactInfo}</h3>
-          <ul className="mt-1">
-            {contact.phone && (
-              <li>
-                <a
-                  href={`tel:${contact.phone}`}
-                  className="flex items-center gap-3 py-2.5 text-text"
-                >
-                  <Phone size={18} className="text-action" aria-hidden="true" />
-                  <span className="type-body">{contact.phone}</span>
-                </a>
-              </li>
-            )}
-            {contact.email && (
-              <li>
-                <a
-                  href={`mailto:${contact.email}`}
-                  className="flex items-center gap-3 py-2.5 text-text"
-                >
-                  <Mail size={18} className="text-action" aria-hidden="true" />
-                  <span className="type-body break-all">{contact.email}</span>
-                </a>
-              </li>
-            )}
-          </ul>
+
+        <div className="relative mt-6 flex justify-center gap-8">
+          <QuickAction icon={MessageCircle} label={t.chat.messageShort} onClick={write} />
+          {contact.phone && (
+            <QuickAction icon={Phone} label={t.chat.call} href={`tel:${contact.phone}`} />
+          )}
+          {contact.email && (
+            <QuickAction icon={Mail} label={t.chat.emailShort} href={`mailto:${contact.email}`} />
+          )}
+        </div>
+
+        <section className="relative mt-6 rounded-xl bg-surface px-4 py-1">
+          {shared ? (
+            <ul className="divide-y divide-border">
+              {[
+                [Phone, contact.phone],
+                [Mail, contact.email],
+              ]
+                .filter((row): row is [typeof Phone, string] => Boolean(row[1]))
+                .map(([Icon, value]) => (
+                  <li key={value} className="flex items-center gap-3 py-3">
+                    <Icon size={20} className="shrink-0 text-action" aria-hidden="true" />
+                    <span className="type-body min-w-0 flex-1 break-all text-text">{value}</span>
+                    <button
+                      type="button"
+                      onClick={() => copy(value)}
+                      aria-label={`${t.chat.copy}: ${value}`}
+                      className="p-1 text-action"
+                    >
+                      {copied === value ? <Check size={18} /> : <Copy size={18} />}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="type-caption py-3 text-text-muted">{t.chat.notSharedContact}</p>
+          )}
         </section>
-      )}
-    </BottomSheet>
+
+        {places.length > 0 && (
+          <section className="relative mt-3 rounded-xl bg-surface p-4">
+            <h3 className="type-title-3 text-text">{t.chat.unitsInBuilding}</h3>
+            <ul className="mt-1">
+              {places.map((place) => (
+                <li key={place} className="type-body py-1 text-text">
+                  {place}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div className="flex-1" />
+        <Button className="relative mt-6" onClick={write}>
+          <MessageCircle size={20} aria-hidden="true" />
+          {t.chat.writeMessage}
+        </Button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function QuickAction({
+  icon: Icon,
+  label,
+  onClick,
+  href,
+}: {
+  icon: typeof Phone;
+  label: string;
+  onClick?: () => void;
+  href?: string;
+}) {
+  const inner = (
+    <>
+      <span className="flex size-12 items-center justify-center rounded-[16px] bg-action-soft text-action">
+        <Icon size={22} aria-hidden="true" />
+      </span>
+      <span className="type-caption mt-1.5 text-text">{label}</span>
+    </>
+  );
+  const className = 'flex w-20 flex-col items-center';
+  return href ? (
+    <a href={href} className={className}>
+      {inner}
+    </a>
+  ) : (
+    <button type="button" onClick={onClick} className={className}>
+      {inner}
+    </button>
   );
 }
 

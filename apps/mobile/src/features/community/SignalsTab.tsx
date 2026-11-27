@@ -21,6 +21,7 @@ import {
   setIssueStatus,
 } from './community-api';
 import { ChatSubLayout } from './ContactsScreens';
+import { PromptSheet } from './ui';
 
 const DOT: Record<Issue['status'], string> = {
   NEW: 'bg-success',
@@ -80,6 +81,7 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [withdraw, setWithdraw] = useState(false);
+  const [asking, setAsking] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: communityKey(buildingId) });
   const confirm = useMutation({
     mutationFn: () => confirmIssue(issue.id, !issue.confirmedByMe),
@@ -202,10 +204,7 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const text = window.prompt(t.signals.updatePrompt)?.trim();
-                  if (text && text.length >= 2) note.mutate(text);
-                }}
+                onClick={() => setAsking(true)}
                 className="type-caption-strong h-9 rounded-pill bg-action-soft px-3 text-action"
               >
                 {t.signals.addUpdate}
@@ -218,6 +217,15 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
             </div>
           ) : null}
         </div>
+      )}
+      {asking && (
+        <PromptSheet
+          title={t.signals.updatePrompt}
+          placeholder={t.signals.updatePlaceholder}
+          confirm={t.signals.addUpdate}
+          onSubmit={(text) => note.mutate(text)}
+          onClose={() => setAsking(false)}
+        />
       )}
       {withdraw && (
         <WithdrawDialog issue={issue} onClose={() => setWithdraw(false)} onDone={refresh} />

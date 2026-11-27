@@ -109,10 +109,13 @@ export function ManagementView({ home, buildingId }: { home: BuildingHome; build
           <span className="type-title-2">{management.pendingRequests}</span>
           <span className="type-caption-strong">{t.home.requests(management.pendingRequests)}</span>
         </Link>
-        <div className="flex items-center gap-3 rounded-lg bg-warning-bg px-3.5 py-3 text-warning">
+        <Link
+          to={`/buildings/${buildingId}/building/register?filter=unconfirmed`}
+          className="flex items-center gap-3 rounded-lg bg-warning-bg px-3.5 py-3 text-warning"
+        >
           <span className="type-title-2">{management.unconfirmedOwners}</span>
           <span className="type-caption-strong">{t.home.unconfirmed}</span>
-        </div>
+        </Link>
       </div>
     </section>
   );

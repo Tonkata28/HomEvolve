@@ -23,6 +23,7 @@ import {
 import { ReverseButton } from './CashScreens';
 import { day, dayMonth, euro, financeKey } from './finance-api';
 import { FinanceLayout, InfoRow } from './FinanceLayout';
+import { PromptSheet } from '../community/ui';
 
 /** "Разход" (Figma 740:1635): the same screen for owners, the controller and the manager. */
 export function ExpenseScreen() {
@@ -38,6 +39,7 @@ export function ExpenseScreen() {
     else queryClient.invalidateQueries({ queryKey: ['expense', expenseId] });
     queryClient.invalidateQueries({ queryKey: financeKey(buildingId) });
   };
+  const [asking, setAsking] = useState(false);
   const dispute = useMutation({
     mutationFn: (text: string) => disputeExpense(expenseId, text),
     onSuccess: refresh,
@@ -161,13 +163,19 @@ export function ExpenseScreen() {
                   variant="secondary"
                   className="bg-action-soft"
                   loading={dispute.isPending}
-                  onClick={() => {
-                    const text = window.prompt(t.cash.disputePrompt)?.trim();
-                    if (text && text.length >= 3) dispute.mutate(text);
-                  }}
+                  onClick={() => setAsking(true)}
                 >
                   {t.cash.dispute}
                 </Button>
+                {asking && (
+                  <PromptSheet
+                    title={t.cash.disputePrompt}
+                    confirm={t.cash.dispute}
+                    minLength={3}
+                    onSubmit={(text) => dispute.mutate(text)}
+                    onClose={() => setAsking(false)}
+                  />
+                )}
               </>
             )}
             {expense.canReverse && (
