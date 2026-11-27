@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.auth.tokens import random_token, sha256
-from app.buildings import access
+from app.buildings import access, history
 from app.buildings.models import (
     BankAccount,
     Building,
+    ChangeAction,
     Condominium,
     CondominiumStatus,
     Entrance,
@@ -235,6 +236,13 @@ def create_invite(db: DbSession, user: User, condominium_id: uuid.UUID) -> Invit
         expires_at=utcnow() + INVITE_TTL,
     )
     db.add(invite)
+    history.record(
+        db,
+        condominium.building_id,
+        user,
+        ChangeAction.MANAGER_INVITED,
+        history.entrances_subject(db, condominium.id),
+    )
     db.commit()
     return InviteOut(url=f"{get_settings().app_web_url}/invite/{token}", expires_at=invite.expires_at)
 
@@ -262,6 +270,13 @@ def accept_invite(db: DbSession, user: User, token: str) -> None:
     make_manager(db, user, invite.condominium)
     invite.used_at = utcnow()
     invite.used_by_id = user.id
+    history.record(
+        db,
+        invite.condominium.building_id,
+        user,
+        ChangeAction.MANAGER_JOINED,
+        history.entrances_subject(db, invite.condominium_id),
+    )
     db.commit()
 
 

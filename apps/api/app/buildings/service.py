@@ -9,10 +9,11 @@ from sqlalchemy.orm import selectinload
 
 from app.auth.models import User
 from app.auth.passwords import verify_password
-from app.buildings import access
+from app.buildings import access, history
 from app.buildings.models import (
     BankAccount,
     Building,
+    ChangeAction,
     Condominium,
     Entrance,
     JoinRequest,
@@ -281,7 +282,9 @@ def cancel(db: DbSession, user: User, request_id: uuid.UUID) -> None:
     db.commit()
 
 
-def decide(db: DbSession, user: User, request_id: uuid.UUID, approve: bool) -> None:
+def decide(
+    db: DbSession, user: User, request_id: uuid.UUID, approve: bool, reason: str | None = None
+) -> None:
     request = db.get(JoinRequest, request_id)
     # Someone who may not decide gets "not found", so request ids reveal nothing.
     if request is None or not access.can_decide(db, user, request):
@@ -299,6 +302,21 @@ def decide(db: DbSession, user: User, request_id: uuid.UUID, approve: bool) -> N
             person = access.person_for(db, requester)
             db.add(Occupancy(unit_id=request.unit_id, person_id=person.id, kind=OccupancyKind.TENANT))
     unit = request.unit
+    if not approve:
+        action = ChangeAction.REQUEST_REJECTED
+    elif request.role == JoinRole.OWNER:
+        action = ChangeAction.OWNER_CONFIRMED
+    else:
+        action = ChangeAction.TENANT_CONFIRMED
+    requester_name = db.get(User, request.user_id).full_name
+    history.record(
+        db,
+        unit.entrance.building_id,
+        user,
+        action,
+        f"{history.unit_subject(unit)} · {requester_name}",
+        reason,
+    )
     notifications.notify(
         db,
         [request.user_id],

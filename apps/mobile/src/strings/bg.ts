@@ -297,6 +297,24 @@ export const t = {
     allowed: (n: number) => (n === 1 ? '1 човек с право да отваря' : `${n} души с право да отварят`),
     noDevice: 'Няма свързан контролер',
     devicesNote: 'Правото да управляваш разрешенията е отделно от правото да отваряш.',
+    reason: 'Основание (по желание)',
+    reasonPlaceholder: 'Защо правиш промяната',
+    history: 'История на промените',
+    historyText: 'Автор, време и основание',
+    historyEmpty: 'Още няма промени.',
+    historyNote:
+      'Всеки запис пази автора, времето и основанието. Записите не могат да се променят или изтриват.',
+    historyAction: {
+      OWNER_CONFIRMED: 'Потвърден собственик',
+      TENANT_CONFIRMED: 'Потвърден наемател',
+      REQUEST_REJECTED: 'Отказана заявка',
+      CONTACT_ADDED: 'Добавен контакт',
+      CONTACT_CHANGED: 'Променен контакт',
+      CONTACT_REMOVED: 'Изтрит контакт',
+      MANAGER_INVITED: 'Покана за домоуправител',
+      MANAGER_JOINED: 'Нов домоуправител',
+    } as Record<string, string>,
+    historyOther: 'Промяна',
   },
 
   documents: {
@@ -480,6 +498,8 @@ export const t = {
   },
 
   manage: {
+    reason: 'Основание (по желание)',
+    reasonPlaceholder: 'Основание (по желание)',
     dangerZone: 'Опасна зона',
     houseBookMatch: (names: string) => `В домовата книга: ${names}. Името съвпада.`,
     houseBookOther: (names: string) =>

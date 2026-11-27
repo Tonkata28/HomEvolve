@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session as DbSession
 from app.access import device_link
 from app.access.models import AccessDevice
 from app.auth.models import User
-from app.buildings import access
+from app.buildings import access, history
 from app.buildings.models import (
     Building,
+    ChangeAction,
     Condominium,
     Entrance,
     MemberRole,
@@ -121,6 +122,7 @@ def add_support_contact(
     contact = SupportContact(building_id=building_id, created_by_id=user.id)
     _fill(contact, body)
     db.add(contact)
+    history.record(db, building_id, user, ChangeAction.CONTACT_ADDED, contact.name, body.reason)
     db.commit()
     return _contact_out(contact)
 
@@ -130,12 +132,17 @@ def edit_support_contact(
 ) -> SupportContactOut:
     contact = _editable(db, user, contact_id)
     _fill(contact, body)
+    history.record(db, contact.building_id, user, ChangeAction.CONTACT_CHANGED, contact.name, body.reason)
     db.commit()
     return _contact_out(contact)
 
 
-def delete_support_contact(db: DbSession, user: User, contact_id: uuid.UUID) -> None:
-    db.delete(_editable(db, user, contact_id))
+def delete_support_contact(
+    db: DbSession, user: User, contact_id: uuid.UUID, reason: str | None = None
+) -> None:
+    contact = _editable(db, user, contact_id)
+    history.record(db, contact.building_id, user, ChangeAction.CONTACT_REMOVED, contact.name, reason)
+    db.delete(contact)
     db.commit()
 
 

@@ -316,3 +316,38 @@ class SupportContact(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class ChangeAction(enum.StrEnum):
+    OWNER_CONFIRMED = "OWNER_CONFIRMED"
+    TENANT_CONFIRMED = "TENANT_CONFIRMED"
+    REQUEST_REJECTED = "REQUEST_REJECTED"
+    CONTACT_ADDED = "CONTACT_ADDED"
+    CONTACT_CHANGED = "CONTACT_CHANGED"
+    CONTACT_REMOVED = "CONTACT_REMOVED"
+    MANAGER_INVITED = "MANAGER_INVITED"
+    MANAGER_JOINED = "MANAGER_JOINED"
+
+
+class ChangeLog(Base):
+    """ "История на промените": who changed what in the registers, when, and why.
+
+    Rows are only ever added. The author's name is copied at the time of the change, so the
+    entry still says who did it after the account is renamed or deleted.
+    """
+
+    __tablename__ = "change_log"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    building_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("buildings.id", ondelete="CASCADE"), index=True
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    actor_name: Mapped[str] = mapped_column(String)
+    # Text, not a database enum: a new kind of change needs no migration.
+    action: Mapped[str] = mapped_column(String)
+    subject: Mapped[str] = mapped_column(String)  # "Ап. 12 · Вход А", "Асансьорна поддръжка"
+    reason: Mapped[str | None] = mapped_column(String)  # optional, written by the author
+    created_at: Mapped[datetime] = _created_at()

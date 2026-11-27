@@ -278,12 +278,13 @@ export function JoinRequestsScreen() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
   const incoming = useQuery({ queryKey: incomingKey, queryFn: fetchIncoming });
   const requests = incoming.data?.filter((r) => r.buildingId === buildingId) ?? [];
 
   const decide = useMutation({
     mutationFn: ({ request, approve }: { request: IncomingRequest; approve: boolean }) =>
-      decideRequest(request.id, approve),
+      decideRequest(request.id, approve, reasons[request.id]),
     onSuccess: async (_, { request, approve }) => {
       setNotice(
         approve ? t.manage.approved(request.fullName) : t.manage.rejected(request.fullName),
@@ -322,6 +323,15 @@ export function JoinRequestsScreen() {
               {request.role === 'OWNER' ? t.manage.asOwner : t.manage.asTenant}
             </p>
             {request.role === 'OWNER' && <HouseBookCheck request={request} />}
+            <input
+              type="text"
+              value={reasons[request.id] ?? ''}
+              maxLength={300}
+              onChange={(e) => setReasons({ ...reasons, [request.id]: e.target.value })}
+              placeholder={t.manage.reasonPlaceholder}
+              aria-label={t.manage.reason}
+              className="type-body mt-3 h-11 w-full rounded-md bg-surface px-3 text-text outline-1 -outline-offset-1 outline-border-strong placeholder:text-text-muted focus:outline-2 focus:outline-action"
+            />
             <div className="mt-3 grid grid-cols-2 gap-3">
               <Button
                 size="regular"

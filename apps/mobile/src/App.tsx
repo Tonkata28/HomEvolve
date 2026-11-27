@@ -13,6 +13,7 @@ import {
 } from './features/building/BuildingScreens';
 import {
   DevicesScreen,
+  ChangeHistoryScreen,
   PeopleRegisterScreen,
   SupportScreen,
 } from './features/building/RegisterScreens';
@@ -256,6 +257,14 @@ export function App() {
         element={
           <SignedInOnly>
             <AboutScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/history"
+        element={
+          <SignedInOnly>
+            <ChangeHistoryScreen />
           </SignedInOnly>
         }
       />

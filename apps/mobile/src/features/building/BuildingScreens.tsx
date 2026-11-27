@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   DoorOpen,
   FileText,
   Home,
@@ -208,6 +209,12 @@ function Registers({ buildingId }: { buildingId: string }) {
           icon={DoorOpen}
           title={t.building.entrancesAndManagers}
           text={t.building.entrancesAndManagersText}
+        />
+        <Row
+          to={`/buildings/${buildingId}/building/history`}
+          icon={Clock}
+          title={t.building.history}
+          text={t.building.historyText}
         />
       </List>
     </>

@@ -406,11 +406,15 @@ def _clean_phone(value: str | None) -> str | None:
     return value
 
 
+Reason = Annotated[str | None, Field(default=None, max_length=300)]
+
+
 class SupportContactIn(CamelModel):
     category: SupportCategory
     name: Annotated[str, _require_text("Въведи име"), Field(min_length=1, max_length=80)]
     note: str = Field(default="", max_length=160)
     phone: Annotated[str | None, AfterValidator(_clean_phone)] = Field(default=None, max_length=32)
+    reason: Reason = None  # "основание" for the history, optional
 
 
 class SupportContactOut(CamelModel):
@@ -424,3 +428,22 @@ class SupportContactOut(CamelModel):
 class SupportContactsOut(CamelModel):
     contacts: list[SupportContactOut]
     can_edit: bool  # a manager of the building
+
+
+class DecisionIn(CamelModel):
+    """Approving or rejecting a join request; the body itself is optional."""
+
+    reason: Reason = None
+
+
+class ChangeOut(CamelModel):
+    id: uuid.UUID
+    action: str
+    subject: str
+    author: str
+    reason: str | None
+    at: datetime
+
+
+class HistoryOut(CamelModel):
+    changes: list[ChangeOut]

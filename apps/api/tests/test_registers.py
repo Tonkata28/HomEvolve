@@ -88,3 +88,17 @@ def test_about_gives_the_manager_account_for_the_contact_card(client, b):  # noq
     about = client.get(f"/api/buildings/{b['building']}/about", headers=b["georgi"]).json()
     assert [m["name"] for m in about["managers"]] == ["Мария Иванова"]
     assert about["managers"][0]["userId"] is not None
+
+
+def test_support_contact_changes_are_in_the_history(client, b):  # noqa: F811
+    url = f"/api/buildings/{b['building']}/support-contacts"
+    lift = {"category": "LIFT", "name": "Асансьори ООД"}
+    created = client.post(url, json={**lift, "reason": "Нов договор"}, headers=b["maria"]).json()
+    client.delete(f"/api/support-contacts/{created['id']}?reason=Изтекъл договор", headers=b["maria"])
+    history = f"/api/buildings/{b['building']}/history"
+    changes = client.get(history, headers=b["maria"]).json()["changes"]
+    assert [(c["action"], c["subject"], c["reason"]) for c in changes] == [
+        ("CONTACT_REMOVED", "Асансьори ООД", "Изтекъл договор"),
+        ("CONTACT_ADDED", "Асансьори ООД", "Нов договор"),
+    ]
+    assert changes[0]["author"] == "Мария Иванова"

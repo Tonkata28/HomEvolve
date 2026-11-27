@@ -7,15 +7,17 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import registers, service, setup, units
+from app.buildings import history, registers, service, setup, units
 from app.buildings.schemas import (
     AboutOut,
     BuildingHomeOut,
     BuildingPeopleOut,
     CreateBuildingIn,
     CreatedBuildingOut,
+    DecisionIn,
     DeleteBuildingIn,
     DevicesOut,
+    HistoryOut,
     IncomingRequestOut,
     InviteInfoOut,
     InviteOut,
@@ -71,13 +73,13 @@ def incoming_requests(user: CurrentUser, db: Db) -> list[IncomingRequestOut]:
 
 
 @router.post("/join-requests/{request_id}/approve", status_code=204)
-def approve_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
-    service.decide(db, user, request_id, approve=True)
+def approve_request(request_id: uuid.UUID, user: CurrentUser, db: Db, body: DecisionIn | None = None) -> None:
+    service.decide(db, user, request_id, approve=True, reason=body.reason if body else None)
 
 
 @router.post("/join-requests/{request_id}/reject", status_code=204)
-def reject_request(request_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
-    service.decide(db, user, request_id, approve=False)
+def reject_request(request_id: uuid.UUID, user: CurrentUser, db: Db, body: DecisionIn | None = None) -> None:
+    service.decide(db, user, request_id, approve=False, reason=body.reason if body else None)
 
 
 @router.post("/buildings", status_code=201)
@@ -154,8 +156,15 @@ def edit_support_contact(
 
 
 @router.delete("/support-contacts/{contact_id}", status_code=204)
-def delete_support_contact(contact_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
-    registers.delete_support_contact(db, user, contact_id)
+def delete_support_contact(
+    contact_id: uuid.UUID, user: CurrentUser, db: Db, reason: str | None = None
+) -> None:
+    registers.delete_support_contact(db, user, contact_id, reason)
+
+
+@router.get("/buildings/{building_id}/history")
+def change_history(building_id: uuid.UUID, user: CurrentUser, db: Db) -> HistoryOut:
+    return history.history(db, user, building_id)
 
 
 @router.delete("/buildings/{building_id}", status_code=204, dependencies=[Depends(sensitive_limit)])

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronRight,
+  Clock,
   DoorOpen,
   Folder,
   Info,
@@ -30,6 +31,7 @@ import {
   editSupportContact,
   fetchAbout,
   fetchDevices,
+  fetchHistory,
   fetchPeople,
   fetchSupportContacts,
   initials,
@@ -141,6 +143,7 @@ function ContactForm({
     name: contact?.name ?? '',
     note: contact?.note ?? '',
     phone: contact?.phone ?? '',
+    reason: '',
   });
   const done = () => {
     void queryClient.invalidateQueries({ queryKey: [...buildingKey(buildingId), 'support'] });
@@ -148,13 +151,17 @@ function ContactForm({
   };
   const save = useMutation({
     mutationFn: () => {
-      const body = { ...form, phone: form.phone?.trim() ? form.phone : null };
+      const body = {
+        ...form,
+        phone: form.phone?.trim() ? form.phone : null,
+        reason: form.reason?.trim() || null,
+      };
       return contact ? editSupportContact(contact.id, body) : addSupportContact(buildingId, body);
     },
     onSuccess: done,
   });
   const remove = useMutation({
-    mutationFn: () => deleteSupportContact(contact!.id),
+    mutationFn: () => deleteSupportContact(contact!.id, form.reason),
     onSuccess: done,
   });
   const submit = (event: FormEvent) => {
@@ -165,7 +172,9 @@ function ContactForm({
 
   return (
     <BottomSheet label={title} onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      {/* Five fields: on a short phone, or with the keyboard open, the form scrolls. */}
+      <form onSubmit={submit} className="-mx-1 flex max-h-[78dvh] flex-col gap-4 overflow-y-auto px-1">
+
         <h2 className="type-title-3 text-text">{title}</h2>
         <div className="flex flex-col gap-2">
           <label htmlFor={categoryId} className="type-label text-text">
@@ -208,6 +217,14 @@ function ContactForm({
           maxLength={32}
           onCard
           onChange={(e) => setForm({ ...form, phone: e.target.value })}
+        />
+        <TextField
+          label={t.building.reason}
+          placeholder={t.building.reasonPlaceholder}
+          value={form.reason ?? ''}
+          maxLength={300}
+          onCard
+          onChange={(e) => setForm({ ...form, reason: e.target.value })}
         />
         {(save.isError || remove.isError) && (
           <FormMessage kind="error">{errorMessage(save.error ?? remove.error)}</FormMessage>
@@ -367,6 +384,58 @@ export function DevicesScreen() {
         </List>
       )}
       <Note icon={ShieldCheck}>{t.building.devicesNote}</Note>
+    </Section>
+  );
+}
+
+/** "История на промените" (Figma 431:3075), for the manager: newest first, never edited. */
+export function ChangeHistoryScreen() {
+  const { buildingId = '' } = useParams();
+  const history = useQuery({
+    queryKey: [...buildingKey(buildingId), 'history'],
+    queryFn: () => fetchHistory(buildingId),
+  });
+  const changes = history.data?.changes ?? [];
+  const when = new Intl.DateTimeFormat('bg-BG', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return (
+    <Section buildingId={buildingId}>
+      <BackTitle to={`/buildings/${buildingId}/building`} title={t.building.history} />
+      {history.isError && <FormMessage kind="error">{errorMessage(history.error)}</FormMessage>}
+      {history.data && changes.length === 0 && (
+        <p className="type-body mt-3 rounded-xl bg-surface p-4 text-text-muted">
+          {t.building.historyEmpty}
+        </p>
+      )}
+      {changes.length > 0 && (
+        <List className="mt-3">
+          {changes.map((change) => (
+            <li key={change.id} className="flex gap-3 py-3">
+              <span className="mt-1.5 size-2 shrink-0 rounded-pill bg-action" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="type-caption text-text-muted">
+                  {/* The server stores UTC without a zone; "Z" makes the browser show local time. */}
+                  <time dateTime={change.at}>{when.format(new Date(`${change.at}Z`))}</time>
+                </p>
+                <p className="type-body-strong text-text">
+                  {t.building.historyAction[change.action] ?? t.building.historyOther} ·{' '}
+                  {change.subject}
+                </p>
+                <p className="type-caption text-text-muted">
+                  {[change.author, change.reason].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+            </li>
+          ))}
+        </List>
+      )}
+      <Note icon={Clock}>{t.building.historyNote}</Note>
     </Section>
   );
 }
