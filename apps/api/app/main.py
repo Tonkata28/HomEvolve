@@ -16,6 +16,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
+from app.access import device_link
+from app.access.device_endpoint import reg as device_registry
+from app.access.device_endpoint import router as device_router
 from app.access.router import router as access_router
 from app.auth.router import router as auth_router
 from app.buildings.router import router as buildings_router
@@ -114,6 +117,9 @@ def create_app() -> FastAPI:
     app.include_router(community_router, prefix="/api")
     app.include_router(meetings_router, prefix="/api")
     app.include_router(access_router, prefix="/api")
+    # The ESP32 controllers' line; its registry replaces the "no controllers yet" stand-in.
+    app.include_router(device_router, prefix="/api")
+    device_link.links = device_registry
     app.include_router(library_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
     return app
