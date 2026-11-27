@@ -10,6 +10,7 @@ from datetime import datetime
 from fastapi import WebSocket
 
 from app.access import device_security
+from app.access.service import ANSWER_GRACE
 from app.db import utcnow
 
 HEARTBEAT_TIMEOUT = 40
@@ -26,6 +27,11 @@ class Connection:
     last_seen: float = field(default_factory=time.monotonic)
     outbound: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=4), repr=False)
     pending: uuid.UUID | None = None
+    # After this moment nobody waits for the pending command any more (the service has marked it
+    # EXPIRED), so the controller is free again even if it never answered.
+    pending_until: datetime | None = None
+    # The last command given up that way: its very late feedback is ignored, not a protocol error.
+    abandoned: uuid.UUID | None = None
     alive: bool = True
     last_result: tuple[uuid.UUID, int] | None = None
 
@@ -63,6 +69,11 @@ class DeviceConnections:
             return False
         with self.lock:
             entry = self.lines.get(device_id)
+            if entry and entry.pending and entry.pending_until and utcnow() > entry.pending_until:
+                # The controller dropped the command without feedback (clock not set yet, wrong
+                # signature, seen id...). Without this the device would look online but refuse
+                # every later press until it reconnected.
+                entry.abandoned, entry.pending, entry.pending_until = entry.pending, None, None
             if (
                 not entry
                 or not entry.alive
@@ -72,12 +83,13 @@ class DeviceConnections:
             ):
                 return False
             entry.pending = request_id
+            entry.pending_until = expires_at + ANSWER_GRACE
             payload = device_security.command(device_id, entry.id, request_id, expires_at, entry.key)
             try:
                 # The sync access service runs in another thread. Never write to a socket there.
                 entry.loop.call_soon_threadsafe(self._enqueue, entry, payload)
             except RuntimeError:
-                entry.pending = None
+                entry.pending = entry.pending_until = None
                 return False
             return True
 
@@ -98,7 +110,7 @@ class DeviceConnections:
     def completed(self, entry: Connection, request_id: uuid.UUID) -> None:
         with self.lock:
             if entry.pending == request_id:
-                entry.pending = None
+                entry.pending = entry.pending_until = None
 
     async def close(self) -> None:
         with self.lock:
