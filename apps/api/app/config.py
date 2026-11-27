@@ -6,7 +6,7 @@ A missing or malformed value stops the server immediately instead of failing lat
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     # Without a key, development and tests use a stand-in that pays at once; production refuses.
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+    # Independent master key for deriving per-controller keys. Empty disables device connections.
+    device_master_key: SecretStr = SecretStr("")
+
+    @field_validator("device_master_key")
+    @classmethod
+    def valid_device_master_key(cls, value: SecretStr) -> SecretStr:
+        if value.get_secret_value() and len(value.get_secret_value()) < 32:
+            raise ValueError("DEVICE_MASTER_KEY must contain at least 32 characters")
+        return value
 
     @field_validator("database_url")
     @classmethod

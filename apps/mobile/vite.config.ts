@@ -1,8 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { Agent } from 'node:https';
 import { defineConfig, type Plugin } from 'vite';
 import { version } from './package.json';
 
@@ -38,7 +39,16 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), ocrAssets()],
   // Shown under „Помощ“ → „Версия“.
   define: { __APP_VERSION__: JSON.stringify(version) },
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173, strictPort: true,
+    // Opt-in local development: browser uses same-origin /api, ESP32 uses verified WSS.
+    proxy: process.env.HOMEVOLVE_LOCAL_TLS_CA ? {
+      '/api': {
+        target: 'https://127.0.0.1:3443', ws: true, secure: true,
+        agent: new Agent({ ca: readFileSync(process.env.HOMEVOLVE_LOCAL_TLS_CA) }),
+      },
+    } : undefined,
+  },
   preview: { port: 4173, strictPort: true },
   build: { outDir: 'dist', sourcemap: true },
 });

@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import Enum, ForeignKey, Index, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -50,13 +50,12 @@ class AccessDevice(Base):
         UUID(as_uuid=True), ForeignKey("entrances.id", ondelete="CASCADE")
     )
     name: Mapped[str] = mapped_column(String)  # shown in the app, e.g. "Главен вход"
-    # SHA-256 of the controller's secret key (see device_endpoint.py). The key itself is shown
-    # once when it is made and never stored. NULL: no key issued yet, so it cannot sign in.
-    key_hash: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(
         Timestamp, default=utcnow, server_default=func.current_timestamp()
     )
     revoked_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+    key_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
     entrance: Mapped[Entrance] = relationship()
 

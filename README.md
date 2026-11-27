@@ -11,12 +11,11 @@
 | `apps/mobile` | Приложението: React + TypeScript + Vite. Същият код е уеб приложение и Android пакет (Capacitor). |
 | `apps/api` | Сървърът: Python (FastAPI, Pydantic, SQLAlchemy, Alembic), модулен монолит, PostgreSQL. |
 | `packages/shared` | Правилата за проверка на формите и кодовете на грешките в приложението (същите правила са и в сървъра, в Pydantic). |
-| `firmware/esp32` | Кодът за контролера на макета (предстои; какво трябва да прави: `docs/esp32-endpoint.md`). |
+| `firmware/esp32` | WSS клиентът за ESP32 и калибрираното движение на макета; настройване: `firmware/esp32/README.md`. |
 | `design/` | Снимки на окончателните екрани от Figma. |
 | `docs/kak-raboti.md` | Как работи проектът: частите, файловете, Android, хостингът, речник. |
 | `docs/decisions.md` | Взетите решения и причините за тях. |
 | `docs/esp32-endpoint.md` | Границата между отключването в приложението и контролера ESP32: какво е готово и какво остава. |
-| `docs/esp32-protocol.md` | Точните съобщения между ESP32 и сървъра; по него се пишат и сървърът, и фърмуерът. |
 
 Как е устроен проектът: [docs/kak-raboti.md](docs/kak-raboti.md).
 

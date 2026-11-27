@@ -187,6 +187,19 @@ def test_nothing_is_queued_for_a_controller_that_is_offline(client, b, controlle
     assert controller.sent == []
 
 
+def test_feedback_after_the_16_second_door_cycle_is_accepted(client, db, b, controller):
+    controller.online.add(b["device"])
+    request_id = uuid.UUID(press(client, b, "georgi").json()["id"])
+    # After a 16-second cycle, the 10-second start deadline expired 6 seconds ago.
+    db.query(UnlockRequest).filter_by(id=request_id).update({"expires_at": utcnow() - timedelta(seconds=6)})
+    db.commit()
+    status = client.get(f"/api/access/requests/{request_id}", headers=b["georgi"]).json()
+    assert status["status"] == "SENT"
+    assert service.device_answered(db, b["device"], request_id, True)
+    status = client.get(f"/api/access/requests/{request_id}", headers=b["georgi"]).json()
+    assert status["status"] == "EXECUTED"
+
+
 def test_an_unanswered_command_expires_and_a_late_answer_is_ignored(client, db, b, controller):
     controller.online.add(b["device"])
     request_id = uuid.UUID(press(client, b, "georgi").json()["id"])

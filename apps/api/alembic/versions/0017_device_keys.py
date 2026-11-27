@@ -1,4 +1,4 @@
-"""access: each controller signs in with its own secret key; only its SHA-256 is stored
+"""access: versioned controller credentials (keys are derived, never stored)
 
 Revision ID: 0017
 Revises: 0016
@@ -15,8 +15,10 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("access_devices", sa.Column("key_hash", sa.String()))
+    op.add_column(
+        "access_devices", sa.Column("key_version", sa.Integer(), nullable=False, server_default="1")
+    )
 
 
 def downgrade() -> None:
-    op.drop_column("access_devices", "key_hash")
+    op.drop_column("access_devices", "key_version")

@@ -23,7 +23,8 @@
     "db:local": "node scripts/dev-db.mjs",
     "db:migrate": "cd apps/api && uv run alembic upgrade head",
     "export:source": "git archive --format=zip --prefix=HomEvolve/ -o homevolve-source.zip HEAD",
-    "db:seed": "cd apps/api && uv run python -m app.seed"
+    "db:seed": "cd apps/api && uv run python -m app.seed",
+    "dev:device": "node scripts/dev-device.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

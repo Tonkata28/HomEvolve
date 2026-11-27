@@ -1,186 +1,145 @@
-"""The ESP32 side of unlocking: the WebSocket line every controller keeps open.
-
-The messages are described in docs/esp32-protocol.md. In short: the controller connects out to
-/api/devices/ws (so the device has no open port), proves who it is with its own secret key, sends
-a pulse every 15 seconds and receives unlock commands over the same line.
-
-`reg` is the device link of the access module (see device_link.py): main.py plugs it in as
-`device_link.links`, so access/service.py asks it "is this controller online?" and "send this
-command" without knowing anything about WebSockets.
-"""
+"""Native WebSocket endpoint for ESP32 (not Socket.IO). Init is the first client frame."""
 
 import asyncio
-import contextlib
 import json
-import logging
 import uuid
-from datetime import UTC, datetime
-from typing import Any
+from contextlib import suppress
 
+from anyio import CancelScope
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
-from app.access import service
-from app.access.models import AccessDevice
-from app.auth.tokens import safe_equal, sha256
+from app.access import device_security, service
+from app.access.device_connections import HEARTBEAT_TIMEOUT, Connection, DeviceConnections
+from app.config import get_settings
 from app.db import get_session_factory
-
-logger = logging.getLogger("homevolve.devices")
+from app.rate_limit import limiter
 
 router = APIRouter(tags=["devices"])
-
-# The controller sends a pulse every 15 s; this long without any message means it is gone.
-SILENCE_LIMIT = 40
+MAX_FRAME = 2048
 
 
-class Register:
-    """The controllers online right now: device id → its open line. One line per controller."""
-
-    def __init__(self) -> None:
-        self.connections: dict[uuid.UUID, WebSocket] = {}
-        # The event loop the lines live on. send_unlock is called from ordinary (sync) request
-        # handlers in worker threads, so it hands the sending over to this loop.
-        self.loop: asyncio.AbstractEventLoop | None = None
-
-    def is_online(self, device_id: uuid.UUID) -> bool:
-        return device_id in self.connections
-
-    def send_unlock(self, device_id: uuid.UUID, request_id: uuid.UUID, expires_at: datetime) -> bool:
-        """Hands one command to the controller and returns at once, without waiting for it.
-
-        The answer comes later as a "feedback" message and is handled in `initialize_ws`.
-        """
-        line = self.connections.get(device_id)
-        if line is None or self.loop is None or self.loop.is_closed():
-            return False
-        command = {
-            "type": "unlock",
-            "request_id": str(request_id),
-            # Unix time in seconds (UTC): easy to compare with the ESP32's NTP clock.
-            "expires_at": int(expires_at.replace(tzinfo=UTC).timestamp()),
-        }
-        asyncio.run_coroutine_threadsafe(_send(line, command), self.loop)
-        return True
+async def read(line: WebSocket, timeout: float) -> dict:
+    raw = await asyncio.wait_for(line.receive_text(), timeout)
+    if len(raw) > MAX_FRAME:
+        raise ValueError("frame too large")
+    body = json.loads(raw)
+    if not isinstance(body, dict):
+        raise ValueError("expected object")
+    return body
 
 
-reg = Register()
+def answer(device_id: uuid.UUID, request_id: uuid.UUID, executed: bool) -> bool:
+    with get_session_factory()() as db:
+        return service.device_answered(db, device_id, request_id, executed)
+
+
+async def fail(line: WebSocket, message: str = "Invalid JSON request", code: int = 4400) -> None:
+    """Errors contain no echoed payload or secret; always followed by a close frame."""
+    with suppress(RuntimeError, WebSocketDisconnect, OSError):
+        await asyncio.wait_for(line.send_json({"type": "error", "msg": message}), 5)
+        await line.close(code=code)
+
+
+async def writer(entry: Connection) -> None:
+    try:
+        while True:
+            message = await entry.outbound.get()
+            await asyncio.wait_for(entry.socket.send_json(message), 5)
+    except (TimeoutError, RuntimeError, WebSocketDisconnect, OSError):
+        await fail(entry.socket, "Connection failed", 1011)
 
 
 @router.websocket("/devices/ws")
-async def initialize_ws(line: WebSocket) -> None:
+async def controller(line: WebSocket) -> None:
     await line.accept()
-    device_id: uuid.UUID | None = None
+    if not get_settings().device_master_key.get_secret_value():
+        await fail(line, "Device connections are not configured", 1013)
+        return
+    address = line.client.host if line.client else "unknown"
+    if not limiter.hit(f"device-auth:{address}", 30):
+        await fail(line, "Too many initialization attempts", 4429)
+        return
     try:
-        # The first message must be "init" with the device id and its key.
-        message = await asyncio.wait_for(line.receive_json(), timeout=SILENCE_LIMIT)
-        # Checking the key needs the database, which is ordinary blocking code: worker thread.
-        device_id = await run_in_threadpool(_signed_in, message)
-        if device_id is None:
-            # The same answer for every reason, so a stranger learns nothing; the log says which.
-            await _refuse(line, "Init failed")
-            return
-        await line.send_json({"type": "success_init"})
-
-        # The newest line wins: an older one for the same controller is most likely dead
-        # (the ESP32 lost Wi-Fi and came back). The new line is stored first, so the old line's
-        # `finally` sees it is no longer the current one and leaves the entry alone.
-        old = reg.connections.get(device_id)
-        reg.loop = asyncio.get_running_loop()
-        reg.connections[device_id] = line
-        if old is not None:
-            await _close_quietly(old)
-
-        while True:
-            message = await asyncio.wait_for(line.receive_json(), timeout=SILENCE_LIMIT)
-            kind = message.get("type") if isinstance(message, dict) else None
-            match kind:
-                case "pulse":
-                    pass  # receiving it is all it takes: the silence timer starts again
-                case "feedback":
-                    if not await run_in_threadpool(_answered, device_id, message):
-                        await _refuse(line, "Invalid JSON request")
-                        return
-                case _:
-                    logger.info("Controller %s sent an unknown message type %r", device_id, kind)
-                    await _refuse(line, "Invalid JSON request")
-                    return
-
-    except json.JSONDecodeError:
-        await _refuse(line, "Invalid request format")
+        body = await read(line, 10)
+        if (
+            body.get("type") != "init"
+            or not isinstance(body.get("key"), str)
+            or not isinstance(body.get("id"), str)
+        ):
+            raise ValueError("expected init")
+        if len(body["key"]) != 64 or any(c not in "0123456789abcdef" for c in body["key"]):
+            raise ValueError("invalid key")
+        device_id = uuid.UUID(body["id"])
     except TimeoutError:
-        logger.info("Controller %s was silent for %s s; closing its line", device_id, SILENCE_LIMIT)
-        await _close_quietly(line)
+        await fail(line, "Initialization timed out", 4401)
+        return
     except WebSocketDisconnect:
+        return
+    except (ValueError, KeyError, TypeError, RuntimeError):
+        await fail(line)
+        return
+    identity = await run_in_threadpool(device_security.authenticate, device_id, body["key"])
+    if not identity:
+        await fail(line, "Initialization failed", 4401)
+        return
+    key, version = identity
+    registry: DeviceConnections = line.app.state.device_connections
+    entry = Connection(device_id, key, version, line, asyncio.get_running_loop())
+    previous = registry.attach(entry)
+    task = None
+    try:
+        if previous:
+            await previous.socket.close(code=4001)
+        await line.send_json({"type": "success_init", "connection_id": entry.id})
+        task = asyncio.create_task(writer(entry))
+        try:
+            while True:
+                body = await read(line, HEARTBEAT_TIMEOUT)
+                if await run_in_threadpool(device_security.active_version, device_id) != version:
+                    # Stop the only other socket writer before emitting the final error.
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+                    await fail(line, "Device authentication revoked", 4401)
+                    break
+                kind = body.get("type")
+                if kind == "pulse":
+                    registry.touch(entry)  # no reply: the protocol only requires a client pulse
+                elif kind == "feedback":
+                    if (
+                        not isinstance(body.get("request_id"), str)
+                        or type(body.get("code")) is not int
+                        or not 100 <= body["code"] <= 599
+                    ):
+                        raise ValueError("invalid feedback")
+                    request_id = uuid.UUID(body["request_id"])
+                    code = body["code"]
+                    if entry.last_result == (request_id, code):
+                        registry.touch(entry)
+                        continue  # identical feedback is harmless; never execute it again
+                    if request_id != entry.pending:
+                        raise ValueError("feedback does not match this connection's command")
+                    await run_in_threadpool(answer, device_id, request_id, code == 200)
+                    entry.last_result = (request_id, code)
+                    registry.completed(entry, request_id)
+                    registry.touch(entry)
+                else:
+                    raise ValueError("unknown message")
+        except (ValueError, KeyError, TypeError, TimeoutError, asyncio.QueueFull):
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+            await fail(line)
+    except (WebSocketDisconnect, RuntimeError, OSError):
         pass
     finally:
-        # Forget the line only if it is still the current one for this controller.
-        if device_id is not None and reg.connections.get(device_id) is line:
-            del reg.connections[device_id]
-
-
-def _signed_in(message: Any) -> uuid.UUID | None:
-    """The device id if `message` is a valid "init" with the right key for a working controller."""
-    if not isinstance(message, dict) or message.get("type") != "init":
-        logger.info("Init refused: the first message is not an init")
-        return None
-    raw_id, key = message.get("id"), message.get("key")
-    if not isinstance(raw_id, str) or not isinstance(key, str) or not key:
-        logger.info("Init refused: id or key missing")
-        return None
-    try:
-        device_id = uuid.UUID(raw_id)
-    except ValueError:
-        logger.info("Init refused: %r is not a device id", raw_id)
-        return None
-
-    with get_session_factory()() as db:
-        device = db.scalar(
-            select(AccessDevice).where(AccessDevice.id == device_id, AccessDevice.revoked_at.is_(None))
-        )
-    if device is None or device.key_hash is None:
-        logger.info("Init refused: no working controller %s with a key", device_id)
-        return None
-    # Only the hash is stored; the key itself never is (and never goes to the log).
-    if not safe_equal(device.key_hash, sha256(key)):
-        logger.info("Init refused: wrong key for controller %s", device_id)
-        return None
-    return device_id
-
-
-def _answered(device_id: uuid.UUID, message: dict) -> bool:
-    """Passes a "feedback" message on to the access module. False when the message is malformed."""
-    code = message.get("code")
-    try:
-        request_id = uuid.UUID(str(message.get("request_id")))
-    except ValueError:
-        logger.info("Controller %s sent feedback without a valid request_id", device_id)
-        return False
-    if not isinstance(code, int):
-        logger.info("Controller %s sent feedback without a code", device_id)
-        return False
-    with get_session_factory()() as db:
-        # The service checks that the command went to this controller, is still fresh and was
-        # not answered before; anything else is ignored there.
-        service.device_answered(db, device_id, request_id, executed=code == 200)
-    return True
-
-
-async def _send(line: WebSocket, message: dict) -> None:
-    try:
-        await line.send_json(message)
-    except Exception:  # the line died meanwhile; the request simply expires (no answer)
-        logger.info("A command could not be sent: the controller's line is gone")
-
-
-async def _refuse(line: WebSocket, msg: str) -> None:
-    """Tells the controller what went wrong in general terms, then closes the line."""
-    with contextlib.suppress(Exception):  # it may already be gone
-        await line.send_json({"type": "error", "msg": msg})
-    await _close_quietly(line)
-
-
-async def _close_quietly(line: WebSocket) -> None:
-    """Closing a line that is already dead raises; here that is not an error."""
-    with contextlib.suppress(Exception):
-        await line.close()
+        pending = registry.detach(entry)
+        # Finish the saved request even if the ASGI scope is cancelled during disconnection.
+        with CancelScope(shield=True):
+            if task:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+            if pending:
+                await run_in_threadpool(answer, device_id, pending, False)

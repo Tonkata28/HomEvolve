@@ -44,8 +44,9 @@ from app.realtime import hub
 
 # The controller must refuse a command older than this (the clock on it is set by NTP).
 COMMAND_LIFETIME = timedelta(seconds=10)
-# An answer may still be on its way when the command expires; it is accepted a little longer.
-ANSWER_GRACE = timedelta(seconds=5)
+# Feedback follows the full 3 s open + 10 s hold + 3 s close cycle.
+# Keep the start deadline short, but allow completion and network delivery after it.
+ANSWER_GRACE = timedelta(seconds=20)
 # Presses per person per minute. Enough for a real door, too few to hammer the controller.
 UNLOCKS_PER_MINUTE = 10
 
