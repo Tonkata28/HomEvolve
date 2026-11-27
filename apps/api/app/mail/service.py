@@ -1,8 +1,7 @@
 """Sends e-mail over SMTP (Mailpit locally).
 
 In tests nothing leaves the process: messages are collected in `outbox`.
-Production needs a provider with an HTTPS API, because the hosting blocks outgoing SMTP
-on its free plan; that sender is added when the provider is chosen.
+In production the provider's SMTP (Mailgun on port 587 with STARTTLS, see docs/decisions.md).
 """
 
 import logging

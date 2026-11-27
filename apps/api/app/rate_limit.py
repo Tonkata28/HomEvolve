@@ -57,7 +57,11 @@ def limiter_enabled() -> bool:
 
 
 def client_address(request: Request) -> str:
-    # Behind the hosting proxy uvicorn runs with --proxy-headers, so this is the real client.
+    # On Heroku the router adds the real address as the LAST entry of X-Forwarded-For. Earlier
+    # entries come from the client and can be made up, so only the last one counts.
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded and get_settings().app_env == "production":
+        return forwarded.rsplit(",", 1)[-1].strip()
     return request.client.host if request.client else "unknown"
 
 
