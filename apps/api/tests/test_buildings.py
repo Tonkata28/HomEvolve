@@ -357,3 +357,22 @@ def test_the_manager_deletes_a_building_and_everybody_loses_it_but_the_money_sta
     future = select(func.count()).select_from(Charge).where(Charge.period == upcoming)
     assert db.scalar(future) > 0
     assert db.scalar(future.where(Charge.condominium_id.in_(condos))) == 0
+
+
+def test_decisions_go_into_the_change_history_with_an_optional_reason(client, world):
+    [approved] = join(client, world, "newcomer", "OWNER", "A1").json()
+    path = f"/api/join-requests/{approved['id']}/approve"
+    body = {"reason": "Нотариален акт, показан на място"}
+    assert client.post(path, json=body, headers=as_(world, "manager_a")).status_code == 204
+
+    overview = client.get("/api/my-buildings", headers=as_(world, "manager_a")).json()
+    building_id = overview["buildings"][0]["id"]
+    history = f"/api/buildings/{building_id}/history"
+    [change] = client.get(history, headers=as_(world, "manager_a")).json()["changes"]
+    assert change["action"] == "OWNER_CONFIRMED"
+    assert change["subject"] == "Ап. 1 · Вход А · Нов човек"
+    assert change["reason"] == "Нотариален акт, показан на място"
+    assert change["author"]
+
+    # Only managers read it.
+    assert client.get(history, headers=as_(world, "owner")).status_code == 403

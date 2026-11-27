@@ -290,3 +290,64 @@ class ManagerInvite(Base):
     created_at: Mapped[datetime] = _created_at()
 
     condominium: Mapped[Condominium] = relationship()
+
+
+class SupportCategory(enum.StrEnum):
+    LIFT = "LIFT"  # lift service
+    DOORS = "DOORS"  # entrance doors, intercom, locks
+    EMERGENCY = "EMERGENCY"  # water, electricity, gas: who to call when something breaks
+    OTHER = "OTHER"
+
+
+class SupportContact(Base):
+    """ "Поддръжка и контакти": who to call about the building. The manager enters them."""
+
+    __tablename__ = "support_contacts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    building_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("buildings.id", ondelete="CASCADE"), index=True
+    )
+    category: Mapped[SupportCategory] = mapped_column(Enum(SupportCategory, name="SupportCategory"))
+    name: Mapped[str] = mapped_column(String)  # "Асансьорна поддръжка", a company or a person
+    note: Mapped[str] = mapped_column(String, default="", server_default="")  # "Дежурен 24/7"
+    phone: Mapped[str | None] = mapped_column(String)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
+class ChangeAction(enum.StrEnum):
+    OWNER_CONFIRMED = "OWNER_CONFIRMED"
+    TENANT_CONFIRMED = "TENANT_CONFIRMED"
+    REQUEST_REJECTED = "REQUEST_REJECTED"
+    CONTACT_ADDED = "CONTACT_ADDED"
+    CONTACT_CHANGED = "CONTACT_CHANGED"
+    CONTACT_REMOVED = "CONTACT_REMOVED"
+    MANAGER_INVITED = "MANAGER_INVITED"
+    MANAGER_JOINED = "MANAGER_JOINED"
+
+
+class ChangeLog(Base):
+    """ "История на промените": who changed what in the registers, when, and why.
+
+    Rows are only ever added. The author's name is copied at the time of the change, so the
+    entry still says who did it after the account is renamed or deleted.
+    """
+
+    __tablename__ = "change_log"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    building_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("buildings.id", ondelete="CASCADE"), index=True
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    actor_name: Mapped[str] = mapped_column(String)
+    # Text, not a database enum: a new kind of change needs no migration.
+    action: Mapped[str] = mapped_column(String)
+    subject: Mapped[str] = mapped_column(String)  # "Ап. 12 · Вход А", "Асансьорна поддръжка"
+    reason: Mapped[str | None] = mapped_column(String)  # optional, written by the author
+    created_at: Mapped[datetime] = _created_at()

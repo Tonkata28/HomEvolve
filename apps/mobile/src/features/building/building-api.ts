@@ -45,7 +45,7 @@ export interface About {
   floorCount: number;
   unitCount: number;
   entrances: { name: string; units: number; floors: number }[];
-  managers: { name: string; entrances: string[] }[];
+  managers: { name: string; userId: string | null; entrances: string[] }[];
 }
 
 export interface RegisterUnit {
@@ -67,6 +67,79 @@ export const fetchAbout = (buildingId: string) =>
   api<About>('GET', `/buildings/${buildingId}/about`);
 export const fetchRegister = (buildingId: string) =>
   api<{ units: RegisterUnit[] }>('GET', `/buildings/${buildingId}/register`);
+
+export interface BuildingPerson {
+  name: string;
+  userId: string | null;
+  relation: UnitRelation;
+  unitId: string;
+  unit: string;
+  entrance: string;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  entrance: string;
+  online: boolean;
+  allowed: number;
+}
+
+export type SupportCategory = 'LIFT' | 'DOORS' | 'EMERGENCY' | 'OTHER';
+
+export interface SupportContact {
+  id: string;
+  category: SupportCategory;
+  name: string;
+  note: string;
+  phone: string | null;
+}
+
+export type SupportContactInput = Omit<SupportContact, 'id'> & { reason?: string | null };
+
+export type ChangeAction =
+  | 'OWNER_CONFIRMED'
+  | 'TENANT_CONFIRMED'
+  | 'REQUEST_REJECTED'
+  | 'CONTACT_ADDED'
+  | 'CONTACT_CHANGED'
+  | 'CONTACT_REMOVED'
+  | 'MANAGER_INVITED'
+  | 'MANAGER_JOINED';
+
+export interface ChangeEntry {
+  id: string;
+  action: ChangeAction | string;
+  subject: string;
+  author: string;
+  reason: string | null;
+  at: string;
+}
+
+export const fetchHistory = (buildingId: string) =>
+  api<{ changes: ChangeEntry[] }>('GET', `/buildings/${buildingId}/history`);
+
+export const fetchPeople = (buildingId: string) =>
+  api<{ people: BuildingPerson[] }>('GET', `/buildings/${buildingId}/people`);
+export const fetchDevices = (buildingId: string) =>
+  api<{ devices: Device[]; entrancesWithoutDevice: string[] }>(
+    'GET',
+    `/buildings/${buildingId}/devices`,
+  );
+export const fetchSupportContacts = (buildingId: string) =>
+  api<{ contacts: SupportContact[]; canEdit: boolean }>(
+    'GET',
+    `/buildings/${buildingId}/support-contacts`,
+  );
+export const addSupportContact = (buildingId: string, body: SupportContactInput) =>
+  api<SupportContact>('POST', `/buildings/${buildingId}/support-contacts`, body);
+export const editSupportContact = (id: string, body: SupportContactInput) =>
+  api<SupportContact>('PUT', `/support-contacts/${id}`, body);
+export const deleteSupportContact = (id: string, reason?: string | null) =>
+  api<void>(
+    'DELETE',
+    `/support-contacts/${id}${reason?.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : ''}`,
+  );
 
 /** "Мария Иванова" → "МИ". */
 export function initials(name: string): string {

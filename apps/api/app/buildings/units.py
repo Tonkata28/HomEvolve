@@ -132,7 +132,7 @@ def about(db: DbSession, user: User, building_id: uuid.UUID) -> AboutOut:
     building = _building(db, user, building_id)
     entrances = sorted(building.entrances, key=lambda e: (e.sort_order, e.name))
     managers = db.execute(
-        select(Person.full_name, Condominium.id)
+        select(Person.full_name, Person.user_id, Condominium.id)
         .join(Membership, Membership.person_id == Person.id)
         .join(Condominium, Condominium.id == Membership.condominium_id)
         .where(
@@ -161,8 +161,10 @@ def about(db: DbSession, user: User, building_id: uuid.UUID) -> AboutOut:
             for e in entrances
         ],
         managers=[
-            ManagerOut(name=name, entrances=[] if whole else entrance_names.get(condo_id, []))
-            for name, condo_id in managers
+            ManagerOut(
+                name=name, user_id=user_id, entrances=[] if whole else entrance_names.get(condo_id, [])
+            )
+            for name, user_id, condo_id in managers
         ],
     )
 

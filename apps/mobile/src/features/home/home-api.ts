@@ -58,6 +58,8 @@ export function deleteBuilding(buildingId: string, password: string): Promise<vo
   return api<void>('DELETE', `/buildings/${buildingId}`, { password });
 }
 
-export function decideRequest(id: string, approve: boolean): Promise<void> {
-  return api<void>('POST', `/join-requests/${id}/${approve ? 'approve' : 'reject'}`);
+/** The reason is optional; when given it goes into "История на промените". */
+export function decideRequest(id: string, approve: boolean, reason?: string): Promise<void> {
+  const body = reason?.trim() ? { reason: reason.trim() } : undefined;
+  return api<void>('POST', `/join-requests/${id}/${approve ? 'approve' : 'reject'}`, body);
 }

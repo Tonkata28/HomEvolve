@@ -11,6 +11,12 @@ import {
   UnitRegisterScreen,
   UnitScreen,
 } from './features/building/BuildingScreens';
+import {
+  DevicesScreen,
+  ChangeHistoryScreen,
+  PeopleRegisterScreen,
+  SupportScreen,
+} from './features/building/RegisterScreens';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { RegisterScreen } from './features/auth/RegisterScreen';
@@ -251,6 +257,38 @@ export function App() {
         element={
           <SignedInOnly>
             <AboutScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/history"
+        element={
+          <SignedInOnly>
+            <ChangeHistoryScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/support"
+        element={
+          <SignedInOnly>
+            <SupportScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/people"
+        element={
+          <SignedInOnly>
+            <PeopleRegisterScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/devices"
+        element={
+          <SignedInOnly>
+            <DevicesScreen />
           </SignedInOnly>
         }
       />
