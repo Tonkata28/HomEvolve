@@ -7,7 +7,7 @@
 ```
  Телефон (Android приложение)  ─┐
                                 ├──►  API сървър (Python, FastAPI)  ──►  База данни (PostgreSQL)
- Браузър (уеб приложение)      ─┘        homevolve.onrender.com            в облака
+ Браузър (уеб приложение)      ─┘        homevolve.tech (Heroku)           Neon, в облака
         ▲
         └── един и същи код: apps/mobile (React)
 ```
@@ -56,7 +56,7 @@
 | `app/mail/` | Изпращане на имейли и текстовете им |
 | `alembic/versions/` | Миграции: как се създават и променят таблиците |
 | `tests/` | pytest тестове срещу истинска база |
-| `requirements.txt` | Списък с пакети за Render (генериран от `uv export`) |
+| `requirements.txt` | Списък с пакетите (генериран от `uv export`); Heroku ползва `uv.lock` през Docker |
 
 **Как минава една заявка, например вход:** `router.py` получава JSON → Pydantic го проверява (`schemas.py`) → `service.login` търси човека и проверява паролата с Argon2 → `sessions.create_session` записва сесия и връща два токена.
 
@@ -139,27 +139,36 @@ pnpm --filter @homevolve/mobile android:sync
 - **Keystore** е файлът с ключа за подписване. Google приема нова версия **само** подписана със същия ключ. Пази файла и паролите извън хранилището, на две места.
 
 ### Как се прави версия за Google Play
-1. В `apps/mobile/.env.production` (не е в git): `VITE_API_URL=https://homevolve.onrender.com/api`.
+1. В `apps/mobile/.env.production` (не е в git): `VITE_API_URL=https://homevolve.tech/api`.
 2. `pnpm --filter @homevolve/mobile android:sync`
 3. Android Studio → **Build → Generate Signed App Bundle** → избираш keystore → release.
 4. Файлът `app-release.aab` се качва в Play Console → Testing.
 
 ## 6. Интернет (хостинг)
 
+Всичко е на **един сървър в Heroku** (Basic dyno, платен от кредита в GitHub Student Pack). Той дава и API-то, и уеб приложението. Аналогия: един магазин с две врати. Адресите, които започват с `/api`, отиват при FastAPI, а всичко останало е уеб приложението (`app/web.py`).
+
 | Какво | Къде | Бележка |
 |---|---|---|
-| Уеб приложението | Render, Static Site: `homevolve-static.onrender.com` | Build: `pnpm --filter "@homevolve/mobile..." build`; трите точки сглобяват първо `packages/shared` |
-| Сървърът | Render, Web Service (Python): `homevolve.onrender.com` | Start пуска първо миграциите, после uvicorn |
-| Базата | PostgreSQL в облака (`DATABASE_URL` в Render) | — |
+| Уеб приложението + сървърът | Heroku, приложение `homevolve`: `homevolve.tech` | Строи се от `Dockerfile` по `heroku.yml` |
+| Базата | Neon, PostgreSQL (`DATABASE_URL` в Heroku → Settings → Config Vars) | Същата база като преди, с тестовите акаунти |
+| Имейлите | Mailgun, поддомейн `mg.homevolve.tech` (SMTP, порт 587) | Записи SPF и DKIM в DNS на домейна |
 
-- **CORS** е списъкът `CORS_ORIGINS` на сървъра: кои сайтове браузърът има право да пуска към API-то. Сайтът и Android приложението (`https://localhost`) трябва да са в него.
-- **Реалното време** е WebSocket на адрес `wss://homevolve.onrender.com/api/ws`. Безплатният Render заспива след 15 минути без заявки и затваря връзките; приложението се свързва наново само и дотегля пропуснатото. Външна проверка на `/api/health` на всеки 5 минути (напр. UptimeRobot) държи сървъра буден.
-- **Плащанията** минават през Stripe Checkout: приложението отваря страницата на Stripe, а Stripe връща човека на `/payments/<id>`. Ключовете са `STRIPE_SECRET_KEY` и `STRIPE_WEBHOOK_SECRET` в Render. Webhook-ът в Stripe сочи към `https://homevolve.onrender.com/api/payments/stripe-webhook` и слуша `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` и `checkout.session.async_payment_failed`. Тестова карта: `4242 4242 4242 4242`, произволна бъдеща дата и CVC.
-- **Безплатният план на Render** заспива след 15 минути без заявки. Първото отваряне след това чака 30–60 секунди.
-- **Миграциите** се пускат сами: командата Start на сървъра първо прави `alembic upgrade head`. Нищо не се пуска на ръка след сливане в `main`.
-- **Демо данните** не се пускат сами. Пускат се от компютъра, към базата в Render: в Render → базата → Connections се копира External Database URL, после от `apps/api`:
-  `DATABASE_URL="<External Database URL>" uv run python -m app.seed`.
-  Повторното пускане не променя нищо; добавя само частите, които още ги няма (например документите и офертите на „Изгрев“).
+**Как става една нова версия:**
+1. Heroku чете `heroku.yml` и строи `Dockerfile` на две стъпки. Първата сглобява уеб приложението с Node (`VITE_API_URL=/api`, т.е. „същият сървър“). Втората слага Python, пакетите от `uv.lock`, кода на `apps/api` и готовото уеб приложение в `/app/web`.
+2. **Release фаза:** преди новата версия да тръгне, Heroku пуска `alembic upgrade head`. Ако миграцията се провали, новата версия не тръгва и старата продължава да работи.
+3. Пуска се uvicorn на порта, който Heroku дава в `$PORT`.
+
+Локално същото се проверява с `docker build -t homevolve .`, после `docker run -p 5055:5055 -e PORT=5055 -e DATABASE_URL=... -e JWT_SECRET=... -e APP_WEB_URL=http://localhost:5055 homevolve` и http://localhost:5055.
+
+- **Basic dyno не заспива** (за разлика от безплатния Render), затова WebSocket връзките (чатът, вратата, ESP32) остават отворени.
+- **CORS** (`CORS_ORIGINS`): уеб приложението е на същия адрес и не му трябва. Трябва за Android приложението: `https://localhost,capacitor://localhost`.
+- **Сигурност на страниците:** API-то връща строга политика `Content-Security-Policy: default-src 'none'`. Страниците на уеб приложението получават по-широка (`WEB_CSP` в `app/web.py`): само собствени скриптове, стилове, шрифтове и WebSocket, без нищо от чужди сайтове и без рамки.
+- **Ограничителят на заявките** брои по адреса, който Heroku добавя **последен** в `X-Forwarded-For`. По-ранните адреси ги пише клиентът и може да ги измисли.
+- **Реалното време** е WebSocket на `wss://homevolve.tech/api/ws`. Адресът се получава от `VITE_API_URL` (`config.ts` го прави пълен адрес, после `https` → `wss`).
+- **Плащанията** минават през Stripe Checkout: приложението отваря страницата на Stripe, а Stripe връща човека на `/payments/<id>`. Ключовете са `STRIPE_SECRET_KEY` и `STRIPE_WEBHOOK_SECRET` в Heroku. Webhook-ът в Stripe сочи към `https://homevolve.tech/api/payments/stripe-webhook` и слуша `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` и `checkout.session.async_payment_failed`. Тестова карта: `4242 4242 4242 4242`, произволна бъдеща дата и CVC.
+- **Демо данните** не се пускат сами. Пускат се веднъж на Heroku: `heroku run python -m app.seed -a homevolve`. Повторното пускане не променя нищо; добавя само частите, които още ги няма.
+- **Връщане назад:** ако нова версия се счупи, `heroku rollback -a homevolve` връща предишната за секунди.
 
 ## 7. Проверките
 

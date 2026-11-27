@@ -35,6 +35,7 @@ from app.meetings.router import router as meetings_router
 from app.notifications.router import router as notifications_router
 from app.profile.router import router as profile_router
 from app.rate_limit import DEFAULT_LIMIT, check
+from app.web import WEB_CSP, install_web_app
 
 logging.basicConfig(level=logging.INFO)
 
@@ -99,6 +100,9 @@ def create_app() -> FastAPI:
                 return response
         response = await call_next(request)
         response.headers.update(SECURITY_HEADERS)
+        if not request.url.path.startswith("/api"):
+            # The web app's pages (see web.py) need their own scripts and styles.
+            response.headers["Content-Security-Policy"] = WEB_CSP
         return response
 
     # Added last so it runs first: preflight requests are answered before anything else.
@@ -123,6 +127,8 @@ def create_app() -> FastAPI:
     app.include_router(device_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
+    # Last: everything that is not an API address is the web app (only when it is built).
+    install_web_app(app, settings.web_dist_dir)
     return app
 
 

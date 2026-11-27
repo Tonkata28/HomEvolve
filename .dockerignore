@@ -1,0 +1,21 @@
+# Only what the image needs; secrets and private notes never go into it.
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/.env.*
+.git
+.claude
+private
+specifications
+design
+refrerences
+assets
+firmware
+apps/mobile/android
+apps/mobile/e2e
+apps/mobile/playwright-report
+apps/mobile/test-results
+*.md

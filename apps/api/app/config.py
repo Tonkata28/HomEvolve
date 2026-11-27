@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     app_web_url: str
     # Comma-separated list in the environment, e.g. "https://a.example,https://b.example".
     cors_origins: str = ""
+    # Folder with the built web app (apps/mobile/dist). Set in the Docker image; empty locally.
+    web_dist_dir: str = ""
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_user: str = ""

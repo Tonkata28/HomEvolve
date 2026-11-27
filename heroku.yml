@@ -1,0 +1,9 @@
+# Heroku builds the Dockerfile and, before each new version goes live, runs the migrations.
+# If a migration fails, the release stops and the previous version keeps running.
+build:
+  docker:
+    web: Dockerfile
+release:
+  image: web
+  command:
+    - alembic upgrade head
