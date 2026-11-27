@@ -86,7 +86,7 @@ def test_everybody_in_the_building_sees_its_structure_and_managers(client, b):
     about = client.get(f"/api/buildings/{b['building']}/about", headers=b["elena"]).json()
     assert (about["entranceCount"], about["floorCount"], about["unitCount"]) == (2, 2, 9)
     assert [(e["name"], e["units"], e["floors"]) for e in about["entrances"]] == [("А", 6, 2), ("Б", 3, 1)]
-    assert about["managers"] == [{"name": "Мария Иванова", "entrances": ["А"]}]
+    assert [(m["name"], m["entrances"]) for m in about["managers"]] == [("Мария Иванова", ["А"])]
     assert client.get(f"/api/buildings/{b['building']}/about", headers=b["stranger"]).status_code == 404
 
 

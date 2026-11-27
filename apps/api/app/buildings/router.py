@@ -7,13 +7,15 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import service, setup, units
+from app.buildings import registers, service, setup, units
 from app.buildings.schemas import (
     AboutOut,
     BuildingHomeOut,
+    BuildingPeopleOut,
     CreateBuildingIn,
     CreatedBuildingOut,
     DeleteBuildingIn,
+    DevicesOut,
     IncomingRequestOut,
     InviteInfoOut,
     InviteOut,
@@ -24,6 +26,9 @@ from app.buildings.schemas import (
     MyUnitsOut,
     OverviewOut,
     RegisterOut,
+    SupportContactIn,
+    SupportContactOut,
+    SupportContactsOut,
     UnitDetailOut,
 )
 from app.db import get_db
@@ -117,6 +122,40 @@ def about(building_id: uuid.UUID, user: CurrentUser, db: Db) -> AboutOut:
 @router.get("/buildings/{building_id}/register")
 def register(building_id: uuid.UUID, user: CurrentUser, db: Db) -> RegisterOut:
     return units.register(db, user, building_id)
+
+
+@router.get("/buildings/{building_id}/people")
+def people(building_id: uuid.UUID, user: CurrentUser, db: Db) -> BuildingPeopleOut:
+    return registers.people(db, user, building_id)
+
+
+@router.get("/buildings/{building_id}/devices")
+def devices(building_id: uuid.UUID, user: CurrentUser, db: Db) -> DevicesOut:
+    return registers.devices(db, user, building_id)
+
+
+@router.get("/buildings/{building_id}/support-contacts")
+def support_contacts(building_id: uuid.UUID, user: CurrentUser, db: Db) -> SupportContactsOut:
+    return registers.support_contacts(db, user, building_id)
+
+
+@router.post("/buildings/{building_id}/support-contacts", status_code=201)
+def add_support_contact(
+    building_id: uuid.UUID, body: SupportContactIn, user: CurrentUser, db: Db
+) -> SupportContactOut:
+    return registers.add_support_contact(db, user, building_id, body)
+
+
+@router.put("/support-contacts/{contact_id}")
+def edit_support_contact(
+    contact_id: uuid.UUID, body: SupportContactIn, user: CurrentUser, db: Db
+) -> SupportContactOut:
+    return registers.edit_support_contact(db, user, contact_id, body)
+
+
+@router.delete("/support-contacts/{contact_id}", status_code=204)
+def delete_support_contact(contact_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
+    registers.delete_support_contact(db, user, contact_id)
 
 
 @router.delete("/buildings/{building_id}", status_code=204, dependencies=[Depends(sensitive_limit)])

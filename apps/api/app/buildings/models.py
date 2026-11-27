@@ -290,3 +290,29 @@ class ManagerInvite(Base):
     created_at: Mapped[datetime] = _created_at()
 
     condominium: Mapped[Condominium] = relationship()
+
+
+class SupportCategory(enum.StrEnum):
+    LIFT = "LIFT"  # lift service
+    DOORS = "DOORS"  # entrance doors, intercom, locks
+    EMERGENCY = "EMERGENCY"  # water, electricity, gas: who to call when something breaks
+    OTHER = "OTHER"
+
+
+class SupportContact(Base):
+    """ "Поддръжка и контакти": who to call about the building. The manager enters them."""
+
+    __tablename__ = "support_contacts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    building_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("buildings.id", ondelete="CASCADE"), index=True
+    )
+    category: Mapped[SupportCategory] = mapped_column(Enum(SupportCategory, name="SupportCategory"))
+    name: Mapped[str] = mapped_column(String)  # "Асансьорна поддръжка", a company or a person
+    note: Mapped[str] = mapped_column(String, default="", server_default="")  # "Дежурен 24/7"
+    phone: Mapped[str | None] = mapped_column(String)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()

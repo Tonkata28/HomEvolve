@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BeforeValidator, Field
 
 from app.auth.schemas import CamelModel, _fail, _require_text
-from app.buildings.models import JoinRole, ManagementMode, RequestStatus
+from app.buildings.models import JoinRole, ManagementMode, RequestStatus, SupportCategory
 
 JOIN_CODE_LENGTH = 8
 # No 0/O, 1/I/L: codes are read aloud and typed from paper.
@@ -329,6 +329,8 @@ class AboutEntranceOut(CamelModel):
 
 
 class ManagerOut(CamelModel):
+    # Opens their contact card; None for a manager from the house book without an account.
+    user_id: uuid.UUID | None
     name: str
     entrances: list[str]  # empty when one condominium manages the whole building
 
@@ -360,3 +362,65 @@ class RegisterOut(CamelModel):
 
 class DeleteBuildingIn(CamelModel):
     password: str = Field(min_length=1, max_length=128)
+
+
+# ── registers of the manager: people, devices; support contacts for everyone ──
+
+
+class BuildingPersonOut(CamelModel):
+    """One link between a person and a unit; a person with two apartments appears twice."""
+
+    name: str
+    user_id: uuid.UUID | None  # None: from the house book, no account yet
+    relation: Literal["OWNER", "RESIDENT", "TENANT"]
+    unit_id: uuid.UUID
+    unit: str
+    entrance: str
+
+
+class BuildingPeopleOut(CamelModel):
+    people: list[BuildingPersonOut]
+
+
+class DeviceOut(CamelModel):
+    id: uuid.UUID
+    name: str
+    entrance: str
+    online: bool
+    allowed: int  # people with an account who may open this entrance now
+
+
+class DevicesOut(CamelModel):
+    devices: list[DeviceOut]
+    entrances_without_device: list[str]
+
+
+def _clean_phone(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = re.sub(r"[\s()\-]", "", value)
+    if not value:
+        return None
+    if not re.fullmatch(r"\+?[0-9]{3,15}", value):
+        raise _fail("Въведи телефон само с цифри, напр. 0888123456 или 112")
+    return value
+
+
+class SupportContactIn(CamelModel):
+    category: SupportCategory
+    name: Annotated[str, _require_text("Въведи име"), Field(min_length=1, max_length=80)]
+    note: str = Field(default="", max_length=160)
+    phone: Annotated[str | None, AfterValidator(_clean_phone)] = Field(default=None, max_length=32)
+
+
+class SupportContactOut(CamelModel):
+    id: uuid.UUID
+    category: SupportCategory
+    name: str
+    note: str
+    phone: str | None
+
+
+class SupportContactsOut(CamelModel):
+    contacts: list[SupportContactOut]
+    can_edit: bool  # a manager of the building

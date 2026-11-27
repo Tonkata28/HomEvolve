@@ -6,11 +6,13 @@ import {
   ChevronRight,
   ClipboardCheck,
   DoorOpen,
+  FileText,
   Home,
   KeyRound,
   LucideIcon,
   Search,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -22,6 +24,9 @@ import { joinLink } from '../../config';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { accessKey, fetchAccess } from '../access/access-api';
+import { ContactSheet } from '../community/ContactsScreens';
+import { Contact, fetchContacts } from '../community/chat-api';
+import { fetchLibrary, libraryKey } from '../documents/documents-api';
 import { shareOrCopy } from '../buildings/create/create-api';
 import { ManagementView } from '../home/BuildingHomeScreen';
 import { fetchHome, fetchIncoming, homeKey, incomingKey } from '../home/home-api';
@@ -185,6 +190,18 @@ function Registers({ buildingId }: { buildingId: string }) {
           icon={Building2}
           title={t.building.register}
           text={register.data ? t.building.registerText(register.data.units.length) : ''}
+        />
+        <Row
+          to={`/buildings/${buildingId}/building/people`}
+          icon={Users}
+          title={t.building.peopleRegister}
+          text={t.building.peopleRegisterText}
+        />
+        <Row
+          to={`/buildings/${buildingId}/building/devices`}
+          icon={KeyRound}
+          title={t.building.devices}
+          text={t.building.devicesText}
         />
         <Row
           to={`/buildings/${buildingId}/manage/entrances`}
@@ -370,13 +387,18 @@ function People({
   );
 }
 
-/** "За сградата" (693:1545): numbers, managers and entrances. */
+/** "За сградата" (693:1545): numbers, the manager's contact, rules, support and the entrances. */
 export function AboutScreen() {
   const { buildingId = '' } = useParams();
   const about = useQuery({
     queryKey: [...buildingKey(buildingId), 'about'],
     queryFn: () => fetchAbout(buildingId),
   });
+  const library = useQuery({
+    queryKey: libraryKey(buildingId),
+    queryFn: () => fetchLibrary(buildingId),
+  });
+  const rules = library.data?.shelves.find((shelf) => shelf.key === 'RULES')?.count ?? 0;
   const data = about.data;
   return (
     <Section buildingId={buildingId}>
@@ -395,26 +417,21 @@ export function AboutScreen() {
               <Stat value={data.unitCount} label={t.building.units} />
             </dl>
           </section>
-          {data.managers.length > 0 && (
-            <List className="mt-3">
-              {data.managers.map((manager) => (
-                <li key={manager.name} className="flex items-center gap-3.5 py-3">
-                  <span
-                    className="type-caption-strong flex size-10 shrink-0 items-center justify-center rounded-pill bg-action-soft text-action"
-                    aria-hidden="true"
-                  >
-                    {initials(manager.name)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="type-body-strong text-text">{manager.name}</p>
-                    <p className="type-caption text-text-muted">
-                      {t.building.managerOf(manager.entrances)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </List>
-          )}
+          <List className="mt-3">
+            <ManagerRows buildingId={buildingId} managers={data.managers} />
+            <Row
+              to={`/buildings/${buildingId}/documents/shelf/RULES`}
+              icon={FileText}
+              title={t.building.rules}
+              text={t.building.rulesText(rules)}
+            />
+            <Row
+              to={`/buildings/${buildingId}/building/support`}
+              icon={Wrench}
+              title={t.building.support}
+              text={t.building.supportText}
+            />
+          </List>
           <h2 className="type-title-3 mt-5 mb-2 text-text">{t.building.structure}</h2>
           <List>
             {data.entrances.map((entrance) => (
@@ -434,6 +451,73 @@ export function AboutScreen() {
         </>
       )}
     </Section>
+  );
+}
+
+/**
+ * The managers as rows. A row opens the contact card from Общност → Контакти (phone, e-mail,
+ * "Пиши"), with only what the manager chose to share. A manager without an account, or me,
+ * has no card, so the row is plain text.
+ */
+export function ManagerRows({
+  buildingId,
+  managers,
+}: {
+  buildingId: string;
+  managers: { name: string; userId: string | null; entrances: string[] }[];
+}) {
+  const contacts = useQuery({
+    queryKey: ['contacts', buildingId, 'all'],
+    queryFn: () => fetchContacts(buildingId),
+    enabled: managers.some((manager) => manager.userId),
+  });
+  const [open, setOpen] = useState<Contact | null>(null);
+  return (
+    <>
+      {managers.map((manager) => {
+        const contact = contacts.data?.find((c) => c.userId === manager.userId);
+        const body = (
+          <>
+            <span
+              className="type-caption-strong flex size-11 shrink-0 items-center justify-center rounded-pill bg-action-soft text-action"
+              aria-hidden="true"
+            >
+              {initials(manager.name)}
+            </span>
+            <div className="min-w-0 flex-1 text-left">
+              <p className="type-body-strong text-text">{manager.name}</p>
+              <p className="type-caption text-text-muted">
+                {t.building.managerOf(manager.entrances)}
+              </p>
+            </div>
+          </>
+        );
+        return (
+          <li key={`${manager.name}-${manager.userId ?? ''}`}>
+            {contact ? (
+              <button
+                type="button"
+                onClick={() => setOpen(contact)}
+                className="flex w-full items-center gap-3.5 py-3"
+              >
+                {body}
+                <ChevronRight
+                  size={20}
+                  strokeWidth={2}
+                  className="shrink-0 text-action"
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <div className="flex items-center gap-3.5 py-3">{body}</div>
+            )}
+          </li>
+        );
+      })}
+      {open && (
+        <ContactSheet buildingId={buildingId} contact={open} onClose={() => setOpen(null)} />
+      )}
+    </>
   );
 }
 
@@ -551,7 +635,7 @@ export function UnitRegisterScreen() {
 
 // ── building blocks ──
 
-function Section({ buildingId, children }: { buildingId: string; children: ReactNode }) {
+export function Section({ buildingId, children }: { buildingId: string; children: ReactNode }) {
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   return (
     <div className="app-column flex flex-col">
@@ -568,7 +652,7 @@ function Section({ buildingId, children }: { buildingId: string; children: React
   );
 }
 
-function BackTitle({ to, title }: { to: string; title: string }) {
+export function BackTitle({ to, title }: { to: string; title: string }) {
   return (
     <Link
       to={to}
@@ -581,13 +665,13 @@ function BackTitle({ to, title }: { to: string; title: string }) {
   );
 }
 
-function List({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function List({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <ul className={`divide-y divide-border rounded-xl bg-surface px-4 ${className}`}>{children}</ul>
   );
 }
 
-function Row({
+export function Row({
   to,
   icon,
   title,
@@ -624,7 +708,7 @@ function Row({
   );
 }
 
-function IconTile({
+export function IconTile({
   icon: Icon,
   tone = 'action',
 }: {
@@ -642,7 +726,7 @@ function IconTile({
   );
 }
 
-function Chip({ tone, children }: { tone: 'success' | 'warning'; children: ReactNode }) {
+export function Chip({ tone, children }: { tone: 'success' | 'warning'; children: ReactNode }) {
   const palette = tone === 'success' ? 'bg-success-bg text-success' : 'bg-warning-bg text-warning';
   return (
     <span className={`type-micro shrink-0 rounded-pill px-2.5 py-1 font-semibold ${palette}`}>
