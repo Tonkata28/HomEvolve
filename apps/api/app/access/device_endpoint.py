@@ -118,6 +118,9 @@ async def controller(line: WebSocket) -> None:
                     if entry.last_result == (request_id, code):
                         registry.touch(entry)
                         continue  # identical feedback is harmless; never execute it again
+                    if request_id == entry.abandoned:
+                        registry.touch(entry)
+                        continue  # far too late: the request already expired; nothing to do
                     if request_id != entry.pending:
                         raise ValueError("feedback does not match this connection's command")
                     await run_in_threadpool(answer, device_id, request_id, code == 200)

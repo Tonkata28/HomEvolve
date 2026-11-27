@@ -282,3 +282,37 @@ def test_wrong_entrance_permissions_still_denied(live, b):
         line.send_json({"type": "pulse"})
         line.send_json({"type": "unknown"})
         error_closed(line)
+
+
+def test_a_command_the_controller_never_answers_does_not_block_the_entrance(live, b, db):
+    """The ESP32 drops some commands without feedback (clock not set yet, signature mismatch,
+    seen id). Once nobody waits for such a command any more, the next press must get through."""
+    from app.access import service
+    from app.access.models import UnlockRequest
+
+    client, registry = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        init(line, b)
+        first = press(client, b).json()
+        line.receive_json()  # dropped on the device: no feedback ever comes
+
+        # While the first command can still be answered, the controller is busy.
+        assert press(client, b).json()["reason"] == "DEVICE_OFFLINE"
+
+        # Time passes: the request has expired, and the registry no longer waits for it.
+        db.query(UnlockRequest).filter_by(id=first["id"]).update(
+            {"expires_at": utcnow() - service.ANSWER_GRACE - timedelta(seconds=1)}
+        )
+        db.commit()
+        registry.lines[b["device"]].pending_until = utcnow() - timedelta(seconds=1)
+        assert wait_status(client, b, first["id"], "EXPIRED")
+
+        third = press(client, b).json()
+        assert third["status"] == "SENT"
+        assert line.receive_json()["request_id"] == third["id"]
+
+        # A very late answer to the abandoned command is ignored, and the line stays open.
+        line.send_json({"type": "feedback", "request_id": first["id"], "code": 200})
+        line.send_json({"type": "feedback", "request_id": third["id"], "code": 200})
+        assert wait_status(client, b, third["id"], "EXECUTED")
+        assert wait_status(client, b, first["id"], "EXPIRED")
