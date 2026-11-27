@@ -102,8 +102,15 @@ function PollCard({
                 {chip.text}
               </span>
             )}
-            <span>· {t.polls.count(poll.votedUnits, poll.totalUnits)}</span>
-            {!poll.closed && <span>· {remaining(poll.closesAt)}</span>}
+            {/* One piece of text, so a wrapped line never starts with a lone "·". */}
+            <span className="text-[12px]">
+              {[
+                t.polls.count(poll.votedUnits, poll.totalUnits),
+                !poll.closed && remaining(poll.closesAt),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </span>
         </span>
         <ChevronDown

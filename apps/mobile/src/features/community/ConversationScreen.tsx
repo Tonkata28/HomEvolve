@@ -240,7 +240,7 @@ function Conversation({
                 aria-haspopup="menu"
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
-                  setMenu({ x: rect.right - 240, y: rect.bottom + 6 });
+                  setMenu({ x: rect.right, y: rect.bottom + 6 });
                 }}
                 className="p-1.5 text-action"
               >
@@ -331,7 +331,7 @@ function OverflowMenu({
     fn();
   };
   return (
-    <Popover anchor={anchor} onClose={onClose} label={t.chat.more}>
+    <Popover anchor={anchor} onClose={onClose} label={t.chat.more} align="end">
       {durations ? (
         <div className="motion-safe:animate-[fade-in_120ms_ease-out]">
           <button

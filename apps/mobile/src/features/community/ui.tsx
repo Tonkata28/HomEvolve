@@ -46,23 +46,38 @@ export function Popover({
   anchor,
   onClose,
   label,
+  align = 'start',
   children,
 }: {
   anchor: { x: number; y: number };
   onClose: () => void;
   label: string;
+  /** 'end': `anchor.x` is the right edge of the button and the menu lines up with it. */
+  align?: 'start' | 'end';
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(anchor);
   useEffect(() => {
-    // Keep the menu fully on screen.
-    const rect = box.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = Math.min(anchor.x, window.innerWidth - rect.width - 12);
-    const y = Math.min(anchor.y, window.innerHeight - rect.height - 12);
-    setPosition({ x: Math.max(12, x), y: Math.max(12, y) });
-  }, [anchor]);
+    const element = box.current;
+    if (!element) return;
+    // Keep the menu inside the app's column (on a wide screen the app is a centred column, not
+    // the whole window), and measure again whenever its content changes size.
+    const place = () => {
+      const rect = element.getBoundingClientRect();
+      const column = document.querySelector('.app-column')?.getBoundingClientRect();
+      const left = Math.max(column?.left ?? 0, 0) + 12;
+      const right = Math.min(column?.right ?? window.innerWidth, window.innerWidth) - 12;
+      const wanted = align === 'end' ? anchor.x - rect.width : anchor.x;
+      const x = Math.max(left, Math.min(wanted, right - rect.width));
+      const y = Math.max(12, Math.min(anchor.y, window.innerHeight - rect.height - 12));
+      setPosition({ x, y });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [anchor, align]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', close);
@@ -82,7 +97,7 @@ export function Popover({
         role="menu"
         aria-label={label}
         style={{ left: position.x, top: position.y }}
-        className="fixed z-50 min-w-[220px] rounded-[14px] bg-surface py-1.5 shadow-speed-dial"
+        className="fixed z-50 max-w-[calc(100vw-24px)] min-w-[220px] rounded-[14px] bg-surface py-1.5 shadow-speed-dial"
       >
         {children}
       </div>

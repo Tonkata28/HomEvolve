@@ -114,8 +114,12 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
       >
         <span className="min-w-0 flex-1">
           <span className="type-title-3 block text-text">{issue.title}</span>
-          <span className="type-caption mt-0.5 flex flex-wrap items-center gap-x-1.5 text-text-muted">
-            <span className={`size-2 rounded-pill ${DOT[issue.status]}`} aria-hidden="true" />
+          {/* The dot is part of the line's text, so it stays with the first word when it wraps. */}
+          <span className="type-caption mt-0.5 block text-text-muted">
+            <span
+              className={`mr-1.5 inline-block size-2 rounded-pill align-middle ${DOT[issue.status]}`}
+              aria-hidden="true"
+            />
             {t.signals.status[issue.status]}
             {where && ` · ${where}`} · {ago(issue.updatedAt)}
           </span>

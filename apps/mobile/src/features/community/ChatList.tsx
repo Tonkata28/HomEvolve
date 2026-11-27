@@ -423,7 +423,7 @@ function ConversationRow({ row, buildingId }: { row: Conversation; buildingId: s
     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
       event.preventDefault();
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-      setMenu({ x: rect.right - 230, y: rect.bottom });
+      setMenu({ x: rect.right, y: rect.bottom });
     }
   }
   const act = (fn: () => void) => () => {
@@ -492,7 +492,12 @@ function ConversationRow({ row, buildingId }: { row: Conversation; buildingId: s
       </button>
 
       {menu && (
-        <Popover anchor={menu} onClose={() => setMenu(null)} label={t.chat.menuFor(row.title)}>
+        <Popover
+          anchor={menu}
+          onClose={() => setMenu(null)}
+          label={t.chat.menuFor(row.title)}
+          align="end"
+        >
           <MenuItem
             icon={row.pinned ? <PinOff size={18} /> : <Pin size={18} />}
             onClick={act(() => change.mutate({ pinned: !row.pinned }))}

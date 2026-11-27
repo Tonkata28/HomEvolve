@@ -73,6 +73,11 @@ class CollectionOut(CamelModel):
     total_units: int
 
 
+class FeeMonthOut(CamelModel):
+    period: date  # first day of the month
+    charged_cents: int  # everything charged to the unit for that month, paid or not
+
+
 class UnitFinanceOut(CamelModel):
     unit_id: uuid.UUID
     unit_label: str  # "Ап. 7 · Вход А"
@@ -82,6 +87,9 @@ class UnitFinanceOut(CamelModel):
     months: list[MonthOut]  # the current month and unpaid older ones, newest first
     last_payment: LastPaymentOut | None
     collection: CollectionOut
+    # The last six months up to the current one, oldest first, for the "Месечни такси" chart.
+    # A month without charges is 0, so a gap shows as a gap and not as a straight line.
+    history: list[FeeMonthOut]
 
 
 class MyFinanceOut(CamelModel):

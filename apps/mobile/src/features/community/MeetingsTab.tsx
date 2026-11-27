@@ -81,7 +81,7 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
           const status = meeting.cancelled
             ? t.meetings.cancelled
             : meeting.protocol?.status === 'PUBLISHED'
-              ? `${t.meetings.decisions(meeting.decisions.filter((d) => d.result === 'ACCEPTED' || d.result === 'REJECTED').length)} · ${t.meetings.protocolReady}`
+              ? `${t.meetings.decisions(meeting.decisions.filter((d) => d.result === 'ACCEPTED' || d.result === 'REJECTED').length, meeting.kind)} · ${t.meetings.protocolReady}`
               : t.meetings.protocolDraft;
           return (
             <li key={meeting.id}>
@@ -113,6 +113,7 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
 
 function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: string }) {
   const queryClient = useQueryClient();
+  const [fileError, setFileError] = useState<unknown>(null);
   const intention = useMutation({
     mutationFn: (going: boolean) => setIntention(meeting.id, going),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: meetingsKey(buildingId) }),
@@ -186,20 +187,31 @@ function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: s
           <p className="type-caption text-text-muted">
             {t.meetings.goingCount(meeting.going, meeting.notGoing)}
           </p>
-          <Link
-            to={`/buildings/${buildingId}/community/meetings/${meeting.id}/protocol`}
-            className="type-caption-strong mt-2 flex h-10 items-center gap-1.5 self-start text-action"
-          >
-            <ClipboardList size={16} aria-hidden="true" />
-            {t.meetings.assistant}
-          </Link>
+          <div className="mt-2 flex flex-wrap gap-x-5">
+            <Link
+              to={`/buildings/${buildingId}/community/meetings/${meeting.id}/protocol`}
+              className="type-caption-strong flex h-10 items-center gap-1.5 text-action"
+            >
+              <ClipboardList size={16} aria-hidden="true" />
+              {t.meetings.assistant}
+            </Link>
+            {/* The formal invitation (PDF) is the manager's document to print or send. */}
+            <button
+              type="button"
+              onClick={() => openPdf(`/meetings/${meeting.id}/invitation.pdf`).catch(setFileError)}
+              className="type-caption-strong flex h-10 items-center gap-1.5 text-action"
+            >
+              <FileText size={16} aria-hidden="true" />
+              {t.meetings.invitation}
+            </button>
+          </div>
         </div>
       )}
-      {intention.isError && (
+      {intention.isError || fileError ? (
         <div className="mt-2">
-          <FormMessage kind="error">{fieldErrorMessage(intention.error)}</FormMessage>
+          <FormMessage kind="error">{fieldErrorMessage(intention.error ?? fileError)}</FormMessage>
         </div>
-      )}
+      ) : null}
     </article>
   );
 }

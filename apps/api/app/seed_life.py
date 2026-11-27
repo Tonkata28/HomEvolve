@@ -15,7 +15,7 @@ always write "now".
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -107,6 +107,21 @@ def seed_life(db: DbSession) -> bool:
             who.phone = phone
             who.share_phone = True
     db.commit()
+
+    from app.notifications.models import Notification
+
+    def _backdate_notices(
+        key: str, object_id: uuid.UUID, when: datetime, changes: dict | None = None
+    ) -> None:
+        """Notifications about a backdated poll or signal get its time; old ones count as read."""
+        for notice in db.scalars(
+            select(Notification).where(Notification.params[key].astext == str(object_id))
+        ):
+            notice.created_at = when
+            if changes:
+                notice.params = {**notice.params, **changes}
+            if when < utcnow() - timedelta(days=2):
+                notice.read_at = when + timedelta(hours=3)
 
     # ── chats ──
     def say(user: User, conversation_id: uuid.UUID, text: str, when: datetime) -> None:
@@ -219,6 +234,45 @@ def seed_life(db: DbSession) -> bool:
     ):
         say(who, group.id, text, _ago(days, hour))
 
+    # ── older fee months, so the „Месечни такси“ chart has a history (Figma 841:1522) ──
+    # The fees started lower and grew: 35 € a month, then 40 €, then today's 45 €. Only the
+    # repair fund changed. All older months are paid.
+    from app.finance.charges import this_month, units_of
+    from app.finance.models import Charge, FeeCategory, FeeRule
+    from app.seed import _demo_payment
+
+    def months_back(count: int) -> date:
+        month = this_month()
+        for _ in range(count):
+            month = (month - timedelta(days=1)).replace(day=1)
+        return month
+
+    for condominium in (izgrev, lipite_b):
+        rules = {
+            r.category: r for r in db.scalars(select(FeeRule).where(FeeRule.condominium_id == condominium.id))
+        }
+        if not rules:
+            continue
+        for back, fund in ((5, 500), (4, 500), (3, 1000), (2, 1000)):
+            month = months_back(back)
+            for unit in units_of(db, condominium.id):
+                for category, rule in rules.items():
+                    amount = fund if category == FeeCategory.REPAIR_FUND else rule.amount_cents
+                    db.add(
+                        Charge(
+                            condominium_id=condominium.id,
+                            unit_id=unit.id,
+                            fee_rule_id=rule.id,
+                            category=category,
+                            period=month,
+                            due_date=month.replace(day=rule.due_day),
+                            amount_cents=amount,
+                        )
+                    )
+                db.flush()
+                _demo_payment(db, unit.id, month)
+        db.commit()
+
     # ── polls ──
     def poll(
         user: User,
@@ -243,6 +297,9 @@ def seed_life(db: DbSession) -> bool:
         record = db.get(Poll, created.id)
         record.created_at = _ago(created_days_ago)
         record.closes_at = record.created_at + timedelta(days=days)
+        # Its "Нова анкета" notifications move with it: same time, the real deadline, and read
+        # already when the poll is long over.
+        _backdate_notices("pollId", record.id, record.created_at, {"closesAt": record.closes_at.isoformat()})
         db.commit()
 
     poll(
@@ -322,6 +379,7 @@ def seed_life(db: DbSession) -> bool:
         record.updated_at = _ago(max(days - 1, 0.2)) if status else record.created_at
         if record.closed_at is not None:
             record.closed_at = record.updated_at
+        _backdate_notices("issueId", record.id, record.updated_at)
         db.commit()
 
     signal(

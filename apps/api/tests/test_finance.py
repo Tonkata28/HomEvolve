@@ -85,9 +85,14 @@ def test_rule_for_this_month_is_charged_once(client, db, building):
     assert db.scalar(count) == 12
     assert db.scalar(select(func.count()).select_from(JournalEntry)) == 12
 
-    month = my_finance(client, building).json()["units"][0]["months"][0]
+    unit = my_finance(client, building).json()["units"][0]
+    month = unit["months"][0]
     assert month["dueCents"] == 500 + 400  # 24,00 € elevator split between 6 apartments
     assert not month["overdue"]  # charged today: never late on the first day
+    # The chart: six months, oldest first; only this month has charges so far.
+    history = unit["history"]
+    assert len(history) == 6 and history[-1]["period"] == this_month().isoformat()
+    assert [m["chargedCents"] for m in history] == [0, 0, 0, 0, 0, 900]
 
 
 def test_only_the_manager_sets_fees_and_changes_wait_for_next_month(client, building):

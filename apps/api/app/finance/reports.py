@@ -28,6 +28,7 @@ from app.finance.schemas import (
     CollectionOut,
     CondominiumChoiceOut,
     ExpenseTotalOut,
+    FeeMonthOut,
     FundOut,
     HistoryOut,
     LastPaymentOut,
@@ -250,7 +251,25 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
         if last and last.confirmed_at
         else None,
         collection=_collection(db, entrance.condominium_id),
+        history=_history(charges),
     )
+
+
+HISTORY_MONTHS = 6
+
+
+def _history(charges: list[Charge]) -> list[FeeMonthOut]:
+    """Charged per month over the last six months, oldest first (current month included)."""
+    months = [this_month()]
+    for _ in range(HISTORY_MONTHS - 1):
+        first = months[0]
+        months.insert(
+            0, date(first.year - 1, 12, 1) if first.month == 1 else date(first.year, first.month - 1, 1)
+        )
+    totals: dict[date, int] = defaultdict(int)
+    for charge in charges:
+        totals[charge.period] += charge.amount_cents
+    return [FeeMonthOut(period=m, charged_cents=totals.get(m, 0)) for m in months]
 
 
 def _collection(db: DbSession, condominium_id: uuid.UUID) -> CollectionOut:

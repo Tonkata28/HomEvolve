@@ -270,8 +270,7 @@ export const t = {
     inviteOwnerText: (building: string, entrance: string, number: string, link: string) =>
       `Здравейте! Поканени сте в HomEvolve за ${building}, вход ${entrance}, ап. ${number}: ${link}. Изберете „Собственик“ и апартамента; ще одобря заявката.`,
     rules: 'Правила',
-    rulesText: (n: number) =>
-      n ? `Документи на сградата · ${n}` : 'Документи на сградата',
+    rulesText: (n: number) => (n ? `Документи на сградата · ${n}` : 'Документи на сградата'),
     support: 'Поддръжка и контакти',
     supportText: 'Асансьор · Врати · Аварии',
     supportCategory: {
@@ -282,7 +281,8 @@ export const t = {
     },
     supportEmptyTitle: 'Още няма контакти',
     supportEmpty: 'Домоуправителят ще добави тук асансьорната фирма, домофона и аварийните служби.',
-    supportEmptyManager: 'Добави кого да търсят живущите: асансьорна фирма, домофон, аварийни служби.',
+    supportEmptyManager:
+      'Добави кого да търсят живущите: асансьорна фирма, домофон, аварийни служби.',
     supportDanger: 'При непосредствена опасност звъни на 112.',
     addContact: 'Добави контакт',
     editContact: 'Промени контакта',
@@ -307,7 +307,8 @@ export const t = {
     devicesText: 'Входове · Гаражи · Разрешения',
     online: 'Онлайн',
     offline: 'Офлайн',
-    allowed: (n: number) => (n === 1 ? '1 човек с право да отваря' : `${n} души с право да отварят`),
+    allowed: (n: number) =>
+      n === 1 ? '1 човек с право да отваря' : `${n} души с право да отварят`,
     noDevice: 'Няма свързан контролер',
     devicesNote: 'Правото да управляваш разрешенията е отделно от правото да отваряш.',
     reason: 'Основание (по желание)',
@@ -315,7 +316,8 @@ export const t = {
     history: 'История на промените',
     historyText: 'Автор, време и основание',
     historyEmpty: 'Още няма промени',
-    historyEmptyText: 'Тук ще се появи всяко одобрение, отказ и промяна в регистрите: кой, кога и защо.',
+    historyEmptyText:
+      'Тук ще се появи всяко одобрение, отказ и промяна в регистрите: кой, кога и защо.',
     historyNote:
       'Всеки запис пази автора, времето и основанието. Записите не могат да се променят или изтриват.',
     historyAction: {
@@ -745,6 +747,11 @@ export const t = {
     paidNow: (amount: string) => `Платено ${amount}`,
     today: (date: string) => `Днес, ${date}`,
     noCharges: 'Още няма начисления',
+    chartTitle: 'Месечни такси',
+    chartPeriod: (from: string, to: string, year: string, unit: string) =>
+      `${from} – ${to} ${year} · ${unit}`,
+    chartChange: (pct: number, month: string) => `${pct}% спрямо ${month}.`,
+    breakdown: 'Виж разбивката',
     noChargesHint: 'Когато домоуправителят зададе таксите, те ще се появят тук.',
     /** "Ап. 7 · Вход А" → names the entrance, whose manager sets the fees. */
     noChargesHintFor: (unitLabel: string) => {
@@ -1290,7 +1297,12 @@ export const t = {
       n === 1
         ? '1 предложение е отхвърлено, защото добавяше нещо, което не си написал.'
         : `${n} предложения са отхвърлени, защото добавяха неща, които не си написал.`,
-    aiField: { summary: 'обсъждане', proposal: 'предложение', followUp: 'следващи действия', notes: 'бележки' },
+    aiField: {
+      summary: 'обсъждане',
+      proposal: 'предложение',
+      followUp: 'следващи действия',
+      notes: 'бележки',
+    },
     upcoming: 'Предстоящо събрание',
     history: 'История на събранията',
     noneTitle: 'Няма насрочено събрание',
@@ -1321,7 +1333,15 @@ export const t = {
     cancelled: 'Отменено',
     protocolReady: 'Протоколът е наличен',
     protocolDraft: 'Протокол в подготовка',
-    decisions: (n: number) => (n === 1 ? '1 решение' : `${n} решения`),
+    // An informal discussion never makes decisions (MEET07); a meeting can still end with none.
+    decisions: (n: number, kind?: string) =>
+      kind === 'DISCUSSION'
+        ? 'Без решения'
+        : n === 0
+          ? 'Без решения'
+          : n === 1
+            ? '1 решение'
+            : `${n} решения`,
     open: (title: string) => `Подробности за „${title}“`,
     topics: 'Обсъдени теми',
     decisionsTitle: 'Взети решения',

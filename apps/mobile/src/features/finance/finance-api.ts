@@ -42,6 +42,8 @@ export interface UnitFinance {
   months: FinanceMonth[];
   lastPayment: { amountCents: number; confirmedAt: string } | null;
   collection: { paidUnits: number; totalUnits: number };
+  /** The last six months up to now, oldest first (for the „Месечни такси“ chart). */
+  history: { period: string; chargedCents: number }[];
 }
 
 export interface CategoryTotal {

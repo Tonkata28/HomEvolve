@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banknote, ChevronRight, Minus, Plus, ReceiptText } from 'lucide-react';
+import { Banknote, ChevronDown, ChevronRight, Minus, Plus, ReceiptText } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BottomNav } from '../../components/BottomNav';
@@ -25,6 +25,7 @@ import {
   percent,
   UnitFinance,
 } from './finance-api';
+import { FeeChart } from './FeeChart';
 
 /**
  * The "Финанси" tab of a building (Figma 706:2408 personal, 740:1204 management).
@@ -133,6 +134,9 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
           {paidCents ? (
             <FormMessage kind="success">{t.finance.paidNow(euro(paidCents))}</FormMessage>
           ) : null}
+          {unit.history.some((m) => m.chargedCents > 0) && (
+            <FeeChart history={unit.history} unitLabel={unit.unitLabel} />
+          )}
           <DueCard buildingId={buildingId} unit={unit} />
           {unit.collection.totalUnits > 0 && (
             <CollectionCard paid={unit.collection.paidUnits} total={unit.collection.totalUnits} />
@@ -167,6 +171,8 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
   const navigate = useNavigate();
   const thisMonth = currentMonth();
   const current = unit.months.find((m) => m.period === thisMonth);
+  // As in the design, the breakdown is folded away under „Виж разбивката“.
+  const [open, setOpen] = useState(false);
   const others = unit.months.filter((m) => m.period !== thisMonth && m.dueCents > 0);
 
   if (unit.months.length === 0) {
@@ -216,34 +222,52 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
           </span>
         )}
       </div>
-      {current && current.dueCents > 0 && (
-        <>
-          <p className="type-caption-strong mt-4 text-action">
+      <div className="mt-4 flex items-center justify-between gap-3">
+        {current && current.dueCents > 0 ? (
+          <p className="type-caption-strong text-action">
             {t.finance.monthDue(monthName(current.period, true), dayMonth(current.dueDate))}
           </p>
-          <Items
-            items={current.items
-              .filter((item) => item.dueCents > 0)
-              .map((item) => ({
-                label: t.finance.categories[item.category],
-                cents: item.dueCents,
-              }))}
-          />
-        </>
-      )}
-      {others.map((month) => (
-        <div
-          key={month.period}
-          className={`type-body-strong mt-3 flex justify-between ${month.overdue ? 'text-danger' : 'text-text'}`}
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="type-caption-strong flex items-center gap-1 text-action"
         >
-          <span>
-            {month.overdue
-              ? t.finance.overdueSince(monthName(month.period))
-              : t.finance.monthDue(monthName(month.period, true), dayMonth(month.dueDate))}
-          </span>
-          <span>{euro(month.dueCents)}</span>
-        </div>
-      ))}
+          {t.finance.breakdown}
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className={`transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
+      {open && current && current.dueCents > 0 && (
+        <Items
+          items={current.items
+            .filter((item) => item.dueCents > 0)
+            .map((item) => ({
+              label: t.finance.categories[item.category],
+              cents: item.dueCents,
+            }))}
+        />
+      )}
+      {open &&
+        others.map((month) => (
+          <div
+            key={month.period}
+            className={`type-body-strong mt-3 flex justify-between ${month.overdue ? 'text-danger' : 'text-text'}`}
+          >
+            <span>
+              {month.overdue
+                ? t.finance.overdueSince(monthName(month.period))
+                : t.finance.monthDue(monthName(month.period, true), dayMonth(month.dueDate))}
+            </span>
+            <span>{euro(month.dueCents)}</span>
+          </div>
+        ))}
       <Button
         className="mt-5"
         onClick={() => navigate(`/buildings/${buildingId}/finance/pay?unit=${unit.unitId}`)}
