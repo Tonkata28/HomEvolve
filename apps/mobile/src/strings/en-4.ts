@@ -109,6 +109,8 @@ export const en4 = {
     protocol: (kind: string) => `Minutes · ${kind}`,
     protocolValue: (draft: boolean, date: string) =>
       `${draft ? 'Draft' : 'Not started'} · meeting of ${date}`,
+    protocolDue: (deadline: string, late: boolean) =>
+      late ? `Deadline passed on ${deadline} (art. 16)` : `Due by ${deadline} (art. 16)`,
     nothing: 'Nothing needs action.',
     create: 'Create',
     announcement: 'Announcement',
@@ -207,6 +209,8 @@ export const en4 = {
     agendaItem: (n: number) => `Item ${n}`,
     addAgenda: 'Add item',
     removeAgenda: (n: number) => `Remove item ${n}`,
+    shortNotice:
+      'Under the Condominium Act (art. 13) the invitation goes up at least 7 days before a general meeting. Shorter notice is allowed only in urgent cases.',
     discussionNote:
       'A discussion is not a general meeting under the Condominium Act: no decisions are voted on.',
     announceNote: 'All residents will see an announcement in the building chat.',

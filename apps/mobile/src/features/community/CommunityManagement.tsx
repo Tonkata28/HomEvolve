@@ -14,7 +14,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings';
+import { locale, t } from '../../strings';
 import {
   communityKey,
   decideWithdrawal,
@@ -25,6 +25,13 @@ import {
 } from './community-api';
 import { ChatSubLayout } from './ContactsScreens';
 import { meetingDate } from './MeetingsTab';
+
+/** ЗУЕС чл. 16: the protocol must be put up within 7 days of the meeting. */
+function protocolDeadline(startsAt: string): string {
+  const deadline = new Date(Date.parse(startsAt) + 7 * 86_400_000);
+  const shown = deadline.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  return t.manageCommunity.protocolDue(shown, deadline.getTime() < Date.now());
+}
 
 /** „Управление на общността“ (Figma 685:2390): what waits for the manager, and what to create. */
 export function CommunityManagement({ buildingId }: { buildingId: string }) {
@@ -90,7 +97,7 @@ export function CommunityManagement({ buildingId }: { buildingId: string }) {
                 to={`${base}/meetings/${item.meetingId}/protocol`}
                 icon={<FileText size={20} />}
                 title={t.manageCommunity.protocol(t.meetings.kinds[item.kind])}
-                value={t.manageCommunity.protocolValue(item.draft, meetingDate(item.startsAt).date)}
+                value={`${t.manageCommunity.protocolValue(item.draft, meetingDate(item.startsAt).date)} · ${protocolDeadline(item.startsAt)}`}
               />
             ))}
           </ul>

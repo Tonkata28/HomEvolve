@@ -1466,6 +1466,9 @@ export const bg = {
     protocol: (kind: string) => `Протокол · ${kind}`,
     protocolValue: (draft: boolean, date: string) =>
       `${draft ? 'Чернова' : 'Не е започнат'} · събрание от ${date}`,
+    // ЗУЕС чл. 16: the protocol is put up within 7 days of the meeting.
+    protocolDue: (deadline: string, late: boolean) =>
+      late ? `Срокът изтече на ${deadline} (чл. 16 ЗУЕС)` : `Срок до ${deadline} (чл. 16 ЗУЕС)`,
     nothing: 'Нищо не чака действие.',
     create: 'Създай',
     announcement: 'Обявление',
@@ -1575,6 +1578,8 @@ export const bg = {
     agendaItem: (n: number) => `Точка ${n}`,
     addAgenda: 'Добави точка',
     removeAgenda: (n: number) => `Махни точка ${n}`,
+    shortNotice:
+      'По ЗУЕС чл. 13 поканата се поставя поне 7 дни преди общото събрание. По-кратък срок е допустим само в неотложни случаи.',
     discussionNote: 'Обсъждането не е общо събрание по ЗУЕС: на него не се гласуват решения.',
     announceNote: 'Всички живущи ще видят обявление в общия чат.',
     create: 'Насрочи',

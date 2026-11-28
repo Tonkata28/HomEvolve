@@ -118,6 +118,10 @@ export function NewMeetingScreen() {
   const [chair, setChair] = useState('');
   const [secretary, setSecretary] = useState('');
   const [agenda, setAgenda] = useState(['']);
+  // ЗУЕС чл. 13: the invitation is put up at least 7 days before a general meeting. Sooner is
+  // allowed only in urgent cases, so it is a warning that the manager reads, not a refusal.
+  const daysAhead = date ? (Date.parse(`${date}T${time}`) - Date.now()) / 86_400_000 : null;
+  const shortNotice = kind !== 'DISCUSSION' && daysAhead !== null && daysAhead > 0 && daysAhead < 7;
   const create = useMutation({
     mutationFn: () =>
       planMeeting(buildingId, {
@@ -187,6 +191,7 @@ export function NewMeetingScreen() {
             onChange={(event) => setTime(event.target.value)}
           />
         </div>
+        {shortNotice && <p className="type-caption text-warning">{t.meetings.shortNotice}</p>}
         <TextField
           label={t.meetings.placeLabel}
           placeholder={t.meetings.placePlaceholder}
