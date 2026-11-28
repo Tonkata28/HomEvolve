@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings';
+import { locale, t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatSubLayout } from './ContactsScreens';
 import { ConfirmDialog } from './ui';
@@ -26,6 +26,13 @@ import {
   ProtocolItem,
   publishProtocol,
   saveProtocol,
+  AttendanceMode,
+  Majority,
+  MAJORITIES,
+  quorumOf,
+  Round,
+  tallyOf,
+  Vote,
 } from './meetings-api';
 
 function Segmented<T extends string>({
@@ -347,6 +354,36 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
     });
   const number = (text: string) => Math.max(0, Number(text.replace(/\D/g, '').slice(0, 6) || 0));
 
+  // Attendance and votes by unit (ЗУЕС чл. 15-17): optional, summed by ideal parts.
+  const units = data.units ?? [];
+  const shares = Object.fromEntries(units.map((u) => [u.id, u.idealParts ?? 0]));
+  const attendance = form.attendance ?? [];
+  const present = attendance.map((a) => a.unitId);
+  const round = form.round ?? 'FIRST';
+  const quorum = quorumOf(shares, present, round, data.dominantOwner);
+  const pct = (value: number) => `${value.toLocaleString(locale, { maximumFractionDigits: 3 })} %`;
+  const unitName = (u: ProtocolData['units'][number]) => t.finance.unitLabel(u.number, u.entrance);
+  const setMode = (unitId: string, mode: AttendanceMode | 'NONE') => {
+    const rest = attendance.filter((a) => a.unitId !== unitId);
+    const next = mode === 'NONE' ? rest : [...rest, { unitId, mode }];
+    setForm({ ...form, attendance: next, representedUnits: next.length });
+  };
+  const setUnitVote = (index: number, unitId: string, vote: Vote | 'NONE') => {
+    const item = form.items[index]!;
+    const votes = { ...(item.unitVotes ?? {}) };
+    if (vote === 'NONE') delete votes[unitId];
+    else votes[unitId] = vote;
+    const count = (v: Vote) => Object.values(votes).filter((x) => x === v).length;
+    const result = tallyOf(shares, present, votes, item.majority ?? 'OVER_50_PRESENT');
+    setItem(index, {
+      unitVotes: votes,
+      votesFor: count('FOR'),
+      votesAgainst: count('AGAINST'),
+      votesAbstain: count('ABSTAIN'),
+      result: result.passes ? 'ACCEPTED' : 'REJECTED',
+    });
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <p className="type-body text-text-muted">{t.meetings.assistantHint}</p>
@@ -386,6 +423,54 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
             }
           />
         </div>
+        {!discussion && units.length > 0 && (
+          <Question label={t.meetings.attendanceTitle}>
+            <p className="type-caption text-text-muted">{t.meetings.attendanceHint}</p>
+            <Segmented
+              label={t.meetings.round}
+              value={round}
+              options={(['FIRST', 'AFTER_HOUR', 'NEXT_DAY'] as const).map(
+                (r) => [r, t.meetings.rounds[r]] as [Round, string],
+              )}
+              onChange={(v) => setForm({ ...form, round: v })}
+            />
+            <ul className="flex flex-col divide-y divide-border">
+              {units.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="type-body block text-text">{unitName(u)}</span>
+                    <span className="type-caption block text-text-muted">
+                      {u.idealParts != null ? pct(u.idealParts) : t.meetings.noIdealParts}
+                    </span>
+                  </span>
+                  <select
+                    aria-label={unitName(u)}
+                    value={attendance.find((a) => a.unitId === u.id)?.mode ?? 'NONE'}
+                    onChange={(e) => setMode(u.id, e.target.value as AttendanceMode | 'NONE')}
+                    className="type-caption h-10 rounded-md border border-border-strong bg-surface px-2 text-text"
+                  >
+                    {(['NONE', 'IN_PERSON', 'PROXY', 'ONLINE'] as const).map((m) => (
+                      <option key={m} value={m}>
+                        {t.meetings.attendanceMode[m]}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+            {attendance.length > 0 && (
+              <p
+                className={`type-caption-strong ${quorum.reached ? 'text-success' : 'text-danger'}`}
+                role="status"
+              >
+                {t.meetings.quorumLine(pct(quorum.represented), pct(quorum.needed), quorum.reached)}
+              </p>
+            )}
+            {data.dominantOwner && round === 'FIRST' && (
+              <p className="type-caption text-text-muted">{t.meetings.dominantOwner}</p>
+            )}
+          </Question>
+        )}
         <Question label={t.meetings.proxies}>
           <Segmented
             label={t.meetings.proxies}
@@ -557,6 +642,77 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
                           }
                         />
                       </div>
+                      {attendance.length > 0 && (
+                        <Question label={t.meetings.majority}>
+                          <select
+                            aria-label={t.meetings.majority}
+                            value={item.majority ?? 'OVER_50_PRESENT'}
+                            onChange={(e) => {
+                              const majority = e.target.value as Majority;
+                              const result = tallyOf(
+                                shares,
+                                present,
+                                item.unitVotes ?? {},
+                                majority,
+                              );
+                              setItem(itemIndex, {
+                                majority,
+                                result: result.passes ? 'ACCEPTED' : 'REJECTED',
+                              });
+                            }}
+                            className="type-body h-(--control-height) rounded-md border border-border-strong bg-surface px-3 text-text"
+                          >
+                            {MAJORITIES.map((m) => (
+                              <option key={m} value={m}>
+                                {t.meetings.majorities[m]}
+                              </option>
+                            ))}
+                          </select>
+                          <ul className="flex flex-col divide-y divide-border">
+                            {units
+                              .filter((u) => present.includes(u.id))
+                              .map((u) => (
+                                <li key={u.id} className="flex items-center gap-3 py-2">
+                                  <span className="type-body min-w-0 flex-1 text-text">
+                                    {unitName(u)}
+                                  </span>
+                                  <select
+                                    aria-label={unitName(u)}
+                                    value={item.unitVotes?.[u.id] ?? 'NONE'}
+                                    onChange={(e) =>
+                                      setUnitVote(itemIndex, u.id, e.target.value as Vote | 'NONE')
+                                    }
+                                    className="type-caption h-10 rounded-md border border-border-strong bg-surface px-2 text-text"
+                                  >
+                                    {(['NONE', 'FOR', 'AGAINST', 'ABSTAIN'] as const).map((v) => (
+                                      <option key={v} value={v}>
+                                        {t.meetings.unitVote[v]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </li>
+                              ))}
+                          </ul>
+                          {(() => {
+                            const r = tallyOf(
+                              shares,
+                              present,
+                              item.unitVotes ?? {},
+                              item.majority ?? 'OVER_50_PRESENT',
+                            );
+                            return (
+                              <p className="type-caption-strong text-text" role="status">
+                                {t.meetings.tallyLine(
+                                  pct(r.for),
+                                  pct(r.against),
+                                  pct(r.abstain),
+                                  r.passes,
+                                )}
+                              </p>
+                            );
+                          })()}
+                        </Question>
+                      )}
                       <Question label={t.meetings.outcome}>
                         <Segmented
                           label={t.meetings.outcome}

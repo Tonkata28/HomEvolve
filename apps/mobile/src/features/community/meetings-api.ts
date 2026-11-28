@@ -47,7 +47,13 @@ export interface ProtocolItem {
   votesAbstain: number | null;
   result: Result;
   followUp: string | null;
+  majority?: Majority;
+  unitVotes?: Record<string, Vote>;
 }
+
+export type { AttendanceMode, Majority, Round, Vote } from './quorum';
+export { MAJORITIES, quorumOf, tallyOf } from './quorum';
+import type { AttendanceMode, Majority, Round, Vote } from './quorum';
 
 export interface ProtocolAnswers {
   chair: string;
@@ -59,6 +65,8 @@ export interface ProtocolAnswers {
   proxiesNote: string | null;
   notes: string | null;
   items: ProtocolItem[];
+  attendance?: { unitId: string; mode: AttendanceMode }[];
+  round?: Round;
 }
 
 export interface ProtocolData {
@@ -66,6 +74,8 @@ export interface ProtocolData {
   info: ProtocolInfo | null;
   answers: ProtocolAnswers | null;
   totalUnits: number;
+  units: { id: string; number: string; entrance: string; idealParts: number | null }[];
+  dominantOwner: boolean;
 }
 
 export const meetingsKey = (buildingId: string) => ['community', buildingId, 'meetings'] as const;

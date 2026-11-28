@@ -1533,6 +1533,27 @@ export const bg = {
     secretary: 'Кой води протокола?',
     present: 'Колко души присъстват?',
     represented: (total: number) => `Колко обекта са представени (от ${total})?`,
+    attendanceTitle: 'Присъствие по обекти',
+    attendanceHint:
+      'Отбележи кои обекти са представени. Приложението сумира идеалните им части за кворума (чл. 15 ЗУЕС) и ги записва в протокола (чл. 16, ал. 5).',
+    attendanceMode: { NONE: '—', IN_PERSON: 'Лично', PROXY: 'Пълномощник', ONLINE: 'Онлайн' },
+    round: 'Кога започна събранието',
+    rounds: { FIRST: 'В обявения час', AFTER_HOUR: 'След един час', NEXT_DAY: 'На следващия ден' },
+    quorumLine: (represented: string, needed: string, reached: boolean) =>
+      `Представени ${represented} от идеалните части; нужни ${needed}. ${reached ? 'Има кворум.' : 'Няма кворум.'}`,
+    dominantOwner: 'Един собственик има над 51 %: кворумът е 75 % (чл. 15, ал. 4).',
+    noIdealParts: 'Обектът няма въведени идеални части',
+    majority: 'Нужно мнозинство',
+    majorities: {
+      OVER_50_PRESENT: 'Над 50 % от представените (обичайно)',
+      OVER_50_ALL: 'Над 50 % от всички (избор на управител, съоръжения)',
+      MIN_51: 'Поне 51 % от всички (основен ремонт, начин на таксите)',
+      MIN_75: 'Поне 75 % от всички (полезни разходи, кредити)',
+      ALL_100: '100 % (надстрояване, право на строеж)',
+    },
+    unitVote: { NONE: '—', FOR: 'За', AGAINST: 'Против', ABSTAIN: 'Въздържал се' },
+    tallyLine: (forPct: string, againstPct: string, abstainPct: string, passes: boolean) =>
+      `„За“ ${forPct}, „против“ ${againstPct}, „въздържали се“ ${abstainPct}. По изчислението: ${passes ? 'прието' : 'не е прието'}.`,
     proxies: 'Има ли пълномощни?',
     proxiesCount: 'Брой пълномощни',
     proxiesNote: 'Кой кого е упълномощил (по желание)',

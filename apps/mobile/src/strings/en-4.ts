@@ -221,6 +221,27 @@ export const en4 = {
     secretary: 'Who takes the minutes?',
     present: 'How many people are present?',
     represented: (total: number) => `How many units are represented (of ${total})?`,
+    attendanceTitle: 'Attendance by unit',
+    attendanceHint:
+      'Mark which units are represented. The app adds up their ideal parts for the quorum (Condominium Act, art. 15) and lists them in the minutes (art. 16(5)).',
+    attendanceMode: { NONE: '—', IN_PERSON: 'In person', PROXY: 'Proxy', ONLINE: 'Online' },
+    round: 'When the meeting started',
+    rounds: { FIRST: 'At the set time', AFTER_HOUR: 'An hour later', NEXT_DAY: 'The next day' },
+    quorumLine: (represented: string, needed: string, reached: boolean) =>
+      `${represented} of the ideal parts represented; ${needed} needed. ${reached ? 'Quorum reached.' : 'No quorum.'}`,
+    dominantOwner: 'One owner holds over 51%: the quorum is 75% (art. 15(4)).',
+    noIdealParts: 'This unit has no ideal parts entered',
+    majority: 'Majority needed',
+    majorities: {
+      OVER_50_PRESENT: 'Over 50% of those represented (usual)',
+      OVER_50_ALL: 'Over 50% of all (choosing the manager, equipment)',
+      MIN_51: 'At least 51% of all (major repair, how fees are split)',
+      MIN_75: 'At least 75% of all (useful costs, loans)',
+      ALL_100: '100% (building on, rights to build)',
+    },
+    unitVote: { NONE: '—', FOR: 'For', AGAINST: 'Against', ABSTAIN: 'Abstain' },
+    tallyLine: (forPct: string, againstPct: string, abstainPct: string, passes: boolean) =>
+      `For ${forPct}, against ${againstPct}, abstained ${abstainPct}. By the numbers: ${passes ? 'passed' : 'not passed'}.`,
     proxies: 'Are there proxies?',
     proxiesCount: 'Number of proxies',
     proxiesNote: 'Who authorised whom (optional)',
