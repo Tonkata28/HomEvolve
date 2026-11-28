@@ -52,7 +52,6 @@ export const en3 = {
     overdueFrom: (date: string) => `Overdue since ${date}`,
     providerNote: 'The payment is processed by Stripe. We do not keep your card details.',
     testTitle: 'Test payment: no real money moves',
-    testCard: 'Card 4242 4242 4242 4242, any future date (e.g. 12/34) and any CVC (e.g. 123).',
     selected: 'Selected for payment',
     itemsMonths: (items: number, months: number) =>
       `${items} ${items === 1 ? 'item' : 'items'} · ${months} ${months === 1 ? 'month' : 'months'}`,
