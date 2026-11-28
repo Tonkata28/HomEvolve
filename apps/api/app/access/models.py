@@ -56,6 +56,11 @@ class AccessDevice(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
     key_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # Optional extra restriction for a demonstration controller. Normal entrance rights still apply.
+    # RESTRICT prevents deleting the account from silently making the controller unrestricted.
+    allowed_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
+    )
 
     entrance: Mapped[Entrance] = relationship()
 

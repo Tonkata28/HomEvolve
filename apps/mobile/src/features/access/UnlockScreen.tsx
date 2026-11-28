@@ -37,8 +37,8 @@ export function UnlockScreen() {
   const access = useQuery({
     queryKey: accessKey(buildingId),
     queryFn: () => fetchAccess(buildingId),
-    // Whether the controller is online changes on its own; check now and then.
-    refetchInterval: 10_000,
+    // Refresh presence every second while this screen is visible.
+    refetchInterval: 1000,
   });
   const [chosen, setChosen] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);

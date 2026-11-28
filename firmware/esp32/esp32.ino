@@ -23,6 +23,7 @@
 const int SERVO_PIN = 18;
 const unsigned long MOVE_TIME_MS = 3000;
 const unsigned long OPEN_HOLD_MS = 10000;
+const unsigned long PULSE_INTERVAL_MS = 1000;
 bool servoReady = false;
 
 void setPulse(unsigned int pulseUs) {
@@ -227,7 +228,7 @@ void networkTask(void*) {
     }
     if (controllerReady && wifi && clockReady()) {
       line.loop();
-      if (authenticated && millis() - lastPulse >= 15000) {
+      if (authenticated && millis() - lastPulse >= PULSE_INTERVAL_MS) {
         String pulse = "{\"type\":\"pulse\"}";
         line.sendTXT(pulse); lastPulse = millis();
       }

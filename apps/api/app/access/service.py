@@ -75,6 +75,8 @@ def entrances(db: DbSession, user: User, building_id: uuid.UUID) -> AccessOut:
             continue
         relation, unit = relations[entrance.id]
         device = devices.get(entrance.id)
+        if device is not None and device.allowed_user_id is not None and device.allowed_user_id != user.id:
+            device = None
         items.append(
             EntranceAccessOut(
                 entrance_id=entrance.id,
@@ -105,7 +107,9 @@ def unlock(db: DbSession, user: User, entrance_id: uuid.UUID, client_id: uuid.UU
     device = db.scalar(
         select(AccessDevice).where(AccessDevice.entrance_id == entrance_id, AccessDevice.revoked_at.is_(None))
     )
-    if entrance_id not in _relations(db, user, entrance.building_id):
+    if entrance_id not in _relations(db, user, entrance.building_id) or (
+        device is not None and device.allowed_user_id is not None and device.allowed_user_id != user.id
+    ):
         _finish(request, UnlockStatus.DENIED, UnlockReason.NOT_ALLOWED)
     elif device is None:
         _finish(request, UnlockStatus.FAILED, UnlockReason.NO_DEVICE)

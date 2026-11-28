@@ -13,18 +13,22 @@ from sqlalchemy import select
 
 from app.access.device_security import derive_key
 from app.access.models import AccessDevice
+from app.auth.models import User
 from app.buildings.models import Building, Entrance
 from app.db import get_session_factory, utcnow
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Provision an ESP32 controller (trusted operator only)")
-    parser.add_argument("action", choices=["list", "add", "rotate", "revoke"])
+    parser.add_argument("action", choices=["list", "add", "rotate", "revoke", "restrict"])
     parser.add_argument(
         "id", type=uuid.UUID, nargs="?", help="Entrance ID for add; device ID for rotate/revoke"
     )
     parser.add_argument("--name", default="Главен вход")
+    parser.add_argument("--user-email", help="Only this existing user may operate the controller (restrict)")
     args = parser.parse_args()
+    if args.action == "restrict" and not args.user_email:
+        parser.error("restrict requires --user-email")
     if args.action != "list" and args.id is None:
         parser.error("An entrance/device UUID is required")
     with get_session_factory()() as db:
@@ -49,6 +53,9 @@ def main() -> None:
                             "entranceId": str(entrance_id),
                             "deviceId": str(device.id) if device else None,
                             "keyVersion": device.key_version if device else None,
+                            "allowedUserId": str(device.allowed_user_id)
+                            if device and device.allowed_user_id
+                            else None,
                         },
                         ensure_ascii=False,
                     )
@@ -74,6 +81,14 @@ def main() -> None:
                 device.revoked_at = utcnow()
                 db.commit()
                 print("Controller revoked. Its old credentials no longer work.")
+                return
+            if args.action == "restrict":
+                user = db.scalar(select(User).where(User.email == args.user_email.strip().lower()))
+                if user is None:
+                    parser.error("Unknown user")
+                device.allowed_user_id = user.id
+                db.commit()
+                print("Controller restricted to the selected user; normal entrance rights still apply.")
                 return
             device.key_version += 1
         # Validate master configuration before committing provisioning or rotation.

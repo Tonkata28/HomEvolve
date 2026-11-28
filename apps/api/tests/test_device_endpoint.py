@@ -254,13 +254,36 @@ def test_disconnected_commands_are_not_queued(live, b):
 
 def test_expired_and_stale_connections_refused(live, b):
     client, registry = live
-    assert HEARTBEAT_TIMEOUT == 40
+    assert HEARTBEAT_TIMEOUT == 3
     with client.websocket_connect("/api/devices/ws") as line:
         init(line, b)
         assert not registry.send_unlock(b["device"], uuid.uuid4(), utcnow() - timedelta(seconds=1))
         registry.lines[b["device"]].last_seen -= HEARTBEAT_TIMEOUT + 1
         assert not registry.is_online(b["device"])
         assert press(client, b).json()["reason"] == "DEVICE_OFFLINE"
+
+
+def test_power_loss_is_reported_without_waiting_for_a_socket_close(live, b):
+    client, registry = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        init(line, b)
+        entry = registry.lines[b["device"]]
+        # Two missed one-second pulses are tolerated.
+        entry.last_seen = time.monotonic() - 2
+        access = client.get(f"/api/buildings/{b['building']}/access", headers=b["georgi"])
+        assert next(item for item in access.json()["entrances"] if item["entranceId"] == str(b["a"]))[
+            "online"
+        ]
+        # Simulate unplugging: TCP is still open, but no heartbeat has arrived for >3 s.
+        entry.last_seen = time.monotonic() - 3.1
+        access = client.get(f"/api/buildings/{b['building']}/access", headers=b["georgi"])
+        assert not next(item for item in access.json()["entrances"] if item["entranceId"] == str(b["a"]))[
+            "online"
+        ]
+        assert press(client, b).json()["reason"] == "DEVICE_OFFLINE"
+        # A new valid pulse restores freshness without changing the servo state.
+        registry.touch(entry)
+        assert registry.is_online(b["device"])
 
 
 def test_missing_pulse_closes_connection(live, b, monkeypatch):

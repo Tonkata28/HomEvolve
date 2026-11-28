@@ -61,12 +61,14 @@ def b(db):
         codes={"А": "ACCESSTA", "Б": "ACCESSTB"},
     )
     people = {
+        "manager": demo_user(db, "manager.access@example.com", "Управител А"),
         "maria": demo_user(db, "maria.access@example.com", "Мария Иванова"),
         "georgi": demo_user(db, "georgi.access@example.com", "Георги Петров"),
         "elena": demo_user(db, "elena.access@example.com", "Елена Стоянова"),
         "stranger": demo_user(db, "stranger.access@example.com", "Външен Човек"),
     }
     make_manager(db, people["maria"], condos["Б"])
+    make_manager(db, people["manager"], condos["А"])
     make_owner(db, people["georgi"], find_unit(db, condos["А"], "А", "2"))
     make_tenant(db, people["elena"], find_unit(db, condos["А"], "А", "4"))
     entrance_a = condos["А"].entrances[0]
@@ -217,3 +219,37 @@ def test_presses_are_limited(client, b, controller, monkeypatch):
     for _ in range(service.UNLOCKS_PER_MINUTE):
         assert press(client, b, "georgi").status_code == 201
     assert press(client, b, "georgi").status_code == 429
+
+
+@pytest.mark.parametrize("who", ["manager", "elena"])
+def test_restricted_controller_is_hidden_and_cannot_be_operated_by_other_members(
+    client, db, b, controller, who
+):
+    device = db.get(AccessDevice, b["device"])
+    device.allowed_user_id = b["georgi_id"]
+    db.commit()
+    controller.online.add(b["device"])
+    own = client.get(f"/api/buildings/{b['building']}/access", headers=b["georgi"]).json()
+    assert own["entrances"][0]["deviceName"] == "Главен вход"
+    other = client.get(f"/api/buildings/{b['building']}/access", headers=b[who]).json()
+    entrance = next(e for e in other["entrances"] if e["entranceId"] == b["a"])
+    assert entrance["deviceName"] is None and not entrance["online"]
+    # A direct API request must also be refused, regardless of the hidden button.
+    refused = press(client, b, who).json()
+    assert (refused["status"], refused["reason"]) == ("DENIED", "NOT_ALLOWED")
+    assert controller.sent == []
+    assert press(client, b, "georgi").json()["status"] == "SENT"
+    assert len(controller.sent) == 1
+
+
+def test_restricted_controller_still_requires_entrance_membership(client, db, b, controller):
+    device = db.get(AccessDevice, b["device"])
+    device.allowed_user_id = b["georgi_id"]
+    db.commit()
+    controller.online.add(b["device"])
+    db.query(Ownership).filter(Ownership.person.has(user_id=b["georgi_id"])).update(
+        {"ended_at": utcnow()}, synchronize_session=False
+    )
+    db.commit()
+    assert press(client, b, "georgi").status_code == 404
+    assert controller.sent == []

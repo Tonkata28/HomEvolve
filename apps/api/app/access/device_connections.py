@@ -12,7 +12,8 @@ from fastapi import WebSocket
 from app.access import device_security
 from app.db import utcnow
 
-HEARTBEAT_TIMEOUT = 40
+# Firmware sends a JSON pulse every second; tolerate two missed intervals.
+HEARTBEAT_TIMEOUT = 3
 
 
 @dataclass(eq=False)
