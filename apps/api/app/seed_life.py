@@ -279,6 +279,13 @@ def seed_life(db: DbSession) -> bool:
             continue
         for back, fund in ((5, 500), (4, 500), (3, 1000), (2, 1000)):
             month = months_back(back)
+            # A database seeded earlier may already have this month: never charge it twice.
+            if db.scalar(
+                select(Charge.id)
+                .where(Charge.condominium_id == condominium.id, Charge.period == month)
+                .limit(1)
+            ):
+                continue
             for unit in units_of(db, condominium.id):
                 for category, rule in rules.items():
                     amount = fund if category == FeeCategory.REPAIR_FUND else rule.amount_cents
