@@ -31,6 +31,7 @@ export interface UnitPerson {
   me: boolean;
   hasAccount: boolean;
   since: string;
+  livesHere: boolean;
 }
 
 export interface UnitDetail {

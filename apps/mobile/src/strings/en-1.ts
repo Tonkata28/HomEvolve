@@ -226,9 +226,9 @@ export const en1 = {
     ownership: (names: string) => `Owned by: ${names}`,
     you: 'You',
     people: 'People and households',
-    peopleText: (owners: number, occupants: number) =>
+    peopleText: (owners: number, living: number) =>
       `${owners === 1 ? '1 owner' : `${owners} owners`} · ${
-        occupants === 1 ? '1 occupant' : `${occupants} occupants`
+        living === 0 ? 'nobody lives here' : living === 1 ? '1 lives here' : `${living} live here`
       }`,
     peopleTitle: (number: string) => `People · Apartment ${number}`,
     owners: 'Owners',

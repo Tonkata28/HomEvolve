@@ -120,9 +120,13 @@ def unit(db: DbSession, user: User, unit_id: uuid.UUID) -> UnitDetailOut:
         .order_by(Occupancy.started_at)
     ).all()
 
-    def person(p: Person, since: datetime) -> UnitPersonOut:
+    def person(p: Person, since: datetime, lives_here: bool = True) -> UnitPersonOut:
         return UnitPersonOut(
-            name=p.full_name, me=p.user_id == user.id, has_account=p.user_id is not None, since=since.date()
+            name=p.full_name,
+            me=p.user_id == user.id,
+            has_account=p.user_id is not None,
+            since=since.date(),
+            lives_here=lives_here,
         )
 
     return UnitDetailOut(
@@ -133,7 +137,7 @@ def unit(db: DbSession, user: User, unit_id: uuid.UUID) -> UnitDetailOut:
         area_m2=_num(found.area_m2),
         ideal_parts=_num(found.ideal_parts),
         entrance=found.entrance.name,
-        owners=[person(p, o.started_at) for p, o in owners],
+        owners=[person(p, o.started_at, o.lives_here) for p, o in owners],
         household=[person(p, o.started_at) for p, o in occupants if o.kind == OccupancyKind.RESIDENT],
         tenants=[person(p, o.started_at) for p, o in occupants if o.kind == OccupancyKind.TENANT],
         is_owner=access.owns_unit(db, user, unit_id),

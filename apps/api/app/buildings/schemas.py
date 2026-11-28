@@ -310,6 +310,8 @@ class UnitPersonOut(CamelModel):
     me: bool
     has_account: bool
     since: date
+    # An owner who lets the flat does not live there; everyone else listed here does.
+    lives_here: bool = True
 
 
 class UnitDetailOut(CamelModel):

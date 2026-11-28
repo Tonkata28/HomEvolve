@@ -321,7 +321,10 @@ export function UnitScreen() {
   });
   const data = unit.data;
   const canOpen = access.data?.entrances.some((e) => e.entrance === data?.entrance);
-  const occupants = (data?.household.length ?? 0) + (data?.tenants.length ?? 0);
+  // Everyone who lives in the unit: owners who live there too, the household and tenants.
+  const living = data
+    ? data.owners.filter((p) => p.livesHere).length + data.household.length + data.tenants.length
+    : 0;
   const noOwner = data ? data.owners.length === 0 : false;
   const withoutProfile = data?.owners.filter((p) => !p.hasAccount) ?? [];
   const confirmed = data ? !noOwner && withoutProfile.length === 0 : false;
@@ -409,7 +412,7 @@ export function UnitScreen() {
               to={`/buildings/${buildingId}/building/units/${unitId}/people`}
               icon={Users}
               title={t.building.people}
-              text={t.building.peopleText(data.owners.length, occupants)}
+              text={t.building.peopleText(data.owners.length, living)}
             />
             <Row
               to={`/buildings/${buildingId}/building/units/${unitId}/dossier`}

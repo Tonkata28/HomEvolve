@@ -231,9 +231,9 @@ export const bg = {
     ownership: (names: string) => `Собственост: ${names}`,
     you: 'Ти',
     people: 'Хора и домакинства',
-    peopleText: (owners: number, occupants: number) =>
+    peopleText: (owners: number, living: number) =>
       `${owners === 1 ? '1 собственик' : `${owners} собственици`} · ${
-        occupants === 1 ? '1 обитател' : `${occupants} обитатели`
+        living === 0 ? 'никой не живее тук' : living === 1 ? '1 живее тук' : `${living} живеят тук`
       }`,
     peopleTitle: (number: string) => `Хора · Апартамент ${number}`,
     owners: 'Собственици',
