@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarOff, Dog, Pencil, Plus, Trash2, UserRound } from 'lucide-react';
+import { Building2, CalendarOff, Dog, Pencil, Plus, Trash2, UserRound } from 'lucide-react';
 import { FormEvent, ReactNode, useId, useState } from 'react';
 import { useParams } from 'react-router';
 import { Button } from '../../components/Button';
@@ -11,6 +11,7 @@ import { BottomSheet } from '../community/ui';
 import { BackTitle, Chip, Section } from './BuildingScreens';
 import {
   addAbsence,
+  addCompany,
   addAnimal,
   addHousehold,
   AnimalKind,
@@ -23,6 +24,7 @@ import {
   removeAbsence,
   removeAnimal,
   removePerson,
+  setRepresentative,
   setUsage,
   UnitUsage,
 } from './building-api';
@@ -45,7 +47,9 @@ type Sheet =
   | { kind: 'addPerson' }
   | { kind: 'person'; person: DossierPerson }
   | { kind: 'absence' }
-  | { kind: 'animal' };
+  | { kind: 'animal' }
+  | { kind: 'addCompany' }
+  | { kind: 'company'; person: DossierPerson };
 
 export function DossierScreen() {
   const { buildingId = '', unitId = '' } = useParams();
@@ -90,33 +94,65 @@ export function DossierScreen() {
             actionIcon={Plus}
           >
             <ul className="flex flex-col divide-y divide-border">
-              {data.people.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    disabled={!data.canEdit}
-                    onClick={() => setSheet({ kind: 'person', person: p })}
-                    className="flex w-full items-center gap-3 py-2.5 text-left disabled:cursor-default"
-                  >
-                    <UserRound size={20} className="shrink-0 text-action" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="type-body-strong block text-text">
-                        {p.me ? `${p.name} (${t.building.you})` : p.name}
+              {data.people.map((p) =>
+                p.kind === 'COMPANY' ? (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      disabled={!data.canManage}
+                      onClick={() => setSheet({ kind: 'company', person: p })}
+                      className="flex w-full items-center gap-3 py-2.5 text-left disabled:cursor-default"
+                    >
+                      <Building2 size={20} className="shrink-0 text-action" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="type-body-strong block text-text">{p.name}</span>
+                        <span className="type-caption block text-text-muted">
+                          {t.dossier.company} · {p.eik && t.dossier.eikValue(p.eik)} ·{' '}
+                          {p.representative
+                            ? t.dossier.through(p.representative)
+                            : t.dossier.noRepresentative}
+                        </span>
                       </span>
-                      <span className="type-caption block text-text-muted">
-                        {t.dossier.relation[p.relation]}
-                        {p.birthMonth && ` · ${t.dossier.born(monthText(p.birthMonth))}`}
+                    </button>
+                  </li>
+                ) : (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      disabled={!data.canEdit}
+                      onClick={() => setSheet({ kind: 'person', person: p })}
+                      className="flex w-full items-center gap-3 py-2.5 text-left disabled:cursor-default"
+                    >
+                      <UserRound size={20} className="shrink-0 text-action" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="type-body-strong block text-text">
+                          {p.me ? `${p.name} (${t.building.you})` : p.name}
+                        </span>
+                        <span className="type-caption block text-text-muted">
+                          {t.dossier.relation[p.relation]}
+                          {p.birthMonth && ` · ${t.dossier.born(monthText(p.birthMonth))}`}
+                        </span>
                       </span>
-                    </span>
-                    {p.underSix && <Chip tone="success">{t.dossier.underSix}</Chip>}
-                    {!p.livesHere && <Chip tone="warning">{t.dossier.notLiving}</Chip>}
-                    {!p.birthMonth && !p.underSix && p.livesHere && (
-                      <Chip tone="warning">{t.dossier.noAge}</Chip>
-                    )}
-                  </button>
-                </li>
-              ))}
+                      {p.underSix && <Chip tone="success">{t.dossier.underSix}</Chip>}
+                      {!p.livesHere && <Chip tone="warning">{t.dossier.notLiving}</Chip>}
+                      {!p.birthMonth && !p.underSix && p.livesHere && (
+                        <Chip tone="warning">{t.dossier.noAge}</Chip>
+                      )}
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
+            {data.canManage && (
+              <button
+                type="button"
+                onClick={() => setSheet({ kind: 'addCompany' })}
+                className="type-caption-strong mt-2 inline-flex items-center gap-1.5 text-action"
+              >
+                <Building2 size={16} aria-hidden="true" />
+                {t.dossier.addCompany}
+              </button>
+            )}
           </Card>
 
           <Card
@@ -181,6 +217,10 @@ export function DossierScreen() {
       )}
       {data && sheet?.kind === 'absence' && <AbsenceSheet data={data} onClose={close} />}
       {sheet?.kind === 'animal' && <AnimalSheet unitId={unitId} onClose={close} />}
+      {sheet?.kind === 'addCompany' && <AddCompanySheet unitId={unitId} onClose={close} />}
+      {sheet?.kind === 'company' && (
+        <RepresentativeSheet unitId={unitId} company={sheet.person} onClose={close} />
+      )}
     </Section>
   );
 }
@@ -529,7 +569,7 @@ function PersonSheet({
 }
 
 function AbsenceSheet({ data, onClose }: { data: Dossier; onClose: () => void }) {
-  const [personId, setPersonId] = useState(data.people[0]?.id ?? '');
+  const [personId, setPersonId] = useState(data.people.find((p) => p.kind !== 'COMPANY')?.id ?? '');
   const [from, setFrom] = useState(thisMonth());
   const [to, setTo] = useState(thisMonth());
   const save = useSave(
@@ -549,7 +589,9 @@ function AbsenceSheet({ data, onClose }: { data: Dossier; onClose: () => void })
         label={t.dossier.person}
         value={personId}
         onChange={setPersonId}
-        options={data.people.map((p) => ({ value: p.id, label: p.name }))}
+        options={data.people
+          .filter((p) => p.kind !== 'COMPANY')
+          .map((p) => ({ value: p.id, label: p.name }))}
       />
       <div className="grid grid-cols-2 gap-3">
         <TextField
@@ -611,6 +653,112 @@ function AnimalSheet({ unitId, onClose }: { unitId: string; onClose: () => void 
         onCard
         onChange={(e) => setPassport(e.target.value)}
       />
+    </SheetForm>
+  );
+}
+
+function AddCompanySheet({ unitId, onClose }: { unitId: string; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [eik, setEik] = useState('');
+  const [email, setEmail] = useState('');
+  const [representative, setRepresentativeEmail] = useState('');
+  const [reason, setReason] = useState('');
+  const save = useSave(
+    unitId,
+    () =>
+      addCompany(unitId, {
+        name: name.trim(),
+        eik,
+        email: email.trim() || null,
+        representativeEmail: representative.trim() || null,
+        reason: reason.trim() || null,
+      }),
+    onClose,
+  );
+  return (
+    <SheetForm
+      title={t.dossier.addCompany}
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+      error={save.error}
+      pending={save.isPending}
+    >
+      <TextField
+        label={t.dossier.companyName}
+        value={name}
+        required
+        maxLength={160}
+        onCard
+        onChange={(e) => setName(e.target.value)}
+      />
+      <TextField
+        label={t.dossier.eik}
+        value={eik}
+        required
+        inputMode="numeric"
+        maxLength={17}
+        onCard
+        onChange={(e) => setEik(e.target.value)}
+      />
+      <TextField
+        label={t.dossier.companyEmail}
+        type="email"
+        value={email}
+        onCard
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <TextField
+        label={t.dossier.representativeEmail}
+        type="email"
+        value={representative}
+        onCard
+        onChange={(e) => setRepresentativeEmail(e.target.value)}
+      />
+      <p className="type-caption -mt-2 text-text-muted">{t.dossier.representativeHint}</p>
+      <ReasonField value={reason} onChange={setReason} />
+    </SheetForm>
+  );
+}
+
+function RepresentativeSheet({
+  unitId,
+  company,
+  onClose,
+}: {
+  unitId: string;
+  company: DossierPerson;
+  onClose: () => void;
+}) {
+  const [email, setEmail] = useState('');
+  const save = useSave(
+    unitId,
+    () => setRepresentative(unitId, company.id, email.trim() || null),
+    onClose,
+  );
+  return (
+    <SheetForm
+      title={company.name}
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+      error={save.error}
+      pending={save.isPending}
+    >
+      <p className="type-caption -mt-2 text-text-muted">
+        {company.eik && t.dossier.eikValue(company.eik)}
+        {company.email && ` · ${company.email}`}
+        {' · '}
+        {company.representative
+          ? t.dossier.through(company.representative)
+          : t.dossier.noRepresentative}
+      </p>
+      <TextField
+        label={t.dossier.representativeEmail}
+        type="email"
+        value={email}
+        onCard
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <p className="type-caption -mt-2 text-text-muted">{t.dossier.representativeHint}</p>
     </SheetForm>
   );
 }

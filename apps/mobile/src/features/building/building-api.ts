@@ -199,6 +199,10 @@ export interface DossierPerson {
   birthMonth: string | null; // "2019-04"
   underSix: boolean;
   livesHere: boolean;
+  kind: 'PERSON' | 'COMPANY';
+  eik: string | null;
+  email: string | null;
+  representative: string | null;
 }
 
 export interface Dossier {
@@ -212,6 +216,7 @@ export interface Dossier {
   countedPeople: number;
   countedWithAnimals: number;
   canEdit: boolean;
+  canManage: boolean;
 }
 
 export const dossierKey = (unitId: string) => ['dossier', unitId] as const;
@@ -244,6 +249,18 @@ export const addAbsence = (
 ) => api<Dossier>('POST', `/units/${unitId}/absences`, body);
 export const removeAbsence = (unitId: string, absenceId: string) =>
   api<Dossier>('DELETE', `/units/${unitId}/absences/${absenceId}`);
+export const addCompany = (
+  unitId: string,
+  body: {
+    name: string;
+    eik: string;
+    email?: string | null;
+    representativeEmail?: string | null;
+    reason?: string | null;
+  },
+) => api<Dossier>('POST', `/units/${unitId}/companies`, body);
+export const setRepresentative = (unitId: string, personId: string, email: string | null) =>
+  api<Dossier>('PUT', `/units/${unitId}/companies/${personId}/representative`, { email });
 export const setUsage = (
   unitId: string,
   body: {

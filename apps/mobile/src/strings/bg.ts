@@ -441,6 +441,17 @@ export const bg = {
     remove: 'Премахни',
     edit: 'Промени',
     empty: 'Няма вписани',
+    addCompany: 'Впиши фирма собственик',
+    companyName: 'Наименование',
+    eik: 'ЕИК или БУЛСТАТ',
+    companyEmail: 'Имейл на фирмата (по желание)',
+    representativeEmail: 'Имейл на представителя (по желание)',
+    representativeHint:
+      'Управителят на фирмата или човек с пълномощно от нея. Трябва да има профил в приложението.',
+    company: 'Фирма',
+    eikValue: (eik: string) => `ЕИК ${eik}`,
+    through: (name: string) => `чрез ${name}`,
+    noRepresentative: 'Без представител',
     save: 'Запази',
   },
 

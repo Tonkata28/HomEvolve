@@ -536,6 +536,17 @@ export const en4 = {
     remove: 'Remove',
     edit: 'Change',
     empty: 'None entered',
+    addCompany: 'Add a company owner',
+    companyName: 'Company name',
+    eik: 'Company ID (EIK or BULSTAT)',
+    companyEmail: 'Company e-mail (optional)',
+    representativeEmail: "Representative's e-mail (optional)",
+    representativeHint:
+      "The company's manager or someone it authorised. They need a profile in the app.",
+    company: 'Company',
+    eikValue: (eik: string) => `ID ${eik}`,
+    through: (name: string) => `through ${name}`,
+    noRepresentative: 'No representative',
     save: 'Save',
   },
 };
