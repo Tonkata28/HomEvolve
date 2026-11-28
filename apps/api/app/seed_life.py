@@ -234,6 +234,30 @@ def seed_life(db: DbSession) -> bool:
     ):
         say(who, group.id, text, _ago(days, hour))
 
+    # ── the house book: area and ideal parts of every unit (ЗУЕС чл. 7, ал. 2, т. 1-2) ──
+    # Areas vary by apartment; the ideal parts follow the area and add up to exactly 100 % in each
+    # condominium (the last unit takes the rounding remainder).
+    from decimal import Decimal
+
+    from app.finance.charges import units_of as condominium_units
+
+    lipite_a = db.scalar(select(Condominium).where(Condominium.join_code == "LIPITEA7"))
+    for condominium in (izgrev, lipite_a, lipite_b):
+        if condominium is None:
+            continue
+        units = condominium_units(db, condominium.id)
+        if not units or any(u.ideal_parts is not None for u in units):
+            continue
+        areas = [Decimal(str(58 + (i * 7) % 31 + (0.5 if i % 2 else 0))) for i in range(len(units))]
+        total = sum(areas)
+        parts = [(a * 100 / total).quantize(Decimal("0.001")) for a in areas]
+        parts[-1] += Decimal("100.000") - sum(parts)
+        for unit, area, part in zip(units, areas, parts, strict=True):
+            unit.purpose = "APARTMENT"
+            unit.area_m2 = area
+            unit.ideal_parts = part
+    db.commit()
+
     # ── older fee months, so the „Месечни такси“ chart has a history (Figma 841:1522) ──
     # The fees started lower and grew: 35 € a month, then 40 €, then today's 45 €. Only the
     # repair fund changed. All older months are paid.

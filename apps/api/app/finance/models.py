@@ -39,6 +39,8 @@ class FeeBasis(enum.StrEnum):
 
     PER_UNIT = "PER_UNIT"  # every apartment pays the amount
     SPLIT_EQUALLY = "SPLIT_EQUALLY"  # the amount is a total, divided between the apartments
+    # The total divided by the ideal parts of each unit (ЗУЕС чл. 6, ал. 1, т. 9: repairs of common parts).
+    BY_IDEAL_PARTS = "BY_IDEAL_PARTS"
 
 
 class PaymentStatus(enum.StrEnum):

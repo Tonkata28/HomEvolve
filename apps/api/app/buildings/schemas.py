@@ -285,6 +285,9 @@ class MyUnitOut(CamelModel):
     id: uuid.UUID
     number: str
     floor: int
+    purpose: str | None = None
+    area_m2: float | None = None
+    ideal_parts: float | None = None
     entrance: str
     relation: UnitRelation
 
@@ -313,6 +316,9 @@ class UnitDetailOut(CamelModel):
     id: uuid.UUID
     number: str
     floor: int
+    purpose: str | None = None
+    area_m2: float | None = None
+    ideal_parts: float | None = None
     entrance: str
     owners: list[UnitPersonOut]
     household: list[UnitPersonOut]
@@ -329,6 +335,8 @@ class AboutEntranceOut(CamelModel):
     name: str
     units: int
     floors: int
+    area_m2: float  # sum of the built-up areas entered so far (0 when none)
+    ideal_parts: float  # sum of the ideal parts entered so far
 
 
 class ManagerOut(CamelModel):
@@ -357,10 +365,25 @@ class RegisterUnitOut(CamelModel):
     owners: list[str]
     confirmed_owners: int
     needs_check: bool  # nobody owns it in the house book
+    ideal_parts: float | None = None
 
 
 class RegisterOut(CamelModel):
     units: list[RegisterUnitOut]
+    # Sum of the ideal parts entered, per condominium label ("Вход Б" or the building): should be 100.
+    ideal_parts_totals: dict[str, float] = {}
+
+
+UnitPurpose = Literal["APARTMENT", "STUDIO", "OFFICE", "SHOP", "GARAGE", "STORAGE", "OTHER"]
+
+
+class UnitBookIn(CamelModel):
+    """What the manager copies from the book of the condominium. Empty = not known yet."""
+
+    purpose: UnitPurpose | None = None
+    area_m2: float | None = Field(default=None, gt=0, le=100000)
+    ideal_parts: float | None = Field(default=None, gt=0, le=100)
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class DeleteBuildingIn(CamelModel):

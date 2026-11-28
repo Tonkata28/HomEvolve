@@ -10,8 +10,9 @@ People:     a person may or may not have an account (owners from the house book 
 import enum
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import Enum, ForeignKey, Index, Integer, String, UniqueConstraint, func, text
+from sqlalchemy import Enum, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -141,6 +142,11 @@ class Unit(Base):
     number: Mapped[str] = mapped_column(String)  # "12", "12А"
     floor: Mapped[int] = mapped_column(Integer)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # From the book of the condominium (ЗУЕС чл. 7, ал. 2, т. 1-2), entered by the manager.
+    # Empty until known: a guess would be worse than nothing, since fees and quorums use them.
+    purpose: Mapped[str | None] = mapped_column(String)  # see UnitPurpose in schemas.py
+    area_m2: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))  # застроена площ
+    ideal_parts: Mapped[Decimal | None] = mapped_column(Numeric(7, 3))  # % of the common parts
 
     entrance: Mapped[Entrance] = relationship(back_populates="units")
 
@@ -327,6 +333,7 @@ class ChangeAction(enum.StrEnum):
     CONTACT_REMOVED = "CONTACT_REMOVED"
     MANAGER_INVITED = "MANAGER_INVITED"
     MANAGER_JOINED = "MANAGER_JOINED"
+    UNIT_BOOK_CHANGED = "UNIT_BOOK_CHANGED"
 
 
 class ChangeLog(Base):

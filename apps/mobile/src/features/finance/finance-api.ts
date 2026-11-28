@@ -5,7 +5,7 @@ import { t } from '../../strings/bg';
 
 export type FeeCategory =
   'CLEANING' | 'ELECTRICITY' | 'ELEVATOR' | 'MANAGEMENT' | 'MAINTENANCE' | 'REPAIR_FUND' | 'EXTRA';
-export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY';
+export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY' | 'BY_IDEAL_PARTS';
 
 export const CATEGORIES: FeeCategory[] = [
   'CLEANING',

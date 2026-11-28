@@ -31,6 +31,7 @@ from app.buildings.schemas import (
     SupportContactIn,
     SupportContactOut,
     SupportContactsOut,
+    UnitBookIn,
     UnitDetailOut,
 )
 from app.db import get_db
@@ -114,6 +115,12 @@ def my_units(building_id: uuid.UUID, user: CurrentUser, db: Db) -> MyUnitsOut:
 @router.get("/units/{unit_id}")
 def unit(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> UnitDetailOut:
     return units.unit(db, user, unit_id)
+
+
+@router.put("/units/{unit_id}/book")
+def edit_unit_book(unit_id: uuid.UUID, body: UnitBookIn, user: CurrentUser, db: Db) -> UnitDetailOut:
+    """Purpose, area and ideal parts from the book of the condominium (only the manager)."""
+    return units.edit_book(db, user, unit_id, body)
 
 
 @router.get("/buildings/{building_id}/about")

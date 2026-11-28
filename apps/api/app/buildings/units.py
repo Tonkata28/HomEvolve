@@ -9,14 +9,16 @@ Names of people in other apartments are never shown to residents.
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
-from app.buildings import access
+from app.buildings import access, history
 from app.buildings.models import (
     Building,
+    ChangeAction,
     Condominium,
     Entrance,
     JoinRequest,
@@ -38,6 +40,7 @@ from app.buildings.schemas import (
     PendingUnitOut,
     RegisterOut,
     RegisterUnitOut,
+    UnitBookIn,
     UnitDetailOut,
     UnitPersonOut,
 )
@@ -63,6 +66,9 @@ def my_units(db: DbSession, user: User, building_id: uuid.UUID) -> MyUnitsOut:
                     id=unit.id,
                     number=unit.number,
                     floor=unit.floor,
+                    purpose=unit.purpose,
+                    area_m2=_num(unit.area_m2),
+                    ideal_parts=_num(unit.ideal_parts),
                     entrance=unit.entrance.name,
                     relation=relation,
                 )
@@ -119,6 +125,9 @@ def unit(db: DbSession, user: User, unit_id: uuid.UUID) -> UnitDetailOut:
         id=found.id,
         number=found.number,
         floor=found.floor,
+        purpose=found.purpose,
+        area_m2=_num(found.area_m2),
+        ideal_parts=_num(found.ideal_parts),
         entrance=found.entrance.name,
         owners=[person(p, o.started_at) for p, o in owners],
         household=[person(p, o.started_at) for p, o in occupants if o.kind == OccupancyKind.RESIDENT],
@@ -159,7 +168,11 @@ def about(db: DbSession, user: User, building_id: uuid.UUID) -> AboutOut:
         unit_count=sum(len(e.units) for e in entrances),
         entrances=[
             AboutEntranceOut(
-                name=e.name, units=len(e.units), floors=len({u.floor for u in e.units}) if e.units else 0
+                name=e.name,
+                units=len(e.units),
+                floors=len({u.floor for u in e.units}) if e.units else 0,
+                area_m2=round(sum(float(u.area_m2 or 0) for u in e.units), 2),
+                ideal_parts=round(sum(float(u.ideal_parts or 0) for u in e.units), 3),
             )
             for e in entrances
         ],
@@ -206,10 +219,52 @@ def register(db: DbSession, user: User, building_id: uuid.UUID) -> RegisterOut:
                 owners=[p.full_name for p in owners.get(u.id, [])],
                 confirmed_owners=sum(1 for p in owners.get(u.id, []) if p.user_id is not None),
                 needs_check=u.id not in owners,
+                ideal_parts=_num(u.ideal_parts),
             )
             for u in units
-        ]
+        ],
+        ideal_parts_totals=_ideal_totals(db, managed),
     )
+
+
+def edit_book(db: DbSession, user: User, unit_id: uuid.UUID, data: UnitBookIn) -> UnitDetailOut:
+    """The manager copies purpose, area and ideal parts from the book. Recorded in the history."""
+    found = db.get(Unit, unit_id)
+    if found is None or not access.in_building(db, user, found.entrance.building_id):
+        raise _not_found()
+    if not access.is_manager(db, user, found.entrance.condominium_id):
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager")
+    found.purpose = data.purpose
+    found.area_m2 = Decimal(str(data.area_m2)) if data.area_m2 is not None else None
+    found.ideal_parts = Decimal(str(data.ideal_parts)) if data.ideal_parts is not None else None
+    history.record(
+        db,
+        found.entrance.building_id,
+        user,
+        ChangeAction.UNIT_BOOK_CHANGED,
+        history.unit_subject(found),
+        data.reason,
+    )
+    db.commit()
+    return unit(db, user, unit_id)
+
+
+def _num(value: Decimal | None) -> float | None:
+    return float(value) if value is not None else None
+
+
+def _ideal_totals(db: DbSession, condominium_ids: set[uuid.UUID]) -> dict[str, float]:
+    totals: dict[str, float] = {}
+    for condominium_id in condominium_ids:
+        units = db.scalars(
+            select(Unit)
+            .join(Entrance, Entrance.id == Unit.entrance_id)
+            .where(Entrance.condominium_id == condominium_id)
+        ).all()
+        names = sorted({u.entrance.name for u in units})
+        label = "Вход " + ", ".join(names) if names else ""
+        totals[label] = round(sum(float(u.ideal_parts or 0) for u in units), 3)
+    return totals
 
 
 def _building(db: DbSession, user: User, building_id: uuid.UUID) -> Building:

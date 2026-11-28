@@ -10,6 +10,7 @@ import {
   UnitPeopleScreen,
   UnitRegisterScreen,
   UnitScreen,
+  StructureScreen,
 } from './features/building/BuildingScreens';
 import {
   DevicesScreen,
@@ -249,6 +250,14 @@ export function App() {
         element={
           <SignedInOnly>
             <BuildingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/structure"
+        element={
+          <SignedInOnly>
+            <StructureScreen />
           </SignedInOnly>
         }
       />

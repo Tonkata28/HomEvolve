@@ -4,10 +4,17 @@ import { api } from '../../lib/api-client';
 
 export type UnitRelation = 'OWNER' | 'TENANT' | 'RESIDENT';
 
+/** ЗУЕС чл. 7, ал. 2, т. 1: what the unit is used for. */
+export type UnitPurpose =
+  'APARTMENT' | 'STUDIO' | 'OFFICE' | 'SHOP' | 'GARAGE' | 'STORAGE' | 'OTHER';
+
 export interface MyUnit {
   id: string;
   number: string;
   floor: number;
+  purpose: UnitPurpose | null;
+  areaM2: number | null;
+  idealParts: number | null;
   entrance: string;
   relation: UnitRelation;
 }
@@ -29,6 +36,9 @@ export interface UnitDetail {
   id: string;
   number: string;
   floor: number;
+  purpose: UnitPurpose | null;
+  areaM2: number | null;
+  idealParts: number | null;
   entrance: string;
   owners: UnitPerson[];
   household: UnitPerson[];
@@ -45,7 +55,7 @@ export interface About {
   entranceCount: number;
   floorCount: number;
   unitCount: number;
-  entrances: { name: string; units: number; floors: number }[];
+  entrances: { name: string; units: number; floors: number; areaM2: number; idealParts: number }[];
   managers: { name: string; userId: string | null; entrances: string[] }[];
 }
 
@@ -57,6 +67,7 @@ export interface RegisterUnit {
   owners: string[];
   confirmedOwners: number;
   needsCheck: boolean;
+  idealParts: number | null;
 }
 
 export const buildingKey = (buildingId: string) => ['building', buildingId] as const;
@@ -67,7 +78,25 @@ export const fetchUnit = (unitId: string) => api<UnitDetail>('GET', `/units/${un
 export const fetchAbout = (buildingId: string) =>
   api<About>('GET', `/buildings/${buildingId}/about`);
 export const fetchRegister = (buildingId: string) =>
-  api<{ units: RegisterUnit[] }>('GET', `/buildings/${buildingId}/register`);
+  api<{ units: RegisterUnit[]; idealPartsTotals: Record<string, number> }>(
+    'GET',
+    `/buildings/${buildingId}/register`,
+  );
+
+export interface UnitBookInput {
+  purpose: UnitPurpose | null;
+  areaM2: number | null;
+  idealParts: number | null;
+  reason?: string | null;
+}
+export const editUnitBook = (unitId: string, body: UnitBookInput) =>
+  api<UnitDetail>('PUT', `/units/${unitId}/book`, body);
+
+/** 3.8 → "3,80 %", 78.4 → "78,4 м²" (Bulgarian decimal comma). */
+export const idealPartsText = (value: number) =>
+  `${value.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %`;
+export const areaText = (value: number) =>
+  `${value.toLocaleString('bg-BG', { maximumFractionDigits: 2 })} м²`;
 
 export interface BuildingPerson {
   name: string;

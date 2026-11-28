@@ -47,14 +47,27 @@ def units_of(db: DbSession, condominium_id: uuid.UUID) -> list[Unit]:
     )
 
 
-def amounts_for(rule: FeeRule, unit_count: int) -> list[int]:
+def amounts_for(rule: FeeRule, unit_count: int, shares: list[float] | None = None) -> list[int]:
     """What each apartment pays under the rule, in cents.
 
     A total split equally rarely divides exactly: 100,00 € between 3 apartments is 33,34 + 33,33 + 33,33.
     The leftover cents go one each to the first apartments, so the parts always add up to the total.
+    By ideal parts, each unit gets total × its share / all shares, rounded down; the cents left over
+    go to the units with the largest remainders. A unit without ideal parts pays nothing here.
     """
     if rule.basis == FeeBasis.PER_UNIT:
         return [rule.amount_cents] * unit_count
+    if rule.basis == FeeBasis.BY_IDEAL_PARTS:
+        weights = [max(s or 0.0, 0.0) for s in (shares or [0.0] * unit_count)]
+        whole = sum(weights)
+        if whole <= 0:
+            return [0] * unit_count
+        exact = [rule.amount_cents * w / whole for w in weights]
+        amounts = [int(e) for e in exact]
+        leftover = rule.amount_cents - sum(amounts)
+        for i in sorted(range(unit_count), key=lambda i: exact[i] - amounts[i], reverse=True)[:leftover]:
+            amounts[i] += 1
+        return amounts
     base, leftover = divmod(rule.amount_cents, unit_count)
     return [base + 1 if i < leftover else base for i in range(unit_count)]
 
@@ -96,8 +109,15 @@ def generate_month(db: DbSession, condominium_id: uuid.UUID, month: date) -> int
                 "due_date": due_date,
                 "amount_cents": amount,
             }
-            for unit, amount in zip(units, amounts_for(rule, len(units)), strict=True)
+            for unit, amount in zip(
+                units,
+                amounts_for(rule, len(units), [float(u.ideal_parts or 0) for u in units]),
+                strict=True,
+            )
+            if amount > 0
         ]
+        if not rows:
+            continue  # by ideal parts with none entered: nothing to charge
         # ON CONFLICT DO NOTHING: rows that already exist are skipped, and RETURNING lists only the new ones.
         inserted = db.execute(
             insert(Charge)
@@ -186,6 +206,11 @@ def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRul
         else:
             old.ends = starts
 
+    if data.basis == FeeBasis.BY_IDEAL_PARTS:
+        missing = [u.number for u in units_of(db, condominium_id) if not u.ideal_parts]
+        if missing:
+            shown = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")
+            raise _invalid("basis", f"Попълни идеалните части на всички обекти. Липсват за ап. {shown}")
     rule = FeeRule(
         condominium_id=condominium_id,
         category=data.category,

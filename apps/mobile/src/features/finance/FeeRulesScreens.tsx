@@ -192,14 +192,14 @@ function RuleForm({
         </fieldset>
         <fieldset>
           <legend className="type-label mb-2 text-text">{t.finance.basis}</legend>
-          <div className="flex rounded-pill bg-action-soft p-1">
-            {(['PER_UNIT', 'SPLIT_EQUALLY'] as const).map((value) => (
+          <div className="grid grid-cols-3 gap-1 rounded-[20px] bg-action-soft p-1">
+            {(['PER_UNIT', 'SPLIT_EQUALLY', 'BY_IDEAL_PARTS'] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={basis === value}
                 onClick={() => setBasis(value)}
-                className={`type-caption-strong h-[34px] flex-1 rounded-pill ${basis === value ? 'bg-surface text-text' : 'text-action'}`}
+                className={`type-caption-strong min-h-[38px] rounded-[16px] px-1.5 leading-tight ${basis === value ? 'bg-surface text-text' : 'text-action'}`}
               >
                 {t.finance.bases[value]}
               </button>
@@ -298,7 +298,11 @@ const rulesKey = (condominiumId: string) => ['fee-rules', condominiumId] as cons
 function describe(rule: FeeRule): string {
   const amount = euro(rule.amountCents);
   const parts = [
-    rule.basis === 'PER_UNIT' ? t.finance.perUnit(amount) : t.finance.splitTotal(amount),
+    rule.basis === 'PER_UNIT'
+      ? t.finance.perUnit(amount)
+      : rule.basis === 'BY_IDEAL_PARTS'
+        ? t.finance.byIdealParts(amount)
+        : t.finance.splitTotal(amount),
     t.finance.fromMonth(`${monthName(rule.starts)} ${rule.starts.slice(0, 4)}`),
   ];
   if (rule.ends) {

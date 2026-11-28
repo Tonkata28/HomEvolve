@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
   Building2,
   Check,
   ChevronLeft,
@@ -13,6 +14,7 @@ import {
   LucideIcon,
   Search,
   Share2,
+  ShieldCheck,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -32,12 +34,16 @@ import { fetchLibrary, libraryKey } from '../documents/documents-api';
 import { shareOrCopy } from '../buildings/create/create-api';
 import { ManagementView } from '../home/BuildingHomeScreen';
 import { fetchHome, fetchIncoming, homeKey, incomingKey } from '../home/home-api';
+import { BookChips, UnitBookSection } from './UnitBook';
 import {
   buildingKey,
   fetchAbout,
   fetchMyUnits,
   fetchRegister,
+  About,
+  areaText,
   fetchUnit,
+  idealPartsText,
   initials,
   UnitPerson,
 } from './building-api';
@@ -112,23 +118,30 @@ function PersonalBuilding({
           <li key={unit.id}>
             <Link
               to={`/buildings/${buildingId}/building/units/${unit.id}`}
-              className="flex items-center gap-3.5 rounded-xl bg-surface p-4"
+              className="flex flex-col gap-3 rounded-xl bg-surface p-4"
             >
-              <IconTile icon={Home} />
-              <div className="min-w-0 flex-1">
-                <p className="type-title-3 text-text">{t.building.apartment(unit.number)}</p>
-                <p className="type-caption text-text-muted">
-                  {t.building.entranceFloor(unit.entrance, unit.floor)} ·{' '}
-                  {t.building.relation[unit.relation]}
-                </p>
-              </div>
-              <Chip tone="success">{t.building.confirmed}</Chip>
-              <ChevronRight
-                size={20}
-                strokeWidth={2}
-                className="shrink-0 text-action"
-                aria-hidden="true"
-              />
+              <span className="flex items-center gap-3.5">
+                <IconTile icon={Home} />
+                <span className="min-w-0 flex-1">
+                  <span className="type-title-3 block text-text">
+                    {unit.purpose && unit.purpose !== 'APARTMENT'
+                      ? `${t.building.purpose[unit.purpose]} ${unit.number}`
+                      : t.building.apartment(unit.number)}
+                  </span>
+                  <span className="type-caption block text-text-muted">
+                    {t.building.entranceFloor(unit.entrance, unit.floor)} ·{' '}
+                    {t.building.relation[unit.relation]}
+                  </span>
+                </span>
+                <Chip tone="success">{t.building.confirmed}</Chip>
+                <ChevronRight
+                  size={20}
+                  strokeWidth={2}
+                  className="shrink-0 text-action"
+                  aria-hidden="true"
+                />
+              </span>
+              <BookChips areaM2={unit.areaM2} idealParts={unit.idealParts} />
             </Link>
           </li>
         ))}
@@ -282,6 +295,7 @@ export function UnitScreen() {
                 <Chip tone="warning">{noOwner ? t.building.toCheck : t.building.noProfile}</Chip>
               )}
             </div>
+            <UnitBookSection unit={data} />
             {data.owners.length > 0 && (
               <p className="type-caption mt-4 flex items-center gap-2 border-t border-border pt-3 text-text-muted">
                 <Users size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -442,7 +456,10 @@ function People({
   );
 }
 
-/** "За сградата" (693:1545): numbers, the manager's contact, rules, support and the entrances. */
+/**
+ * "За сградата" (Figma 431:2360): the building with its numbers as pills, the manager's contact,
+ * two tiles (Структура, Правила) and the support contacts.
+ */
 export function AboutScreen() {
   const { buildingId = '' } = useParams();
   const about = useQuery({
@@ -461,25 +478,27 @@ export function AboutScreen() {
       {about.isError && <FormMessage kind="error">{errorMessage(about.error)}</FormMessage>}
       {data && (
         <>
-          <section className="mt-3 rounded-xl bg-surface p-4">
-            <p className="type-title-3 text-text">{data.name}</p>
-            <p className="type-caption text-text-muted">
-              {data.address} · {data.city}
-            </p>
-            <dl className="mt-4 grid grid-cols-3 text-center">
-              <Stat value={data.entranceCount} label={t.building.entrances} />
-              <Stat value={data.floorCount} label={t.building.floors} />
-              <Stat value={data.unitCount} label={t.building.units} />
-            </dl>
-          </section>
-          <List className="mt-3">
-            <ManagerRows buildingId={buildingId} managers={data.managers} />
-            <Row
+          <BuildingCard data={data} />
+          {data.managers.length > 0 && (
+            <List className="mt-3">
+              <ManagerRows buildingId={buildingId} managers={data.managers} />
+            </List>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Tile
+              to={`/buildings/${buildingId}/building/structure`}
+              icon={Building2}
+              title={t.building.structure}
+              text={t.building.structureText}
+            />
+            <Tile
               to={`/buildings/${buildingId}/documents/shelf/RULES`}
               icon={FileText}
               title={t.building.rules}
               text={t.building.rulesText(rules)}
             />
+          </div>
+          <List className="mt-3">
             <Row
               to={`/buildings/${buildingId}/building/support`}
               icon={Wrench}
@@ -487,22 +506,115 @@ export function AboutScreen() {
               text={t.building.supportText}
             />
           </List>
-          <h2 className="type-title-3 mt-5 mb-2 text-text">{t.building.structure}</h2>
-          <List>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** The building's card: icon, name, address and the numbers as three pills. */
+export function BuildingCard({ data }: { data: About }) {
+  return (
+    <section className="mt-3 rounded-xl bg-surface p-4">
+      <div className="flex items-start gap-3.5">
+        <IconTile icon={Building2} />
+        <div className="min-w-0">
+          <p className="type-title-3 text-text">{data.name}</p>
+          <p className="type-caption text-text-muted">
+            {data.address}
+            <br />
+            {data.city}
+          </p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {[
+          t.building.entrancesCount(data.entranceCount),
+          t.building.floorsCount(data.floorCount),
+          t.building.unitsCount(data.unitCount),
+        ].map((text) => (
+          <span
+            key={text}
+            className="type-caption-strong rounded-pill bg-action-soft py-1.5 text-center text-action"
+          >
+            {text}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** A square tile with an icon, an arrow, a title and one line (Figma 439:7269). */
+function Tile({
+  to,
+  icon: Icon,
+  title,
+  text,
+}: {
+  to: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+}) {
+  return (
+    <Link to={to} className="flex min-h-[94px] flex-col rounded-[20px] bg-surface p-3">
+      <span className="flex items-start justify-between">
+        <span className="flex size-8 items-center justify-center rounded-[11px] bg-action-soft text-action">
+          <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
+        </span>
+        <ArrowRight size={17} strokeWidth={1.7} className="mt-1 text-action" aria-hidden="true" />
+      </span>
+      <span className="mt-1.5 text-[16px] leading-5 font-semibold text-action">{title}</span>
+      <span className="text-[11px] leading-[14px] text-text-muted">{text}</span>
+    </Link>
+  );
+}
+
+/** "Структура на сградата" (Figma 643:2239): the building, then one tile per entrance. */
+export function StructureScreen() {
+  const { buildingId = '' } = useParams();
+  const about = useQuery({
+    queryKey: [...buildingKey(buildingId), 'about'],
+    queryFn: () => fetchAbout(buildingId),
+  });
+  const data = about.data;
+  return (
+    <Section buildingId={buildingId}>
+      <BackTitle to={`/buildings/${buildingId}/building/about`} title={t.building.structureTitle} />
+      {about.isError && <FormMessage kind="error">{errorMessage(about.error)}</FormMessage>}
+      {data && (
+        <>
+          <BuildingCard data={data} />
+          <div className="mt-3 grid grid-cols-2 gap-3">
             {data.entrances.map((entrance) => (
-              <li key={entrance.name} className="flex items-center gap-3.5 py-3">
-                <IconTile icon={DoorOpen} />
-                <div>
-                  <p className="type-body-strong text-text">
-                    {t.building.entranceRow(entrance.name)}
-                  </p>
-                  <p className="type-caption text-text-muted">
-                    {t.building.entranceText(entrance.units, entrance.floors)}
-                  </p>
-                </div>
-              </li>
+              <section key={entrance.name} className="flex flex-col rounded-[20px] bg-surface p-3">
+                <span className="flex size-8 items-center justify-center rounded-[11px] bg-action-soft text-action">
+                  <DoorOpen size={20} strokeWidth={1.7} aria-hidden="true" />
+                </span>
+                <span className="mt-2 text-[16px] leading-5 font-semibold text-action">
+                  {t.building.entranceRow(entrance.name)}
+                </span>
+                <span className="text-[11px] leading-[14px] text-text-muted">
+                  {t.building.entranceText(entrance.units, entrance.floors)}
+                </span>
+                {(entrance.areaM2 ?? 0) > 0 && (
+                  <span className="text-[11px] leading-[14px] text-text-muted">
+                    {t.building.entranceArea(areaText(entrance.areaM2))}
+                  </span>
+                )}
+                {(entrance.idealParts ?? 0) > 0 && (
+                  <span className="text-[11px] leading-[14px] text-text-muted">
+                    {t.building.idealParts(idealPartsText(entrance.idealParts))}
+                  </span>
+                )}
+              </section>
             ))}
-          </List>
+          </div>
+          <p className="type-caption mt-4 flex items-start gap-2.5 rounded-xl bg-action-soft p-4 text-text-muted">
+            <ShieldCheck size={18} className="mt-px shrink-0 text-action" aria-hidden="true" />
+            {t.building.structureNote}
+          </p>
         </>
       )}
     </Section>
@@ -576,15 +688,6 @@ export function ManagerRows({
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="flex flex-col-reverse">
-      <dt className="type-caption text-text-muted">{label}</dt>
-      <dd className="type-title-2 text-action">{value}</dd>
-    </div>
-  );
-}
-
 type Filter = 'all' | 'check' | 'unconfirmed' | `entrance:${string}`;
 
 /** "Регистър на обектите" (693:1651), for the manager: search, entrance and "to check" filters. */
@@ -628,6 +731,16 @@ export function UnitRegisterScreen() {
     <Section buildingId={buildingId}>
       <BackTitle to={`/buildings/${buildingId}/building`} title={t.building.register} />
       {register.isError && <FormMessage kind="error">{errorMessage(register.error)}</FormMessage>}
+      {Object.entries(register.data?.idealPartsTotals ?? {})
+        .filter(([, total]) => Math.abs(total - 100) > 0.01)
+        .map(([label, total]) => (
+          <p key={label} className="type-caption mt-3 rounded-xl bg-warning-bg p-3 text-warning">
+            <span className="type-caption-strong block">
+              {t.building.idealTotal(label, idealPartsText(total))}
+            </span>
+            {t.building.idealTotalHint}
+          </p>
+        ))}
       <label className="mt-3 flex h-12 items-center gap-3 rounded-pill bg-surface px-4">
         <Search size={20} strokeWidth={1.8} className="text-text-muted" aria-hidden="true" />
         <input
@@ -670,6 +783,7 @@ export function UnitRegisterScreen() {
                   <p className="type-body-strong text-text">{t.building.apartment(unit.number)}</p>
                   <p className="type-caption text-text-muted">
                     {t.building.entranceFloor(unit.entrance, unit.floor)}
+                    {unit.idealParts != null && ` · ${idealPartsText(unit.idealParts)}`}
                   </p>
                   <p className="type-caption truncate text-text-muted">
                     {unit.owners.length
