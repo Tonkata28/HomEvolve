@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import history, registers, service, setup, units
+from app.buildings import dossier, history, registers, service, setup, units
 from app.buildings.schemas import (
     AboutOut,
+    AbsenceIn,
+    AnimalIn,
     BuildingHomeOut,
     BuildingPeopleOut,
     CreateBuildingIn,
@@ -17,7 +19,9 @@ from app.buildings.schemas import (
     DecisionIn,
     DeleteBuildingIn,
     DevicesOut,
+    DossierOut,
     HistoryOut,
+    HouseholdIn,
     IncomingRequestOut,
     InviteInfoOut,
     InviteOut,
@@ -27,12 +31,14 @@ from app.buildings.schemas import (
     MyRequestOut,
     MyUnitsOut,
     OverviewOut,
+    PersonBookIn,
     RegisterOut,
     SupportContactIn,
     SupportContactOut,
     SupportContactsOut,
     UnitBookIn,
     UnitDetailOut,
+    UsageIn,
 )
 from app.db import get_db
 from app.rate_limit import sensitive_limit
@@ -121,6 +127,62 @@ def unit(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> UnitDetailOut:
 def edit_unit_book(unit_id: uuid.UUID, body: UnitBookIn, user: CurrentUser, db: Db) -> UnitDetailOut:
     """Purpose, area and ideal parts from the book of the condominium (only the manager)."""
     return units.edit_book(db, user, unit_id, body)
+
+
+# ── the dossier of a unit (ЗУЕС чл. 7): people, months away, animals, how it is used ──
+
+
+@router.get("/units/{unit_id}/dossier")
+def unit_dossier(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> DossierOut:
+    return dossier.dossier(db, user, unit_id)
+
+
+@router.post("/units/{unit_id}/household")
+def add_household(unit_id: uuid.UUID, body: HouseholdIn, user: CurrentUser, db: Db) -> DossierOut:
+    return dossier.add_household(db, user, unit_id, body)
+
+
+@router.put("/units/{unit_id}/people/{person_id}")
+def edit_person(
+    unit_id: uuid.UUID, person_id: uuid.UUID, body: PersonBookIn, user: CurrentUser, db: Db
+) -> DossierOut:
+    return dossier.edit_person(db, user, unit_id, person_id, body)
+
+
+@router.delete("/units/{unit_id}/people/{person_id}")
+def remove_household(
+    unit_id: uuid.UUID, person_id: uuid.UUID, user: CurrentUser, db: Db, reason: str | None = None
+) -> DossierOut:
+    return dossier.remove_household(db, user, unit_id, person_id, reason)
+
+
+@router.post("/units/{unit_id}/animals")
+def add_animal(unit_id: uuid.UUID, body: AnimalIn, user: CurrentUser, db: Db) -> DossierOut:
+    return dossier.add_animal(db, user, unit_id, body)
+
+
+@router.delete("/units/{unit_id}/animals/{animal_id}")
+def remove_animal(
+    unit_id: uuid.UUID, animal_id: uuid.UUID, user: CurrentUser, db: Db, reason: str | None = None
+) -> DossierOut:
+    return dossier.remove_animal(db, user, unit_id, animal_id, reason)
+
+
+@router.post("/units/{unit_id}/absences")
+def add_absence(unit_id: uuid.UUID, body: AbsenceIn, user: CurrentUser, db: Db) -> DossierOut:
+    return dossier.add_absence(db, user, unit_id, body)
+
+
+@router.delete("/units/{unit_id}/absences/{absence_id}")
+def remove_absence(
+    unit_id: uuid.UUID, absence_id: uuid.UUID, user: CurrentUser, db: Db, reason: str | None = None
+) -> DossierOut:
+    return dossier.remove_absence(db, user, unit_id, absence_id, reason)
+
+
+@router.put("/units/{unit_id}/usage")
+def set_usage(unit_id: uuid.UUID, body: UsageIn, user: CurrentUser, db: Db) -> DossierOut:
+    return dossier.set_usage(db, user, unit_id, body)
 
 
 @router.get("/buildings/{building_id}/about")

@@ -475,3 +475,98 @@ class ChangeOut(CamelModel):
 
 class HistoryOut(CamelModel):
     changes: list[ChangeOut]
+
+
+# ── the dossier of a unit: the rest of the house book (ЗУЕС чл. 7, ал. 2, т. 4-7 и ал. 6) ──
+
+
+def _month(value: str) -> date:
+    """'2019-04' → 1 April 2019. Only month and year are kept."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value):
+        raise _fail("Въведи месец и година")
+    year, month = int(value[:4]), int(value[5:])
+    if year < 1900:
+        raise _fail("Въведи месец и година")
+    return date(year, month, 1)
+
+
+Month = Annotated[date, BeforeValidator(_month)]
+UnitUsageName = Literal["LIVED_IN", "EMPTY", "SHORT_STAY", "BUSINESS"]
+AnimalKindName = Literal["DOG", "CAT", "OTHER"]
+Reason = Annotated[str | None, Field(default=None, max_length=300)]
+
+
+class DossierPersonOut(CamelModel):
+    id: uuid.UUID
+    name: str
+    relation: Literal["OWNER", "RESIDENT", "TENANT"]
+    has_account: bool
+    me: bool
+    since: date
+    birth_month: str | None  # "2019-04"; None = not entered yet (counted as an adult)
+    under_six: bool
+    lives_here: bool  # an owner who rents the flat out: False
+
+
+class AnimalOut(CamelModel):
+    id: uuid.UUID
+    kind: AnimalKindName
+    name: str | None
+    passport: str | None
+
+
+class AbsenceOut(CamelModel):
+    id: uuid.UUID
+    person_id: uuid.UUID
+    person: str
+    from_month: str
+    to_month: str
+
+
+class DossierOut(CamelModel):
+    unit_id: uuid.UUID
+    usage: UnitUsageName
+    usage_multiplier: float | None
+    agreements: str | None
+    people: list[DossierPersonOut]
+    animals: list[AnimalOut]
+    absences: list[AbsenceOut]
+    # How many count when a fee is split by people this month, and with the animals (чл. 51).
+    counted_people: float
+    counted_with_animals: float
+    can_edit: bool
+
+
+class HouseholdIn(CamelModel):
+    full_name: Annotated[str, _require_text("Въведи име"), Field(min_length=2, max_length=120)]
+    birth_month: Month  # required: children under 6 do not pay (чл. 51, ал. 2)
+    relation: Literal["RESIDENT", "TENANT"] = "RESIDENT"
+    reason: Reason = None
+
+
+class PersonBookIn(CamelModel):
+    birth_month: Month | None = None
+    lives_here: bool | None = None  # only for owners
+    reason: Reason = None
+
+
+class AnimalIn(CamelModel):
+    kind: AnimalKindName
+    name: str | None = Field(default=None, max_length=60)
+    passport: str | None = Field(default=None, max_length=40)
+    reason: Reason = None
+
+
+class AbsenceIn(CamelModel):
+    person_id: uuid.UUID
+    from_month: Month
+    to_month: Month
+    reason: Reason = None
+
+
+class UsageIn(CamelModel):
+    usage: UnitUsageName
+    # ЗУЕС чл. 51, ал. 5: three to five times, by a reasoned decision of the general meeting.
+    usage_multiplier: float | None = Field(default=None, ge=3, le=5)
+    agreements: str | None = Field(default=None, max_length=1000)
+    reason: Reason = None
