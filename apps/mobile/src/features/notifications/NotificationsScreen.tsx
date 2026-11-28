@@ -13,6 +13,7 @@ import {
   UserPlus,
   Wallet,
   Wrench,
+  BookUser,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
@@ -131,6 +132,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   CASH_RECEIPT: Wallet,
   PAYMENT: CheckCircle2,
   BUILDING_DELETED: Building2,
+  HOUSE_BOOK_DUE: BookUser,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -242,6 +244,15 @@ function describe(item: AppNotification): { title: string; detail: string | null
         title: n.buildingDeleted(text('buildingName')),
         detail: n.buildingDeletedBy(text('by')),
       };
+    case 'HOUSE_BOOK_DUE':
+      return {
+        title: n.houseBookDue,
+        detail: n.houseBookDueDetail(
+          text('unit'),
+          text('entrance'),
+          new Date(text('due')).toLocaleDateString(locale),
+        ),
+      };
     default:
       return { title: t.notifications.title, detail: null };
   }
@@ -272,6 +283,8 @@ function target(item: AppNotification): string {
       return `${building}/finance`;
     case 'BUILDING_DELETED':
       return '/home';
+    case 'HOUSE_BOOK_DUE':
+      return `${building}/building/units/${String(item.params.unitId)}/dossier`;
     default:
       return building;
   }

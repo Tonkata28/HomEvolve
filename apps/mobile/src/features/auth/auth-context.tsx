@@ -25,7 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     onSessionChange((session) => {
       if (cancelled) return;
-      setState(session ? { status: 'signedIn', user: session.user } : { status: 'signedOut', user: null });
+      setState(
+        session ? { status: 'signedIn', user: session.user } : { status: 'signedOut', user: null },
+      );
     });
 
     Promise.all([refreshSession().catch(() => null), splashDelay]).then(([session]) => {

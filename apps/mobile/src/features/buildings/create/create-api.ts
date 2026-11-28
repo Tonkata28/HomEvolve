@@ -21,11 +21,15 @@ export function createBuilding(payload: CreateBuildingPayload): Promise<CreatedB
   return api<CreatedBuilding>('POST', '/buildings', payload);
 }
 
-export function createManagerInvite(condominiumId: string): Promise<{ url: string; expiresAt: string }> {
+export function createManagerInvite(
+  condominiumId: string,
+): Promise<{ url: string; expiresAt: string }> {
   return api('POST', `/condominiums/${condominiumId}/manager-invites`);
 }
 
-export function getManagerInvite(token: string): Promise<{ building: BuildingCard; entrances: string[] }> {
+export function getManagerInvite(
+  token: string,
+): Promise<{ building: BuildingCard; entrances: string[] }> {
   return api('GET', `/manager-invites/${encodeURIComponent(token)}`);
 }
 

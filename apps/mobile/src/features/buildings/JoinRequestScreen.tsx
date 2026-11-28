@@ -1,5 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, House, Info, KeyRound, Plus, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  House,
+  Info,
+  KeyRound,
+  Plus,
+  X,
+} from 'lucide-react';
 import { FormEvent, ReactNode, useId, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
@@ -22,10 +32,20 @@ export function JoinRequestScreen() {
   const state = useLocation().state as { code: string; result: LookupResult } | null;
   // Opened directly (e.g. after a reload) there is no found building: start again.
   if (!state) return <Navigate to="/join" replace />;
-  return <JoinRequestForm code={state.code} result={state.result} onBack={() => navigate('/join')} />;
+  return (
+    <JoinRequestForm code={state.code} result={state.result} onBack={() => navigate('/join')} />
+  );
 }
 
-function JoinRequestForm({ code, result, onBack }: { code: string; result: LookupResult; onBack: () => void }) {
+function JoinRequestForm({
+  code,
+  result,
+  onBack,
+}: {
+  code: string;
+  result: LookupResult;
+  onBack: () => void;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const firstEntrance = result.entrances[0]?.id ?? '';
@@ -110,7 +130,11 @@ function JoinRequestForm({ code, result, onBack }: { code: string; result: Looku
               showError={showErrors && !pick.unitId}
               hideLabels={index > 0}
               onChange={(change) => update(index, change)}
-              onRemove={index > 0 ? () => setPicks((current) => current.filter((_, i) => i !== index)) : undefined}
+              onRemove={
+                index > 0
+                  ? () => setPicks((current) => current.filter((_, i) => i !== index))
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -119,7 +143,9 @@ function JoinRequestForm({ code, result, onBack }: { code: string; result: Looku
           picks.length < 10 && (
             <button
               type="button"
-              onClick={() => setPicks((current) => [...current, { entranceId: firstEntrance, unitId: '' }])}
+              onClick={() =>
+                setPicks((current) => [...current, { entranceId: firstEntrance, unitId: '' }])
+              }
               className="type-link mt-4 flex items-center gap-2 text-action"
             >
               <Plus size={18} strokeWidth={2} aria-hidden="true" />
@@ -154,11 +180,19 @@ function JoinRequestForm({ code, result, onBack }: { code: string; result: Looku
   );
 }
 
-function RoleOption(props: { selected: boolean; onSelect: () => void; icon: ReactNode; title: string; text: string }) {
+function RoleOption(props: {
+  selected: boolean;
+  onSelect: () => void;
+  icon: ReactNode;
+  title: string;
+  text: string;
+}) {
   return (
     <label
       className={`flex cursor-pointer items-center gap-3 rounded-lg p-4 outline -outline-offset-1 ${
-        props.selected ? 'bg-action-soft outline-2 outline-action' : 'outline-1 outline-border-strong'
+        props.selected
+          ? 'bg-action-soft outline-2 outline-action'
+          : 'outline-1 outline-border-strong'
       }`}
     >
       <span aria-hidden="true" className="text-action">
@@ -168,7 +202,13 @@ function RoleOption(props: { selected: boolean; onSelect: () => void; icon: Reac
         <span className="type-title-3 block text-text">{props.title}</span>
         <span className="type-caption mt-0.5 block text-text-muted">{props.text}</span>
       </span>
-      <input type="radio" name="role" checked={props.selected} onChange={props.onSelect} className="size-5 accent-(--color-action)" />
+      <input
+        type="radio"
+        name="role"
+        checked={props.selected}
+        onChange={props.onSelect}
+        className="size-5 accent-(--color-action)"
+      />
     </label>
   );
 }
@@ -182,7 +222,8 @@ function UnitPicker(props: {
   onChange: (change: Partial<Pick>) => void;
   onRemove?: () => void;
 }) {
-  const entrance = props.result.entrances.find((e) => e.id === props.pick.entranceId) ?? props.result.entrances[0];
+  const entrance =
+    props.result.entrances.find((e) => e.id === props.pick.entranceId) ?? props.result.entrances[0];
   return (
     <div className="flex items-end gap-3">
       <Select
@@ -217,7 +258,12 @@ function UnitPicker(props: {
         ))}
       </Select>
       {props.onRemove && (
-        <button type="button" aria-label={t.join.removeUnit} onClick={props.onRemove} className="mb-3.5 p-1 text-text-muted">
+        <button
+          type="button"
+          aria-label={t.join.removeUnit}
+          onClick={props.onRemove}
+          className="mb-3.5 p-1 text-text-muted"
+        >
           <X size={20} strokeWidth={1.8} />
         </button>
       )}
@@ -247,7 +293,9 @@ function Select(props: {
           aria-invalid={props.invalid}
           onChange={(event) => props.onChange(event.target.value)}
           className={`type-body h-(--control-height) w-full appearance-none rounded-md bg-surface pr-9 pl-4 text-text outline -outline-offset-1 ${
-            props.invalid ? 'outline-2 outline-danger' : 'outline-1 outline-border-strong focus:outline-2 focus:outline-action'
+            props.invalid
+              ? 'outline-2 outline-danger'
+              : 'outline-1 outline-border-strong focus:outline-2 focus:outline-action'
           }`}
         >
           {props.children}

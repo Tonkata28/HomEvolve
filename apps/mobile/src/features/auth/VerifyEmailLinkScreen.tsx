@@ -14,7 +14,9 @@ export function VerifyEmailLinkScreen() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token');
-  const [status, setStatus] = useState<'checking' | 'done' | 'invalid'>(token ? 'checking' : 'invalid');
+  const [status, setStatus] = useState<'checking' | 'done' | 'invalid'>(
+    token ? 'checking' : 'invalid',
+  );
   // The link is single-use; guard against React running the effect twice in development.
   const started = useRef(false);
 

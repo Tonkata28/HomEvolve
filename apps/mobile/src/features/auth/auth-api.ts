@@ -1,9 +1,4 @@
-import {
-  LoginInput,
-  RegisterInput,
-  ResetPasswordInput,
-  SessionDto,
-} from '@homevolve/shared';
+import { LoginInput, RegisterInput, ResetPasswordInput, SessionDto } from '@homevolve/shared';
 import { adoptSession, api } from '../../lib/api-client';
 import { lang } from '../../strings';
 
@@ -33,7 +28,9 @@ export async function verifyEmail(token: string): Promise<void> {
 
 /** Returns true once the e-mail has been confirmed and this device is signed in. */
 export async function completeRegistration(waitToken: string): Promise<boolean> {
-  const session = await api<SessionDto | undefined>('POST', '/auth/complete-registration', { waitToken });
+  const session = await api<SessionDto | undefined>('POST', '/auth/complete-registration', {
+    waitToken,
+  });
   if (!session) return false;
   await adoptSession(session);
   return true;

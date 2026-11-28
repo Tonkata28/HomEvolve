@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatIban, generateUnits, ibanIsValid, looksPersonal, nextEntranceName } from './create-model';
+import {
+  formatIban,
+  generateUnits,
+  ibanIsValid,
+  looksPersonal,
+  nextEntranceName,
+} from './create-model';
 
 describe('create-building wizard', () => {
   it('spreads apartments evenly over the floors, bottom up', () => {

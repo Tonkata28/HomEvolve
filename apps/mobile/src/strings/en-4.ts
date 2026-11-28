@@ -503,6 +503,8 @@ export const en4 = {
     unknown: 'Something went wrong. Try again.',
   },
   dossier: {
+    missingData:
+      "Some data is missing: enter everyone's age. New owners and tenants give the house book data within 15 days (Condominium Act, art. 7(3)).",
     title: 'Unit dossier',
     rowTitle: 'Dossier',
     rowText: 'Residents, age, animals, time away',

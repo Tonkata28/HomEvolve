@@ -65,6 +65,11 @@ export function DossierScreen() {
       {data && (
         <>
           <p className="type-caption mt-2 text-text-muted">{t.dossier.hint}</p>
+          {data.people.some((p) => p.kind !== 'COMPANY' && !p.birthMonth) && (
+            <p className="type-caption mt-3 rounded-xl bg-warning-bg p-3 text-text" role="status">
+              {t.dossier.missingData}
+            </p>
+          )}
 
           <Card
             title={t.dossier.usageTitle}

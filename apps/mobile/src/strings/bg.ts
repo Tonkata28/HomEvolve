@@ -385,6 +385,8 @@ export const bg = {
   },
 
   dossier: {
+    missingData:
+      'Липсват данни: въведи възрастта на всички. Новите собственици и наематели подават данните за домовата книга до 15 дни (ЗУЕС чл. 7, ал. 3).',
     title: 'Досие на обекта',
     rowTitle: 'Досие',
     rowText: 'Живущи, възраст, животни, отсъствия',
@@ -561,6 +563,7 @@ export const bg = {
       CASH_RECEIPT: 'Финанси',
       PAYMENT: 'Финанси',
       BUILDING_DELETED: 'Сгради',
+      HOUSE_BOOK_DUE: 'Домова книга',
     },
     poll: (question: string) => `Нова анкета: ${question}`,
     pollDeadline: (date: string) => `Краен срок: ${date}`,
@@ -573,6 +576,9 @@ export const bg = {
     withdrawalApproved: 'Сигналът ти е оттеглен',
     withdrawalRejected: 'Оттеглянето на сигнала е отказано',
     joinRequest: 'Нова заявка за присъединяване',
+    houseBookDue: 'Попълни досието на обекта',
+    houseBookDueDetail: (unit: string, entrance: string, due: string) =>
+      `Ап. ${unit} · Вход ${entrance}: данните за домовата книга се подават до ${due} (ЗУЕС чл. 7, ал. 3)`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>
       `${name} · ап. ${unit}, вход ${entrance} · ${owner ? 'собственик' : 'наемател'}`,
     joinApproved: 'Заявката ти е одобрена',

@@ -36,7 +36,11 @@ export function ForgotPasswordScreen() {
         </>
       }
     >
-      <form noValidate onSubmit={form.handleSubmit((input) => sendCode.mutate(input))} className="flex flex-col gap-6">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((input) => sendCode.mutate(input))}
+        className="flex flex-col gap-6"
+      >
         <TextField
           label={t.forgot.email}
           type="email"

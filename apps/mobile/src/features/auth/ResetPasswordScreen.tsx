@@ -22,12 +22,16 @@ export function ResetPasswordScreen() {
   const email = (useLocation().state as { email?: string } | null)?.email;
 
   const form = useForm<ResetPasswordFormInput>({
-    resolver: passwordRepeatResolver<ResetPasswordFormInput>(resetPasswordFormSchema, 'newPassword'),
+    resolver: passwordRepeatResolver<ResetPasswordFormInput>(
+      resetPasswordFormSchema,
+      'newPassword',
+    ),
     defaultValues: { email: email ?? '', code: '', newPassword: '', passwordRepeat: '' },
   });
 
   const save = useMutation({
-    mutationFn: ({ passwordRepeat: _repeat, ...input }: ResetPasswordFormInput) => resetPassword(input),
+    mutationFn: ({ passwordRepeat: _repeat, ...input }: ResetPasswordFormInput) =>
+      resetPassword(input),
     onSuccess: () => navigate('/login', { replace: true, state: { notice: t.reset.done } }),
     onError: (error) => {
       if (error instanceof ApiRequestError && error.code === ErrorCode.TOKEN_INVALID) {
@@ -41,7 +45,8 @@ export function ResetPasswordScreen() {
   }
 
   const errors = form.formState.errors;
-  const wrongCode = save.error instanceof ApiRequestError && save.error.code === ErrorCode.TOKEN_INVALID;
+  const wrongCode =
+    save.error instanceof ApiRequestError && save.error.code === ErrorCode.TOKEN_INVALID;
 
   return (
     <AuthLayout
@@ -53,7 +58,11 @@ export function ResetPasswordScreen() {
         </>
       }
     >
-      <form noValidate onSubmit={form.handleSubmit((input) => save.mutate(input))} className="flex flex-col">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((input) => save.mutate(input))}
+        className="flex flex-col"
+      >
         <div className="flex flex-col gap-2.5">
           <TextField
             label={t.reset.code}
