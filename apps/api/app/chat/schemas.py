@@ -10,6 +10,8 @@ from app.auth.schemas import CamelModel
 from app.chat.models import AttachmentKind, ConversationKind, MessageKind
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+DAILY_ATTACHMENTS = 40  # files one person may upload in 24 hours
+DAILY_ATTACHMENT_BYTES = 60 * 1024 * 1024
 MAX_PINNED = 3
 
 

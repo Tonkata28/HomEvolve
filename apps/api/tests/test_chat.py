@@ -306,3 +306,18 @@ def test_any_member_changes_the_group_photo_but_not_the_building_chat(client, b)
     building_chat = next(c for c in chats(client, b, "georgi").json() if c["kind"] == "BUILDING")
     put = client.put(f"/api/chat/conversations/{building_chat['id']}/photo", headers=b["georgi"], json={})
     assert put.status_code == 400
+
+
+def test_a_day_has_a_cap_on_chat_files(client, b):
+    """Files live in the database; one account must not be able to fill it."""
+    png = base64.b64encode(b"\x89PNG fake picture").decode()
+
+    def send():
+        return client.post(
+            f"/api/buildings/{b['building']}/chat/attachments",
+            headers=b["georgi"],
+            json={"filename": "x.png", "contentType": "image/png", "data": png},
+        ).status_code
+
+    assert [send() for _ in range(40)] == [201] * 40
+    assert send() == 429

@@ -56,3 +56,32 @@ def test_only_the_manager_changes_the_building_photo(client, b):  # noqa: F811
     owner_photo = upload(client, b["georgi"], PNG).json()
     assert client.put(url, json={"imageId": owner_photo["id"]}, headers=b["georgi"]).status_code == 403
     assert client.put(url, json={"imageId": None}, headers=b["stranger"]).status_code == 404
+
+
+def test_a_day_has_a_cap_on_uploads(client, b):  # noqa: F811
+    """Photos live in the database; one account must not be able to fill it."""
+    for _ in range(20):
+        assert upload(client, b["georgi"], PNG).status_code == 201
+    assert upload(client, b["georgi"], PNG).status_code == 429
+    # Somebody else is not affected.
+    assert upload(client, b["elena"], PNG).status_code == 201
+
+
+def test_old_unused_uploads_are_removed_on_the_next_upload(client, db, b):  # noqa: F811
+    from datetime import timedelta
+
+    from app.db import utcnow
+    from app.images.models import Image
+
+    used = upload(client, b["georgi"], JPEG).json()["id"]
+    client.put("/api/profile/photo", json={"imageId": used}, headers=b["georgi"])
+    unused = upload(client, b["georgi"], PNG).json()["id"]
+    for image in db.query(Image).all():
+        image.created_at = utcnow() - timedelta(days=2)
+    db.commit()
+
+    upload(client, b["georgi"], PNG)
+    db.expire_all()
+    ids = {str(i.id) for i in db.query(Image).all()}
+    assert used in ids  # still the profile photo
+    assert unused not in ids  # nobody's photo for two days

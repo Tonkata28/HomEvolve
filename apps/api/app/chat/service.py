@@ -30,6 +30,8 @@ from app.chat.models import (
     UserBlock,
 )
 from app.chat.schemas import (
+    DAILY_ATTACHMENT_BYTES,
+    DAILY_ATTACHMENTS,
     MAX_ATTACHMENT_BYTES,
     MAX_PINNED,
     AttachmentIn,
@@ -360,6 +362,16 @@ def upload(db: DbSession, user: User, building_id: uuid.UUID, data: AttachmentIn
         raise _invalid("file", "Файлът не можа да се прочете") from None
     if len(content) > MAX_ATTACHMENT_BYTES:
         raise _invalid("file", "Файлът е по-голям от 10 MB")
+    # Files live in the database (0.5 GB on the free plan): a daily cap per person keeps one
+    # account from filling it. Generous for a real chat, far too little to fill the database.
+    count, total = db.execute(
+        select(func.count(ChatAttachment.id), func.coalesce(func.sum(ChatAttachment.size), 0)).where(
+            ChatAttachment.uploaded_by_id == user.id,
+            ChatAttachment.created_at > utcnow() - timedelta(days=1),
+        )
+    ).one()
+    if count >= DAILY_ATTACHMENTS or total + len(content) > DAILY_ATTACHMENT_BYTES:
+        raise ApiError(429, ErrorCode.RATE_LIMITED, "Too many files today", {"file": "Опитай отново утре"})
     attachment = ChatAttachment(
         building_id=building_id,
         uploaded_by_id=user.id,

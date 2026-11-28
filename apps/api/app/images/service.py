@@ -12,16 +12,27 @@ work. Nothing else about a person is reachable through it.
 import base64
 import binascii
 import uuid
+from datetime import timedelta
 
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.buildings import access
 from app.buildings.models import Building, Condominium
+from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.images.models import Image
 
 MAX_BYTES = 5 * 1024 * 1024
+# Photos live in the database, and the free database is small (0.5 GB). Without a cap one account
+# could fill it in minutes, so each person may upload this much per day. A real person changes a
+# profile or building photo a few times at most.
+DAILY_UPLOADS = 20
+DAILY_BYTES = 25 * 1024 * 1024
+# An upload that never became anybody's photo (the person picked another one, or left) is kept
+# this long, then removed.
+UNUSED_KEPT = timedelta(hours=24)
 SIGNATURES = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG"}
 
 
@@ -40,10 +51,39 @@ def upload(db: DbSession, user: User, data: str) -> Image:
     kind = next((k for k, magic in SIGNATURES.items() if raw.startswith(magic)), None)
     if kind is None:
         raise _invalid("Само снимки JPG или PNG")
+    _forget_unused(db, user)
+    since = utcnow() - timedelta(days=1)
+    count, total = db.execute(
+        select(func.count(Image.id), func.coalesce(func.sum(Image.size), 0)).where(
+            Image.uploaded_by_id == user.id, Image.created_at > since
+        )
+    ).one()
+    if count >= DAILY_UPLOADS or total + len(raw) > DAILY_BYTES:
+        raise ApiError(429, ErrorCode.RATE_LIMITED, "Too many photos today", {"data": "Опитай отново утре"})
     image = Image(content_type=kind, size=len(raw), data=raw, uploaded_by_id=user.id)
     db.add(image)
     db.commit()
     return image
+
+
+def _forget_unused(db: DbSession, user: User) -> None:
+    """Removes this person's old uploads that are nobody's photo. Runs on the next upload.
+
+    No scheduler is needed: only someone who uploads can leave unused photos behind, and they
+    are cleaned up the next time that person uploads.
+    """
+    used = (
+        select(User.photo_id)
+        .where(User.photo_id.is_not(None))
+        .union(select(Building.photo_id).where(Building.photo_id.is_not(None)))
+    )
+    db.execute(
+        delete(Image).where(
+            Image.uploaded_by_id == user.id,
+            Image.created_at < utcnow() - UNUSED_KEPT,
+            Image.id.not_in(used),
+        )
+    )
 
 
 def set_user_photo(db: DbSession, user: User, image_id: uuid.UUID | None) -> str | None:
