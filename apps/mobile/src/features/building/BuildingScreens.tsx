@@ -18,6 +18,7 @@ import {
   Users,
   Wrench,
   BookUser,
+  Download,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -39,6 +40,7 @@ import { shareOrCopy } from '../buildings/create/create-api';
 import { ManagementView } from '../home/BuildingHomeScreen';
 import { fetchHome, fetchIncoming, homeKey, incomingKey } from '../home/home-api';
 import { BookChips, UnitBookSection } from './UnitBook';
+import { openPdf } from '../community/meetings-api';
 import {
   buildingKey,
   fetchAbout,
@@ -225,8 +227,34 @@ function ControllerRegisters({ buildingId }: { buildingId: string }) {
           title={t.building.history}
           text={t.building.historyText}
         />
+        <HouseBookRow buildingId={buildingId} />
       </List>
     </>
+  );
+}
+
+/** „Домова книга (PDF)“: the current state of the house book, made on request (ЗУЕС чл. 7). */
+function HouseBookRow({ buildingId }: { buildingId: string }) {
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          openPdf(`/buildings/${buildingId}/house-book.pdf`).catch(setError);
+        }}
+        className="flex w-full items-center gap-3.5 py-3 text-left"
+      >
+        <IconTile icon={FileText} />
+        <div className="min-w-0 flex-1">
+          <p className="type-body-strong text-text">{t.building.houseBook}</p>
+          <p className="type-caption truncate text-text-muted">{t.building.houseBookText}</p>
+        </div>
+        <Download size={20} strokeWidth={2} className="shrink-0 text-action" aria-hidden="true" />
+      </button>
+      {error != null && <FormMessage kind="error">{errorMessage(error)}</FormMessage>}
+    </li>
   );
 }
 
@@ -269,6 +297,7 @@ function Registers({ buildingId }: { buildingId: string }) {
           title={t.building.history}
           text={t.building.historyText}
         />
+        <HouseBookRow buildingId={buildingId} />
       </List>
     </>
   );

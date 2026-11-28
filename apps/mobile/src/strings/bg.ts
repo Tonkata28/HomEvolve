@@ -206,6 +206,8 @@ export const bg = {
   },
 
   building: {
+    houseBook: 'Домова книга (PDF)',
+    houseBookText: 'Текущото състояние, готово за печат',
     controllerTitle: 'Като контрольор',
     myUnits: 'Моите обекти',
     apartment: (number: string) => `Апартамент ${number}`,

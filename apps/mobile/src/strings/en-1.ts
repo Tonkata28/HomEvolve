@@ -201,6 +201,8 @@ export const en1 = {
   },
 
   building: {
+    houseBook: 'House book (PDF)',
+    houseBookText: 'The current state, ready to print',
     controllerTitle: 'As the controller',
     myUnits: 'My units',
     apartment: (number: string) => `Apartment ${number}`,
