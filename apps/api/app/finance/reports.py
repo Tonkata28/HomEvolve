@@ -10,7 +10,7 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
@@ -143,7 +143,15 @@ def history(
             expense.amount_cents
         )
     months = sorted(by_month, reverse=True)[:HISTORY_MONTHS]
+    on_account = db.scalar(
+        select(func.coalesce(func.sum(Payment.amount_cents), 0))
+        .join(Unit, Unit.id == Payment.unit_id)
+        .join(Entrance, Entrance.id == Unit.entrance_id)
+        .where(Entrance.condominium_id == condominium.id, Payment.provider != "cash", counted())
+    )
     return HistoryOut(
+        cash_cents=cash.cash_balance(db, condominium.id),
+        account_cents=int(on_account),
         funds=[FundOut(fund=name, balance_cents=total) for name, total in funds.items()],
         months=[
             MonthTotalOut(period=m, charged_cents=by_month[m][0], collected_cents=by_month[m][1])

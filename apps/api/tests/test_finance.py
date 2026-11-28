@@ -157,6 +157,10 @@ def test_pay_all_confirms_once_and_records_the_journal(client, db, building):
     [row] = after["payments"]
     assert row["id"] == payment_id and row["amountCents"] == 2000 and row["method"] == "CARD"
     assert row["periods"] == [unit["months"][0]["period"]]
+    history = client.get(
+        f"/api/buildings/{building['building_id']}/finance/history", headers=building["manager"]
+    ).json()
+    assert history["accountCents"] == 2000  # the card payment is on the account, not in the cash
     assert after["collection"] == {"paidUnits": 1, "totalUnits": 6}
     # Paying the same charges again is refused.
     again = client.post(

@@ -206,6 +206,10 @@ class MonthTotalOut(CamelModel):
 class HistoryOut(CamelModel):
     funds: list[FundOut]
     months: list[MonthTotalOut]
+    # Where the same money is: cash in the cash book, and card payments, which go to the
+    # condominium's bank account (in the demo, Stripe's test mode). Together they equal the funds.
+    cash_cents: int = 0
+    account_cents: int = 0
 
 
 class ExpenseTotalOut(CamelModel):

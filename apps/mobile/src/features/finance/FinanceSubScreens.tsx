@@ -116,6 +116,17 @@ export function HistoryScreen() {
             ))}
           </Group>
           <p className="type-caption -mt-3 mb-5 px-1 text-text-muted">{t.finance.fundsNote}</p>
+          <Group title={t.finance.whereTitle}>
+            <li className="type-body flex justify-between py-3.5 text-text">
+              <span>{t.finance.inCash}</span>
+              <span>{euro(query.data.cashCents)}</span>
+            </li>
+            <li className="type-body flex justify-between py-3.5 text-text">
+              <span>{t.finance.onAccount}</span>
+              <span>{euro(query.data.accountCents)}</span>
+            </li>
+          </Group>
+          <p className="type-caption -mt-3 mb-5 px-1 text-text-muted">{t.finance.whereNote}</p>
           <Group title={t.finance.byMonth}>
             {query.data.months.map((month) => (
               <li key={month.period} className="type-body flex justify-between py-3.5 text-text">

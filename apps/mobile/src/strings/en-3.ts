@@ -81,6 +81,11 @@ export const en3 = {
     unpaidTitle: 'Have not paid',
     historyTitle: 'History and funds',
     fundsTitle: 'Fund balances',
+    whereTitle: 'Where the money is',
+    inCash: 'In cash (cash book)',
+    onAccount: 'On the account (card payments)',
+    whereNote:
+      "Card payments go to the condominium's bank account. In the demo Stripe is in test mode and no real money moves.",
     funds: { REPAIR: 'Repair and renovation', MAINTENANCE: 'Maintenance' },
     fundsNote: 'The amounts collected. Expenses are deducted when the cash book is kept.',
     byMonth: 'Collected by month',

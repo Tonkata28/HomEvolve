@@ -103,6 +103,9 @@ export interface ManagementFinance {
 export interface History {
   funds: { fund: 'REPAIR' | 'MAINTENANCE'; balanceCents: number }[];
   months: { period: string; chargedCents: number; collectedCents: number }[];
+  /** Where the money is: the cash book, and card payments on the bank account. */
+  cashCents: number;
+  accountCents: number;
 }
 
 export interface Report {
