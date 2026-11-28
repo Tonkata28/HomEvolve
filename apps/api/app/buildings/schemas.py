@@ -350,6 +350,8 @@ class AboutOut(CamelModel):
     name: str
     address: str
     city: str
+    photo_url: str | None = None
+    can_manage: bool = False  # may change the building's photo
     entrance_count: int
     floor_count: int
     unit_count: int

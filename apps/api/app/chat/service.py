@@ -656,6 +656,7 @@ def _contact(
         units=[f"Ап. {n} · Вход {e} · ет. {f}" for e, f, n in places] if person.share_unit else [],
         phone=person.phone if person.share_phone else None,
         email=person.email if person.share_email else None,
+        photo_url=f"/images/{person.photo_id}" if person.photo_id else None,
         direct_conversation_id=existing,
         blocked_by_me=bool(
             db.scalar(

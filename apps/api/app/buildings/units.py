@@ -160,6 +160,11 @@ def about(db: DbSession, user: User, building_id: uuid.UUID) -> AboutOut:
     whole = len(entrance_names) == 1
     floors = {u.floor for e in entrances for u in e.units}
     return AboutOut(
+        photo_url=building.photo_url,
+        can_manage=any(
+            access.is_manager(db, user, cid)
+            for cid in db.scalars(select(Condominium.id).where(Condominium.building_id == building_id))
+        ),
         name=building.name,
         address=building.address,
         city=building.city,

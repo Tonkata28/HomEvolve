@@ -11,6 +11,8 @@ import { TextField } from '../../components/TextField';
 import { t } from '../../strings/bg';
 import { useAuth } from '../auth/auth-context';
 import { setSignOutNotice } from '../../lib/return-to';
+import { PhotoPicker } from '../../components/PhotoPicker';
+import { imageSrc, setProfilePhoto } from '../../lib/photos';
 import './profile.css';
 
 type Building = { id: string; name: string; roles: { kind: string; unit: string | null }[] };
@@ -18,6 +20,7 @@ type Profile = {
   fullName: string;
   email: string;
   phone: string | null;
+  photoUrl: string | null;
   passwordChangedAt: string | null;
   buildings: Building[];
 };
@@ -115,6 +118,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 export function ProfileScreen() {
   const q = useProfile();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const back = useProfileBack('/home');
   const [language, setLanguage] = useState(false);
@@ -151,16 +155,27 @@ export function ProfileScreen() {
           <ArrowLeft size={22} />
         </RoundButton>
         <div className="profile-identity">
-          <span className="profile-avatar">
-            {p.fullName
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((s) => s[0])
-              .join('')}
-          </span>
+          {imageSrc(p.photoUrl) ? (
+            <img src={imageSrc(p.photoUrl)!} alt="" className="profile-avatar object-cover" />
+          ) : (
+            <span className="profile-avatar">
+              {p.fullName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((s) => s[0])
+                .join('')}
+            </span>
+          )}
           <div>
             <h1 className="profile-name">{p.fullName}</h1>
             <p>{roles || t.profile.personalFallback}</p>
+            <PhotoPicker
+              hasPhoto={Boolean(p.photoUrl)}
+              onSave={async (imageId) => {
+                await setProfilePhoto(imageId);
+                await queryClient.invalidateQueries({ queryKey: profileKey });
+              }}
+            />
           </div>
         </div>
         <Group title={t.profile.personal}>

@@ -23,6 +23,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String)
     email_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
     phone: Mapped[str | None] = mapped_column(String)  # contact for neighbours, not used to sign in
+    # Profile photo (app/images). Plain id, no foreign key object: images live in their own module.
+    photo_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     # CONTACTS01: what neighbours in my buildings may see. Private until switched on.
     share_entrance: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     share_unit: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

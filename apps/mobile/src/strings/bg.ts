@@ -198,6 +198,13 @@ export const t = {
     contactsMenu: 'Контакти',
   },
 
+  photos: {
+    add: 'Добави снимка',
+    change: 'Смени снимката',
+    remove: 'Премахни',
+    uploading: 'Качване…',
+  },
+
   building: {
     myUnits: 'Моите обекти',
     apartment: (number: string) => `Апартамент ${number}`,

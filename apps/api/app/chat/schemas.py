@@ -85,6 +85,7 @@ class ContactOut(CamelModel):
     units: list[str]  # "Ап. 7 · Вход А · ет. 3"
     phone: str | None
     email: str | None
+    photo_url: str | None = None  # a profile photo is shown to neighbours like the name
     direct_conversation_id: uuid.UUID | None
     blocked_by_me: bool
 

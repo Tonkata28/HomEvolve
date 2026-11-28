@@ -1,4 +1,5 @@
 import { Building2 } from 'lucide-react';
+import { imageSrc } from '../lib/photos';
 
 interface BuildingPhotoProps {
   url: string | null;
@@ -8,8 +9,18 @@ interface BuildingPhotoProps {
 
 /** The building's photo, or a quiet building icon until a photo is added. */
 export function BuildingPhoto({ url, size }: BuildingPhotoProps) {
-  if (url) {
-    return <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-md object-cover" style={{ width: size, height: size }} />;
+  const src = imageSrc(url);
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        className="shrink-0 rounded-md object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
   }
   return (
     <div

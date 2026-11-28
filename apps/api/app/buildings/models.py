@@ -72,7 +72,8 @@ class Building(Base):
     address: Mapped[str] = mapped_column(String)  # street and number, e.g. "ул. Липа 12"
     city: Mapped[str] = mapped_column(String)
     postal_code: Mapped[str | None] = mapped_column(String)
-    photo_url: Mapped[str | None] = mapped_column(String)
+    photo_url: Mapped[str | None] = mapped_column(String)  # "/images/<id>" (app/images)
+    photo_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     management_mode: Mapped[ManagementMode] = mapped_column(Enum(ManagementMode, name="ManagementMode"))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")

@@ -30,6 +30,7 @@ from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
 from app.finance.charges import generate_current_month
 from app.finance.router import router as finance_router
+from app.images.router import router as images_router
 from app.library.router import router as library_router
 from app.meetings.router import router as meetings_router
 from app.notifications.router import router as notifications_router
@@ -127,6 +128,7 @@ def create_app() -> FastAPI:
     app.include_router(device_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
+    app.include_router(images_router, prefix="/api")
     # Last: everything that is not an API address is the web app (only when it is built).
     install_web_app(app, settings.web_dist_dir)
     return app

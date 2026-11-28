@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
+import { imageSrc } from '../../lib/photos';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings/bg';
 import { Contact, fetchContacts, initials } from './chat-api';
@@ -33,7 +34,7 @@ export function ContactRow({ contact, onOpen }: { contact: Contact; onOpen: () =
         onClick={onOpen}
         className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
       >
-        <Avatar name={contact.fullName} size={38} />
+        <Avatar name={contact.fullName} photoUrl={contact.photoUrl} size={38} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] leading-5 font-medium text-text">
             {contact.fullName}
@@ -111,9 +112,17 @@ export function ContactSheet({
 
         <div className="relative mt-5 flex flex-col items-center text-center">
           {/* Big initials in a light circle with a white ring, as in the design. */}
-          <span className="flex size-[104px] items-center justify-center rounded-pill border-4 border-surface bg-action-soft text-[40px] font-semibold text-action shadow-sm">
-            {initials(contact.fullName)}
-          </span>
+          {imageSrc(contact.photoUrl) ? (
+            <img
+              src={imageSrc(contact.photoUrl)!}
+              alt=""
+              className="size-[104px] rounded-pill border-4 border-surface object-cover shadow-sm"
+            />
+          ) : (
+            <span className="flex size-[104px] items-center justify-center rounded-pill border-4 border-surface bg-action-soft text-[40px] font-semibold text-action shadow-sm">
+              {initials(contact.fullName)}
+            </span>
+          )}
           <h2 className="type-title-1 mt-4 text-text">{contact.fullName}</h2>
         </div>
 

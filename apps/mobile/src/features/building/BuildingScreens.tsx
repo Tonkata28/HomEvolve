@@ -21,6 +21,9 @@ import {
 import { ReactNode, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { BottomNav } from '../../components/BottomNav';
+import { BuildingPhoto } from '../../components/BuildingPhoto';
+import { PhotoPicker } from '../../components/PhotoPicker';
+import { setBuildingPhoto } from '../../lib/photos';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
@@ -478,7 +481,7 @@ export function AboutScreen() {
       {about.isError && <FormMessage kind="error">{errorMessage(about.error)}</FormMessage>}
       {data && (
         <>
-          <BuildingCard data={data} />
+          <BuildingCard data={data} buildingId={buildingId} />
           {data.managers.length > 0 && (
             <List className="mt-3">
               <ManagerRows buildingId={buildingId} managers={data.managers} />
@@ -513,11 +516,12 @@ export function AboutScreen() {
 }
 
 /** The building's card: icon, name, address and the numbers as three pills. */
-export function BuildingCard({ data }: { data: About }) {
+export function BuildingCard({ data, buildingId }: { data: About; buildingId?: string }) {
+  const queryClient = useQueryClient();
   return (
     <section className="mt-3 rounded-xl bg-surface p-4">
       <div className="flex items-start gap-3.5">
-        <IconTile icon={Building2} />
+        <BuildingPhoto url={data.photoUrl} size={56} />
         <div className="min-w-0">
           <p className="type-title-3 text-text">{data.name}</p>
           <p className="type-caption text-text-muted">
@@ -525,6 +529,16 @@ export function BuildingCard({ data }: { data: About }) {
             <br />
             {data.city}
           </p>
+          {/* The manager sets the building's photo; everyone sees it in the list of buildings. */}
+          {data.canManage && buildingId && (
+            <PhotoPicker
+              hasPhoto={Boolean(data.photoUrl)}
+              onSave={async (imageId) => {
+                await setBuildingPhoto(buildingId, imageId);
+                await queryClient.invalidateQueries();
+              }}
+            />
+          )}
         </div>
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2">

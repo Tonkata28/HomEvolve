@@ -50,6 +50,7 @@ def get_profile(db: DbSession, user: User) -> ProfileOut:
         full_name=user.full_name,
         email=user.email,
         phone=user.phone,
+        photo_url=f"/images/{user.photo_id}" if user.photo_id else None,
         password_changed_at=_as_utc(user.password_changed_at),
         buildings=overview(db, user).buildings,
     )

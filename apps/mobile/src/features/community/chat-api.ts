@@ -58,6 +58,7 @@ export interface Contact {
   units: string[];
   phone: string | null;
   email: string | null;
+  photoUrl: string | null;
   directConversationId: string | null;
   blockedByMe: boolean;
 }

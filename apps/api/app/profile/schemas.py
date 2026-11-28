@@ -78,6 +78,7 @@ class ProfileOut(CamelModel):
     full_name: str
     email: str
     phone: str | None
+    photo_url: str | None = None
     password_changed_at: datetime | None
     buildings: list[MyBuildingOut]
 

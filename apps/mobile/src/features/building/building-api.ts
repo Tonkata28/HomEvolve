@@ -52,6 +52,8 @@ export interface About {
   name: string;
   address: string;
   city: string;
+  photoUrl: string | null;
+  canManage: boolean;
   entranceCount: number;
   floorCount: number;
   unitCount: number;

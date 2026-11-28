@@ -2,17 +2,21 @@ import { Users } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../strings/bg';
+import { imageSrc } from '../../lib/photos';
 import { attachmentUrl, initials } from './chat-api';
 
 /** Round avatar: the group photo if there is one, else initials, else a people icon (CHAT 6.6). */
 export function Avatar({
   name,
   photoId,
+  photoUrl,
   group = false,
   size = 40,
 }: {
   name: string;
   photoId?: string | null;
+  /** A profile photo ("/images/…"), shown instead of the initials. */
+  photoUrl?: string | null;
   group?: boolean;
   size?: number;
 }) {
@@ -28,6 +32,11 @@ export function Avatar({
     };
   }, [photoId]);
   const style = { width: size, height: size };
+  const profile = imageSrc(photoUrl);
+  if (profile)
+    return (
+      <img src={profile} alt="" style={style} className="shrink-0 rounded-pill object-cover" />
+    );
   if (src)
     return <img src={src} alt="" style={style} className="shrink-0 rounded-pill object-cover" />;
   return (
