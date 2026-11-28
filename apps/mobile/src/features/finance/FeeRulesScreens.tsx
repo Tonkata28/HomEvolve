@@ -438,8 +438,11 @@ function lockedReason(rule: FeeRule): string | null {
 
 /** „Общо правило“: the split most categories use, and the way to change many at once. */
 function GeneralRuleCard({ rules, to }: { rules: FeeRule[]; to: string }) {
-  const eligible = currentRules(rules).filter((r) => !lockedReason(r));
+  const current = currentRules(rules);
+  const eligible = current.filter((r) => !lockedReason(r));
   if (eligible.length === 0) return null;
+  // The repair fund (and plans set per unit) are listed below but never follow the general rule.
+  const apart = current.length - eligible.length;
   const counts = new Map<FeeBasis, number>();
   for (const r of eligible) counts.set(r.basis, (counts.get(r.basis) ?? 0) + 1);
   const [common, howMany] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]!;
@@ -454,6 +457,7 @@ function GeneralRuleCard({ rules, to }: { rules: FeeRule[]; to: string }) {
       <p className="type-title-3 mt-1 text-action">{t.finance.bases[common]}</p>
       <p className="type-caption mt-1 text-text-muted">
         {t.finance.general.summary(howMany, eligible.length)}
+        {apart > 0 && ` · ${t.finance.general.apart(apart)}`}
       </p>
     </section>
   );

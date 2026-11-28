@@ -872,7 +872,7 @@ export const bg = {
     myFinances: 'Моите финанси',
     reports: 'Отчети',
     toPay: 'За плащане',
-    lateMonths: (n: number) => (n === 1 ? '1 месец закъснение' : `${n} месеца закъснение`),
+    lateDays: (n: number) => (n === 1 ? '1 ден закъснение' : `${n} дни закъснение`),
     monthDue: (month: string, due: string) => `${month} · до ${due}`,
     overdueSince: (month: string) => `Просрочено от ${month}`,
     pay: (amount: string) => `Плати ${amount}`,
@@ -900,6 +900,9 @@ export const bg = {
     payments: 'Плащания и разписки',
     lastPayment: (amount: string, date: string) => `Последно: ${amount} · ${date}`,
     noPayments: 'Още няма плащания',
+    paidByCard: 'С карта',
+    paidInCash: 'В брой',
+    paymentFor: (months: string) => `За ${months}`,
     unit: 'Обект',
     categories: {
       CLEANING: 'Почистване',
@@ -934,7 +937,7 @@ export const bg = {
       `${paid} от ${total} обекта са платили${due ? ` · падеж ${due}` : ''}`,
     notPaid: 'Не са платили',
     noneLate: 'Няма просрочени плащания.',
-    months: (n: number) => (n === 1 ? '1 месец' : `${n} месеца`),
+    months: (n: number) => (n === 1 ? '1 неплатен месец' : `${n} неплатени месеца`),
     seeAll: (n: number, amount: string) => `Виж всички ${n} · ${amount} общо`,
     chargeMonth: (month: string) => `Начисления за ${month}`,
     monthCharged: (month: string) => `${month} е начислен`,
@@ -993,6 +996,8 @@ export const bg = {
       title: 'Общо правило',
       change: 'Промени',
       summary: (n: number, total: number) => `Важи за ${n} от ${total} категории`,
+      apart: (n: number) =>
+        n === 1 ? '1 се води отделно (фондът е по идеални части)' : `${n} се водят отделно`,
       hint: 'Общото събрание решава един начин на разпределяне за разходите за управление и поддръжка (ЗУЕС чл. 51, ал. 9). Тук го прилагаш наведнъж за избраните категории.',
       which: 'За кои категории',
       repairFundLocked: 'Винаги по идеални части (ЗУЕС чл. 50)',
@@ -1444,7 +1449,8 @@ export const bg = {
     title: 'Управление на общността',
     waiting: 'Чакат действие',
     signals: 'Сигнали',
-    signalsValue: (fresh: number, working: number) => `${fresh} нов · ${working} в обработка`,
+    signalsValue: (fresh: number, working: number) =>
+      `${fresh === 1 ? '1 нов' : `${fresh} нови`} · ${working} в процес`,
     withdrawals: 'Оттегляне на сигнал',
     withdrawalsValue: (n: number) =>
       n === 1 ? '1 заявка очаква преглед' : `${n} заявки очакват преглед`,

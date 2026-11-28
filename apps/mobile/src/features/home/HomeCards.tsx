@@ -50,7 +50,8 @@ function DueCard({ buildingId }: { buildingId: string }) {
     0,
   );
   const first = units.find((u) => u.dueCents > 0);
-  const firstMonth = first?.months.find((m) => m.dueCents > 0);
+  // Months come newest first: the date to show is the oldest unpaid one (it may already be late).
+  const firstMonth = first?.months.filter((m) => m.dueCents > 0).at(-1);
   const label = t.home.dueFor(monthName(currentMonth(), true));
 
   return (

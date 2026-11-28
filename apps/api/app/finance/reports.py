@@ -20,7 +20,7 @@ from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import next_month, this_month, units_of
 from app.finance.labels import CATEGORY_NAMES, unit_label
-from app.finance.models import Charge, FeeCategory, FeeRule, Payment
+from app.finance.models import Charge, FeeCategory, FeeRule, Payment, PaymentAllocation
 from app.finance.payments import counted, paid_by_charge
 from app.finance.schemas import (
     CategoryTotalOut,
@@ -36,6 +36,7 @@ from app.finance.schemas import (
     MonthOut,
     MonthTotalOut,
     MyFinanceOut,
+    PaymentRowOut,
     ReportOut,
     UnitFinanceOut,
     UnpaidUnitOut,
@@ -121,7 +122,9 @@ def management(
     )
 
 
-def history(db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID) -> HistoryOut:
+def history(
+    db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID | None
+) -> HistoryOut:
     condominium = _pick(_managed(db, user, building_id), condominium_id)
     charges = db.scalars(select(Charge).where(Charge.condominium_id == condominium.id)).all()
     paid = paid_by_charge(db, [c.id for c in charges])
@@ -251,8 +254,40 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
         if last and last.confirmed_at
         else None,
         collection=_collection(db, entrance.condominium_id),
+        payments=_payments(db, unit.id),
         history=_history(charges),
     )
+
+
+PAYMENT_ROWS = 12  # a year of monthly fees
+
+
+def _payments(db: DbSession, unit_id: uuid.UUID) -> list[PaymentRowOut]:
+    """The unit's confirmed payments, card and cash alike, with the months each one covered."""
+    rows = db.scalars(
+        select(Payment)
+        .where(Payment.unit_id == unit_id, counted(), Payment.confirmed_at.is_not(None))
+        .order_by(Payment.confirmed_at.desc())
+        .limit(PAYMENT_ROWS)
+    ).all()
+    periods: dict[uuid.UUID, set[date]] = defaultdict(set)
+    if rows:
+        for payment_id, period in db.execute(
+            select(PaymentAllocation.payment_id, Charge.period)
+            .join(Charge, Charge.id == PaymentAllocation.charge_id)
+            .where(PaymentAllocation.payment_id.in_([p.id for p in rows]))
+        ):
+            periods[payment_id].add(period)
+    return [
+        PaymentRowOut(
+            id=p.id,
+            amount_cents=p.amount_cents,
+            confirmed_at=p.confirmed_at,
+            method="CASH" if p.provider == "cash" else "CARD",
+            periods=sorted(periods[p.id]),
+        )
+        for p in rows
+    ]
 
 
 HISTORY_MONTHS = 6

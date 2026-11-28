@@ -153,6 +153,10 @@ def test_pay_all_confirms_once_and_records_the_journal(client, db, building):
     after = my_finance(client, building).json()["units"][0]
     assert after["dueCents"] == 0 and [m["dueCents"] for m in after["months"]] == [0]
     assert after["lastPayment"]["amountCents"] == 2000
+    # „Плащания и разписки“: the payment once, by card, for the month it covered.
+    [row] = after["payments"]
+    assert row["id"] == payment_id and row["amountCents"] == 2000 and row["method"] == "CARD"
+    assert row["periods"] == [unit["months"][0]["period"]]
     assert after["collection"] == {"paidUnits": 1, "totalUnits": 6}
     # Paying the same charges again is refused.
     again = client.post(

@@ -14,6 +14,7 @@ import { AwaitingCard } from './ExpenseScreens';
 import {
   currentMonth,
   dayMonth,
+  daysLate,
   euro,
   euroShort,
   fetchManagement,
@@ -22,6 +23,7 @@ import {
   generateMonth,
   ManagementFinance,
   monthName,
+  PaymentRow,
   percent,
   UnitFinance,
 } from './finance-api';
@@ -141,28 +143,74 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
           {unit.collection.totalUnits > 0 && (
             <CollectionCard paid={unit.collection.paidUnits} total={unit.collection.totalUnits} />
           )}
-          <section className="flex items-center gap-3.5 rounded-xl bg-surface p-4">
-            <span
-              className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
-              aria-hidden="true"
-            >
-              <ReceiptText size={22} strokeWidth={1.7} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="type-body-strong block text-text">{t.finance.payments}</span>
-              <span className="type-caption block text-text-muted">
-                {unit.lastPayment
-                  ? t.finance.lastPayment(
-                      euro(unit.lastPayment.amountCents),
-                      dayMonth(unit.lastPayment.confirmedAt.slice(0, 10)),
-                    )
-                  : t.finance.noPayments}
-              </span>
-            </span>
-          </section>
+          <PaymentsCard unit={unit} />
         </div>
       )}
     </>
+  );
+}
+
+/** „Плащания и разписки“: folded to the last payment; opens to the list (card and cash). */
+function PaymentsCard({ unit }: { unit: UnitFinance }) {
+  const [open, setOpen] = useState(false);
+  const rows = unit.payments ?? [];
+  const summary = unit.lastPayment
+    ? t.finance.lastPayment(
+        euro(unit.lastPayment.amountCents),
+        dayMonth(unit.lastPayment.confirmedAt.slice(0, 10)),
+      )
+    : t.finance.noPayments;
+  return (
+    <section className="rounded-xl bg-surface">
+      <button
+        type="button"
+        aria-expanded={open}
+        disabled={rows.length === 0}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-3.5 p-4 text-left"
+      >
+        <span
+          className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
+          aria-hidden="true"
+        >
+          <ReceiptText size={22} strokeWidth={1.7} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="type-body-strong block text-text">{t.finance.payments}</span>
+          <span className="type-caption block text-text-muted">{summary}</span>
+        </span>
+        {rows.length > 0 && (
+          <ChevronDown
+            size={20}
+            aria-hidden="true"
+            className={`shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        )}
+      </button>
+      {open && (
+        <ul className="border-t border-border px-4 pb-2">
+          {rows.map((row) => (
+            <PaymentLine key={row.id} row={row} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PaymentLine({ row }: { row: PaymentRow }) {
+  const months = row.periods.map((p) => monthName(p)).join(', ');
+  return (
+    <li className="flex items-start justify-between gap-3 border-b border-border py-3 last:border-b-0">
+      <span className="min-w-0">
+        <span className="type-body block text-text">{dayMonth(row.confirmedAt.slice(0, 10))}</span>
+        <span className="type-caption block text-text-muted">
+          {row.method === 'CASH' ? t.finance.paidInCash : t.finance.paidByCard}
+          {months && ` · ${t.finance.paymentFor(months)}`}
+        </span>
+      </span>
+      <span className="type-body-strong shrink-0 text-text">{euro(row.amountCents)}</span>
+    </li>
   );
 }
 
@@ -174,6 +222,8 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
   // As in the design, the breakdown is folded away under „Виж разбивката“.
   const [open, setOpen] = useState(false);
   const others = unit.months.filter((m) => m.period !== thisMonth && m.dueCents > 0);
+  // Months come newest first; the lateness that matters is the oldest unpaid due date.
+  const oldestOverdue = unit.months.filter((m) => m.overdue && m.dueCents > 0).at(-1);
 
   if (unit.months.length === 0) {
     return (
@@ -216,9 +266,9 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
           <p className="type-caption text-text-muted">{t.finance.toPay}</p>
           <p className="type-display mt-1 text-text">{euro(unit.dueCents)}</p>
         </div>
-        {unit.overdueMonths > 0 && (
+        {oldestOverdue && (
           <span className="type-caption-strong mt-5 rounded-pill bg-danger-bg px-3 py-1 text-danger">
-            {t.finance.lateMonths(unit.overdueMonths)}
+            {t.finance.lateDays(daysLate(oldestOverdue.dueDate))}
           </span>
         )}
       </div>

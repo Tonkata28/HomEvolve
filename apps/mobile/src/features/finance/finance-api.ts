@@ -42,6 +42,15 @@ export interface FinanceMonth {
   items: ChargeItem[];
 }
 
+export interface PaymentRow {
+  id: string;
+  amountCents: number;
+  confirmedAt: string;
+  method: 'CARD' | 'CASH';
+  /** The months the payment covered, oldest first ("2026-10-01"). */
+  periods: string[];
+}
+
 export interface UnitFinance {
   unitId: string;
   unitLabel: string;
@@ -50,6 +59,8 @@ export interface UnitFinance {
   overdueMonths: number;
   months: FinanceMonth[];
   lastPayment: { amountCents: number; confirmedAt: string } | null;
+  /** „Плащания и разписки“: the newest first, card and cash alike. */
+  payments: PaymentRow[];
   collection: { paidUnits: number; totalUnits: number };
   /** The last six months up to now, oldest first (for the „Месечни такси“ chart). */
   history: { period: string; chargedCents: number }[];
@@ -145,8 +156,12 @@ export const fetchManagement = (buildingId: string, condominiumId?: string) =>
     `/buildings/${buildingId}/finance/manage${condominiumId ? `?condominiumId=${condominiumId}` : ''}`,
   );
 
+// Without a condominium in the address the server takes the first one the user manages.
 export const fetchHistory = (buildingId: string, condominiumId: string) =>
-  api<History>('GET', `/buildings/${buildingId}/finance/history?condominiumId=${condominiumId}`);
+  api<History>(
+    'GET',
+    `/buildings/${buildingId}/finance/history${condominiumId ? `?condominiumId=${condominiumId}` : ''}`,
+  );
 
 export const fetchReport = (buildingId: string, condominiumId: string, month?: string) =>
   api<Report>(
@@ -205,6 +220,14 @@ export function monthName(iso: string, capital = false): string {
 /** "2026-11-10" → "10 ноември". */
 export function dayMonth(iso: string): string {
   return `${day(iso).getDate()} ${monthName(iso)}`;
+}
+
+/** Whole days since a due date ("2026-11-27"); 0 when it is today or still ahead. */
+export function daysLate(dueDate: string): number {
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = dueDate.slice(0, 10).split('-').map(Number);
+  return Math.max(0, Math.round((today - Date.UTC(y!, m! - 1, d!)) / 86_400_000));
 }
 
 /** The first day of the current month, as the server writes it ("2026-11-01"). */

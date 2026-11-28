@@ -88,6 +88,16 @@ class LastPaymentOut(CamelModel):
     confirmed_at: datetime
 
 
+class PaymentRowOut(CamelModel):
+    """One line of „Плащания и разписки“: what the owner paid, when, how, and for which months."""
+
+    id: uuid.UUID
+    amount_cents: int
+    confirmed_at: datetime
+    method: Literal["CARD", "CASH"]
+    periods: list[date]  # the months the payment covered, oldest first
+
+
 class CollectionOut(CamelModel):
     """How many apartments of the condominium have paid this month (the progress bar)."""
 
@@ -108,6 +118,7 @@ class UnitFinanceOut(CamelModel):
     overdue_months: int
     months: list[MonthOut]  # the current month and unpaid older ones, newest first
     last_payment: LastPaymentOut | None
+    payments: list[PaymentRowOut] = []  # the newest first, at most PAYMENT_ROWS
     collection: CollectionOut
     # The last six months up to the current one, oldest first, for the "Месечни такси" chart.
     # A month without charges is 0, so a gap shows as a gap and not as a straight line.

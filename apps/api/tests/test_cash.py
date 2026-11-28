@@ -295,5 +295,8 @@ def test_files_and_the_repair_fund_are_checked(client, b):
         f"/api/buildings/{b['building']}/finance/history?condominiumId={b['condo']}", headers=b["manager"]
     ).json()
     assert {f["fund"]: f["balanceCents"] for f in history["funds"]}["REPAIR"] == -fund["amountCents"]
+    # An address without the condominium (opened by hand, a reload) gets the one the user manages.
+    bare = client.get(f"/api/buildings/{b['building']}/finance/history", headers=b["manager"])
+    assert bare.status_code == 200 and bare.json() == history
     manage = client.get(f"/api/buildings/{b['building']}/finance/manage", headers=b["manager"]).json()
     assert manage["cashBalanceCents"] == -12000

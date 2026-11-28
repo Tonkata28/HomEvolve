@@ -50,11 +50,9 @@ def management(
 
 @router.get("/buildings/{building_id}/finance/history")
 def history(
-    building_id: uuid.UUID,
-    condominium_id: Annotated[uuid.UUID, Query(alias="condominiumId")],
-    user: CurrentUser,
-    db: Db,
+    building_id: uuid.UUID, user: CurrentUser, db: Db, condominium_id: CondominiumParam = None
 ) -> HistoryOut:
+    # Without a condominium (an address opened by hand, a reload): the first one the user manages.
     return reports.history(db, user, building_id, condominium_id)
 
 
