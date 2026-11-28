@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Camera, Trash2 } from 'lucide-react';
-import { ChangeEvent, useRef } from 'react';
+import { ChangeEvent, ReactNode, useRef } from 'react';
 import { fieldErrorMessage } from '../lib/error-message';
 import { uploadPhoto } from '../lib/photos';
 import { t } from '../strings';
@@ -13,10 +13,13 @@ export function PhotoPicker({
   hasPhoto,
   onSave,
   compact = false,
+  preview,
 }: {
   hasPhoto: boolean;
   onSave: (imageId: string | null) => Promise<unknown>;
   compact?: boolean;
+  /** The current picture; with it, the picture itself opens the picker (with a camera badge). */
+  preview?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const change = useMutation({
@@ -27,6 +30,30 @@ export function PhotoPicker({
     event.target.value = '';
     if (file) change.mutate(file);
   };
+  if (preview)
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <button
+          type="button"
+          disabled={change.isPending}
+          onClick={() => input.current?.click()}
+          aria-label={hasPhoto ? t.photos.change : t.photos.add}
+          className="relative shrink-0 disabled:opacity-60"
+        >
+          {preview}
+          <span className="absolute -right-1.5 -bottom-1.5 flex size-7 items-center justify-center rounded-pill bg-action text-action-text shadow-speed-dial">
+            <Camera size={14} aria-hidden="true" />
+          </span>
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept="image/jpeg,image/png"
+          className="hidden"
+          onChange={picked}
+        />
+      </div>
+    );
   return (
     <div className={compact ? 'flex flex-col gap-1' : 'mt-2 flex flex-col gap-1'}>
       <div className="flex flex-wrap gap-x-4 gap-y-1">

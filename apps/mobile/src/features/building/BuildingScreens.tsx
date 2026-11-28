@@ -18,6 +18,7 @@ import {
   Users,
   Wrench,
   BookUser,
+  Camera,
   Download,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
@@ -290,6 +291,12 @@ function Registers({ buildingId }: { buildingId: string }) {
           icon={DoorOpen}
           title={t.building.entrancesAndManagers}
           text={t.building.entrancesAndManagersText}
+        />
+        <Row
+          to={`/buildings/${buildingId}/building/about`}
+          icon={Camera}
+          title={t.building.buildingPhoto}
+          text={t.building.buildingPhotoText}
         />
         <Row
           to={`/buildings/${buildingId}/building/history`}
@@ -592,7 +599,19 @@ export function BuildingCard({ data, buildingId }: { data: About; buildingId?: s
   return (
     <section className="mt-3 rounded-xl bg-surface p-4">
       <div className="flex items-start gap-3.5">
-        <BuildingPhoto url={data.photoUrl} size={56} />
+        {data.canManage && buildingId ? (
+          // The manager taps the picture itself to change it.
+          <PhotoPicker
+            hasPhoto={Boolean(data.photoUrl)}
+            preview={<BuildingPhoto url={data.photoUrl} size={56} />}
+            onSave={async (imageId) => {
+              await setBuildingPhoto(buildingId, imageId);
+              await queryClient.invalidateQueries();
+            }}
+          />
+        ) : (
+          <BuildingPhoto url={data.photoUrl} size={56} />
+        )}
         <div className="min-w-0">
           <p className="type-title-3 text-text">{data.name}</p>
           <p className="type-caption text-text-muted">
