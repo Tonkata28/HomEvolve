@@ -63,7 +63,8 @@ def meetings(db: DbSession, user: User, building_id: uuid.UUID) -> list[MeetingO
 
 
 def plan(db: DbSession, user: User, building_id: uuid.UUID, data: MeetingIn) -> MeetingOut:
-    condominium = _managed_condominium(db, user, building_id, data.condominium_id)
+    # The manager or the controller convenes the general meeting (ЗУЕС чл. 12, ал. 1).
+    condominium = _managed_condominium(db, user, building_id, data.condominium_id, controller_too=True)
     starts_at = data.starts_at.astimezone(UTC).replace(tzinfo=None)
     if starts_at <= utcnow():
         raise ApiError(
@@ -340,14 +341,19 @@ def _managed(db: DbSession, user: User, meeting_id: uuid.UUID) -> Meeting:
 
 
 def _managed_condominium(
-    db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID | None
+    db: DbSession,
+    user: User,
+    building_id: uuid.UUID,
+    condominium_id: uuid.UUID | None,
+    controller_too: bool = False,
 ) -> Condominium:
     condominiums = db.scalars(
         select(Condominium).where(Condominium.building_id == building_id).order_by(Condominium.created_at)
     ).all()
     for condominium in condominiums:
-        if (condominium_id is None or condominium.id == condominium_id) and access.is_manager(
-            db, user, condominium.id
+        if (condominium_id is None or condominium.id == condominium_id) and (
+            access.is_manager(db, user, condominium.id)
+            or (controller_too and access.is_controller(db, user, condominium.id))
         ):
             return condominium
     raise _not_found()

@@ -195,15 +195,16 @@ def about(db: DbSession, user: User, building_id: uuid.UUID) -> AboutOut:
 
 
 def register(db: DbSession, user: User, building_id: uuid.UUID) -> RegisterOut:
-    """The units of the condominiums I manage, with their owners from the house book."""
+    """The units of the condominiums I manage or check, with their owners from the house book.
+
+    The controller sees it too, without changing anything (ЗУЕС чл. 7, ал. 4 и чл. 24, ал. 4).
+    """
     _building(db, user, building_id)
-    managed = {
-        c.id
-        for c in db.scalars(select(Condominium).where(Condominium.building_id == building_id))
-        if access.is_manager(db, user, c.id)
-    }
+    condominiums = list(db.scalars(select(Condominium).where(Condominium.building_id == building_id)))
+    managed = {c.id for c in condominiums if access.is_manager(db, user, c.id)}
+    managed |= {c.id for c in condominiums if access.is_controller(db, user, c.id)}
     if not managed:
-        raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager")
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager or the controller")
     units = db.scalars(
         select(Unit)
         .join(Entrance, Entrance.id == Unit.entrance_id)
