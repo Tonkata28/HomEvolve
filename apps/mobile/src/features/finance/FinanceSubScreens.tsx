@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { CashChecksSection } from './CashChecks';
 import { ChevronRight, Download, ReceiptText } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -6,7 +7,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { apiFile } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { BackButton, Group } from '../home/HelpScreen';
 import {
   currentMonth,
@@ -115,6 +116,17 @@ export function HistoryScreen() {
             ))}
           </Group>
           <p className="type-caption -mt-3 mb-5 px-1 text-text-muted">{t.finance.fundsNote}</p>
+          <Group title={t.finance.whereTitle}>
+            <li className="type-body flex justify-between py-3.5 text-text">
+              <span>{t.finance.inCash}</span>
+              <span>{euro(query.data.cashCents)}</span>
+            </li>
+            <li className="type-body flex justify-between py-3.5 text-text">
+              <span>{t.finance.onAccount}</span>
+              <span>{euro(query.data.accountCents)}</span>
+            </li>
+          </Group>
+          <p className="type-caption -mt-3 mb-5 px-1 text-text-muted">{t.finance.whereNote}</p>
           <Group title={t.finance.byMonth}>
             {query.data.months.map((month) => (
               <li key={month.period} className="type-body flex justify-between py-3.5 text-text">
@@ -243,6 +255,9 @@ export function ReportsScreen() {
               </ul>
             )}
             <p className="type-caption-strong mt-4 text-action">{t.finance.byCategory}</p>
+            {report.categories.length === 0 && (
+              <p className="type-body py-1.5 text-text-muted">{t.finance.noChargesMonth}</p>
+            )}
             <ul className="mt-1">
               {report.categories.map((c) => (
                 <li key={c.category} className="type-body flex justify-between py-1.5 text-text">
@@ -275,6 +290,7 @@ export function ReportsScreen() {
           {downloadError ? (
             <FormMessage kind="error">{errorMessage(downloadError)}</FormMessage>
           ) : null}
+          {condominiumId && <CashChecksSection condominiumId={condominiumId} />}
         </div>
       )}
     </AppLayout>

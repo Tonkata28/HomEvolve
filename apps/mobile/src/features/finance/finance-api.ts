@@ -1,11 +1,20 @@
 import { api } from '../../lib/api-client';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 
 /** Shapes and calls of the finance endpoints (apps/api/app/finance). Money is always whole cents. */
 
 export type FeeCategory =
   'CLEANING' | 'ELECTRICITY' | 'ELEVATOR' | 'MANAGEMENT' | 'MAINTENANCE' | 'REPAIR_FUND' | 'EXTRA';
-export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY';
+export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY' | 'PER_PERSON' | 'BY_IDEAL_PARTS' | 'CUSTOM';
+
+/** The five ways to split a fee, in the order the form shows them. */
+export const BASES: FeeBasis[] = [
+  'PER_UNIT',
+  'SPLIT_EQUALLY',
+  'PER_PERSON',
+  'BY_IDEAL_PARTS',
+  'CUSTOM',
+];
 
 export const CATEGORIES: FeeCategory[] = [
   'CLEANING',
@@ -33,6 +42,15 @@ export interface FinanceMonth {
   items: ChargeItem[];
 }
 
+export interface PaymentRow {
+  id: string;
+  amountCents: number;
+  confirmedAt: string;
+  method: 'CARD' | 'CASH';
+  /** The months the payment covered, oldest first ("2026-10-01"). */
+  periods: string[];
+}
+
 export interface UnitFinance {
   unitId: string;
   unitLabel: string;
@@ -41,7 +59,11 @@ export interface UnitFinance {
   overdueMonths: number;
   months: FinanceMonth[];
   lastPayment: { amountCents: number; confirmedAt: string } | null;
+  /** „Плащания и разписки“: the newest first, card and cash alike. */
+  payments: PaymentRow[];
   collection: { paidUnits: number; totalUnits: number };
+  /** The last six months up to now, oldest first (for the „Месечни такси“ chart). */
+  history: { period: string; chargedCents: number }[];
 }
 
 export interface CategoryTotal {
@@ -56,6 +78,8 @@ export interface UnpaidUnit {
   unitLabel: string;
   months: string[];
   dueCents: number;
+  /** „Напомни“ works at most once a day; null when never reminded. */
+  lastRemindedAt: string | null;
 }
 
 export interface ManagementFinance {
@@ -79,6 +103,9 @@ export interface ManagementFinance {
 export interface History {
   funds: { fund: 'REPAIR' | 'MAINTENANCE'; balanceCents: number }[];
   months: { period: string; chargedCents: number; collectedCents: number }[];
+  /** Where the money is: the cash book, and card payments on the bank account. */
+  cashCents: number;
+  accountCents: number;
 }
 
 export interface Report {
@@ -99,9 +126,20 @@ export interface FeeRule {
   dueDay: number;
   starts: string;
   ends: string | null;
+  decision: string | null;
+  unitAmounts: Record<string, number>;
+  countsAnimals: boolean;
 }
 
-export type FeeRuleInput = Omit<FeeRule, 'id' | 'ends'>;
+export interface FeeRuleInput {
+  category: FeeCategory;
+  basis: FeeBasis;
+  amountCents: number;
+  dueDay: number;
+  starts: string;
+  decision?: string | null;
+  unitAmounts?: { unitId: string; amountCents: number }[];
+}
 
 export interface PaymentStatus {
   id: string;
@@ -115,7 +153,11 @@ export interface PaymentStatus {
 export const financeKey = (buildingId: string) => ['finance', buildingId] as const;
 
 export const fetchMyFinance = (buildingId: string) =>
-  api<{ units: UnitFinance[] }>('GET', `/buildings/${buildingId}/finance/me`);
+  // testPayments: Stripe test mode, so the pay screen says no real money moves.
+  api<{ units: UnitFinance[]; testPayments: boolean }>(
+    'GET',
+    `/buildings/${buildingId}/finance/me`,
+  );
 
 export const fetchManagement = (buildingId: string, condominiumId?: string) =>
   api<ManagementFinance>(
@@ -123,8 +165,21 @@ export const fetchManagement = (buildingId: string, condominiumId?: string) =>
     `/buildings/${buildingId}/finance/manage${condominiumId ? `?condominiumId=${condominiumId}` : ''}`,
   );
 
+/** „Напомни“: a notification to the people of a late unit (the server allows one a day). */
+export const remindUnit = (unitId: string) =>
+  api<{ remindedAt: string }>('POST', `/units/${unitId}/remind`);
+
+/** True while the last reminder is less than a day old. */
+export function remindedToday(lastRemindedAt: string | null): boolean {
+  return lastRemindedAt !== null && Date.now() - Date.parse(lastRemindedAt) < 86_400_000;
+}
+
+// Without a condominium in the address the server takes the first one the user manages.
 export const fetchHistory = (buildingId: string, condominiumId: string) =>
-  api<History>('GET', `/buildings/${buildingId}/finance/history?condominiumId=${condominiumId}`);
+  api<History>(
+    'GET',
+    `/buildings/${buildingId}/finance/history${condominiumId ? `?condominiumId=${condominiumId}` : ''}`,
+  );
 
 export const fetchReport = (buildingId: string, condominiumId: string, month?: string) =>
   api<Report>(
@@ -158,7 +213,7 @@ export const fetchPayment = (paymentId: string) =>
 export function euro(cents: number): string {
   // A real minus sign (−), as in the cash book design, not a hyphen.
   if (cents < 0) return `−${euro(-cents)}`;
-  return `${(cents / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  return `${(cents / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 
 /** "2026-11-01" → a Date at local midnight (no time-zone shift). */
@@ -185,6 +240,14 @@ export function dayMonth(iso: string): string {
   return `${day(iso).getDate()} ${monthName(iso)}`;
 }
 
+/** Whole days since a due date ("2026-11-27"); 0 when it is today or still ahead. */
+export function daysLate(dueDate: string): number {
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = dueDate.slice(0, 10).split('-').map(Number);
+  return Math.max(0, Math.round((today - Date.UTC(y!, m! - 1, d!)) / 86_400_000));
+}
+
 /** The first day of the current month, as the server writes it ("2026-11-01"). */
 export function currentMonth(): string {
   const now = new Date();
@@ -193,9 +256,32 @@ export function currentMonth(): string {
 
 /** Whole euros without decimals when they are round: "810 / 1 080 €" as in the design. */
 export function euroShort(cents: number): string {
-  return cents % 100 === 0 ? `${(cents / 100).toLocaleString('bg-BG')} €` : euro(cents);
+  return cents % 100 === 0 ? `${(cents / 100).toLocaleString(locale)} €` : euro(cents);
 }
 
 export function percent(part: number, whole: number): number {
   return whole ? Math.round((part / whole) * 100) : 0;
 }
+
+// ── „Общо правило“: one way of splitting for many categories (ЗУЕС чл. 51, ал. 9) ──
+
+export type SplitBasis = Exclude<FeeBasis, 'CUSTOM'>;
+
+export interface BasisChange {
+  category: FeeCategory;
+  oldBasis: FeeBasis;
+  oldAmountCents: number;
+  newAmountCents: number;
+  starts: string;
+  units: { unit: string; amountCents: number }[];
+}
+
+export const changeBasis = (
+  condominiumId: string,
+  body: { basis: SplitBasis; categories: FeeCategory[]; decision: string; apply: boolean },
+) =>
+  api<{ changes: BasisChange[]; applied: boolean }>(
+    'POST',
+    `/condominiums/${condominiumId}/fee-rules/basis`,
+    body,
+  );

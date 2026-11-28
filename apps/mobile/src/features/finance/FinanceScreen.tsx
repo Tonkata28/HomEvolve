@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banknote, ChevronRight, Minus, Plus, ReceiptText } from 'lucide-react';
+import { Banknote, ChevronDown, ChevronRight, Minus, Plus, ReceiptText } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BottomNav } from '../../components/BottomNav';
@@ -8,12 +8,13 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import { AwaitingCard } from './ExpenseScreens';
 import {
   currentMonth,
   dayMonth,
+  daysLate,
   euro,
   euroShort,
   fetchManagement,
@@ -22,9 +23,13 @@ import {
   generateMonth,
   ManagementFinance,
   monthName,
+  PaymentRow,
+  remindedToday,
+  remindUnit,
   percent,
   UnitFinance,
 } from './finance-api';
+import { FeeChart } from './FeeChart';
 
 /**
  * The "Финанси" tab of a building (Figma 706:2408 personal, 740:1204 management).
@@ -108,6 +113,11 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
       />
       {finance.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
       {finance.isError && <FormMessage kind="error">{errorMessage(finance.error)}</FormMessage>}
+      {/* With one apartment there are no chips, so its label says which one this is: a manager
+          of entrance Б who lives in entrance А must see that these are entrance А's fees. */}
+      {units.length === 1 && unit && (
+        <p className="type-caption-strong mb-3 text-text-muted">{unit.unitLabel}</p>
+      )}
       {units.length > 1 && (
         <div className="mb-3 flex flex-wrap gap-2">
           {units.map((u) => (
@@ -128,32 +138,81 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
           {paidCents ? (
             <FormMessage kind="success">{t.finance.paidNow(euro(paidCents))}</FormMessage>
           ) : null}
+          {unit.history.some((m) => m.chargedCents > 0) && (
+            <FeeChart history={unit.history} unitLabel={unit.unitLabel} />
+          )}
           <DueCard buildingId={buildingId} unit={unit} />
-          {unit.collection.totalUnits > 0 && (
+          {unit.collection.totalUnits > 0 && unit.months.length > 0 && (
             <CollectionCard paid={unit.collection.paidUnits} total={unit.collection.totalUnits} />
           )}
-          <section className="flex items-center gap-3.5 rounded-xl bg-surface p-4">
-            <span
-              className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
-              aria-hidden="true"
-            >
-              <ReceiptText size={22} strokeWidth={1.7} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="type-body-strong block text-text">{t.finance.payments}</span>
-              <span className="type-caption block text-text-muted">
-                {unit.lastPayment
-                  ? t.finance.lastPayment(
-                      euro(unit.lastPayment.amountCents),
-                      dayMonth(unit.lastPayment.confirmedAt.slice(0, 10)),
-                    )
-                  : t.finance.noPayments}
-              </span>
-            </span>
-          </section>
+          <PaymentsCard unit={unit} />
         </div>
       )}
     </>
+  );
+}
+
+/** „Плащания и разписки“: folded to the last payment; opens to the list (card and cash). */
+function PaymentsCard({ unit }: { unit: UnitFinance }) {
+  const [open, setOpen] = useState(false);
+  const rows = unit.payments ?? [];
+  const summary = unit.lastPayment
+    ? t.finance.lastPayment(
+        euro(unit.lastPayment.amountCents),
+        dayMonth(unit.lastPayment.confirmedAt.slice(0, 10)),
+      )
+    : t.finance.noPayments;
+  return (
+    <section className="rounded-xl bg-surface">
+      <button
+        type="button"
+        aria-expanded={open}
+        disabled={rows.length === 0}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-3.5 p-4 text-left"
+      >
+        <span
+          className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
+          aria-hidden="true"
+        >
+          <ReceiptText size={22} strokeWidth={1.7} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="type-body-strong block text-text">{t.finance.payments}</span>
+          <span className="type-caption block text-text-muted">{summary}</span>
+        </span>
+        {rows.length > 0 && (
+          <ChevronDown
+            size={20}
+            aria-hidden="true"
+            className={`shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        )}
+      </button>
+      {open && (
+        <ul className="border-t border-border px-4 pb-2">
+          {rows.map((row) => (
+            <PaymentLine key={row.id} row={row} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PaymentLine({ row }: { row: PaymentRow }) {
+  const months = row.periods.map((p) => monthName(p)).join(', ');
+  return (
+    <li className="flex items-start justify-between gap-3 border-b border-border py-3 last:border-b-0">
+      <span className="min-w-0">
+        <span className="type-body block text-text">{dayMonth(row.confirmedAt.slice(0, 10))}</span>
+        <span className="type-caption block text-text-muted">
+          {row.method === 'CASH' ? t.finance.paidInCash : t.finance.paidByCard}
+          {months && ` · ${t.finance.paymentFor(months)}`}
+        </span>
+      </span>
+      <span className="type-body-strong shrink-0 text-text">{euro(row.amountCents)}</span>
+    </li>
   );
 }
 
@@ -162,13 +221,19 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
   const navigate = useNavigate();
   const thisMonth = currentMonth();
   const current = unit.months.find((m) => m.period === thisMonth);
+  // As in the design, the breakdown is folded away under „Виж разбивката“.
+  const [open, setOpen] = useState(false);
   const others = unit.months.filter((m) => m.period !== thisMonth && m.dueCents > 0);
+  // Months come newest first; the lateness that matters is the oldest unpaid due date.
+  const oldestOverdue = unit.months.filter((m) => m.overdue && m.dueCents > 0).at(-1);
 
   if (unit.months.length === 0) {
     return (
       <section className="rounded-xl bg-surface p-4">
         <h2 className="type-title-2 text-text">{t.finance.noCharges}</h2>
-        <p className="type-body mt-2 text-text-muted">{t.finance.noChargesHint}</p>
+        <p className="type-body mt-2 text-text-muted">
+          {t.finance.noChargesHintFor(unit.unitLabel)}
+        </p>
       </section>
     );
   }
@@ -203,40 +268,58 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
           <p className="type-caption text-text-muted">{t.finance.toPay}</p>
           <p className="type-display mt-1 text-text">{euro(unit.dueCents)}</p>
         </div>
-        {unit.overdueMonths > 0 && (
+        {oldestOverdue && (
           <span className="type-caption-strong mt-5 rounded-pill bg-danger-bg px-3 py-1 text-danger">
-            {t.finance.lateMonths(unit.overdueMonths)}
+            {t.finance.lateDays(daysLate(oldestOverdue.dueDate))}
           </span>
         )}
       </div>
-      {current && current.dueCents > 0 && (
-        <>
-          <p className="type-caption-strong mt-4 text-action">
+      <div className="mt-4 flex items-center justify-between gap-3">
+        {current && current.dueCents > 0 ? (
+          <p className="type-caption-strong text-action">
             {t.finance.monthDue(monthName(current.period, true), dayMonth(current.dueDate))}
           </p>
-          <Items
-            items={current.items
-              .filter((item) => item.dueCents > 0)
-              .map((item) => ({
-                label: t.finance.categories[item.category],
-                cents: item.dueCents,
-              }))}
-          />
-        </>
-      )}
-      {others.map((month) => (
-        <div
-          key={month.period}
-          className={`type-body-strong mt-3 flex justify-between ${month.overdue ? 'text-danger' : 'text-text'}`}
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="type-caption-strong flex items-center gap-1 text-action"
         >
-          <span>
-            {month.overdue
-              ? t.finance.overdueSince(monthName(month.period))
-              : t.finance.monthDue(monthName(month.period, true), dayMonth(month.dueDate))}
-          </span>
-          <span>{euro(month.dueCents)}</span>
-        </div>
-      ))}
+          {t.finance.breakdown}
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className={`transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
+      {open && current && current.dueCents > 0 && (
+        <Items
+          items={current.items
+            .filter((item) => item.dueCents > 0)
+            .map((item) => ({
+              label: t.finance.categories[item.category],
+              cents: item.dueCents,
+            }))}
+        />
+      )}
+      {open &&
+        others.map((month) => (
+          <div
+            key={month.period}
+            className={`type-body-strong mt-3 flex justify-between ${month.overdue ? 'text-danger' : 'text-text'}`}
+          >
+            <span>
+              {month.overdue
+                ? t.finance.overdueSince(monthName(month.period))
+                : t.finance.monthDue(monthName(month.period, true), dayMonth(month.dueDate))}
+            </span>
+            <span>{euro(month.dueCents)}</span>
+          </div>
+        ))}
       <Button
         className="mt-5"
         onClick={() => navigate(`/buildings/${buildingId}/finance/pay?unit=${unit.unitId}`)}
@@ -489,6 +572,13 @@ function CashCard({ to, balance, awaiting }: { to: string; balance: number; awai
 
 export function UnpaidRow({ unit }: { unit: ManagementFinance['unpaid'][number] }) {
   const late = unit.months.length;
+  const { buildingId = '' } = useParams();
+  const queryClient = useQueryClient();
+  const remind = useMutation({
+    mutationFn: () => remindUnit(unit.unitId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: financeKey(buildingId) }),
+  });
+  const reminded = remind.isSuccess || remindedToday(unit.lastRemindedAt);
   return (
     <li className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
       <span className="type-body-strong flex size-10 shrink-0 items-center justify-center rounded-pill bg-action-soft text-action">
@@ -507,6 +597,17 @@ export function UnpaidRow({ unit }: { unit: ManagementFinance['unpaid'][number] 
         >
           {t.finance.months(late)}
         </span>
+        <button
+          type="button"
+          disabled={reminded || remind.isPending}
+          onClick={() => remind.mutate()}
+          className="type-caption-strong min-h-8 text-action disabled:text-text-muted"
+        >
+          {reminded ? t.finance.reminded : t.finance.remind}
+        </button>
+        {remind.isError && (
+          <span className="type-micro text-danger">{errorMessage(remind.error)}</span>
+        )}
       </span>
     </li>
   );

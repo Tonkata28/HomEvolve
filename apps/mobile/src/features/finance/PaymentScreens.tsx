@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import {
   dayMonth,
@@ -98,6 +98,11 @@ export function PayScreen() {
             </div>
           )}
           {pay.isError && <FormMessage kind="error">{errorMessage(pay.error)}</FormMessage>}
+          {finance.data?.testPayments && (
+            <div className="rounded-lg bg-warning-bg px-4 py-3 text-warning">
+              <p className="type-caption-strong">{t.finance.testTitle}</p>
+            </div>
+          )}
           <p className="type-caption px-1 text-text-muted">{t.finance.providerNote}</p>
         </div>
       </main>

@@ -9,7 +9,7 @@ import { PhotoBand } from '../../components/PhotoBand';
 import { TextField } from '../../components/TextField';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { shareOrCopy } from '../buildings/create/create-api';
 import {
   BookEntry,
@@ -26,8 +26,10 @@ import {
   uploadDocument,
 } from './cash-api';
 import { CATEGORIES, dayMonth, euro, FeeCategory, financeKey, parseEuro } from './finance-api';
+import { CashChecksSection } from './CashChecks';
 import { FinanceLayout, InfoRow } from './FinanceLayout';
 import { ItemizedMonth, WholeMonth } from './PaymentScreens';
+import { PromptSheet } from '../community/ui';
 
 function useIds() {
   const { buildingId = '' } = useParams();
@@ -80,6 +82,7 @@ export function CashBookScreen() {
               </div>
             )}
           </section>
+          <CashChecksSection condominiumId={condominiumId} />
           <div className="flex flex-wrap gap-2" role="group">
             {(['ALL', 'INCOME', 'EXPENSE', 'REVERSAL'] as const).map((value) => (
               <button
@@ -354,7 +357,7 @@ export function ReceiptScreen() {
 
   const number = receiptNumber(receipt.number);
   const date = new Date(receipt.createdAt);
-  const when = `${date.toLocaleDateString('bg-BG')}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
+  const when = `${date.toLocaleDateString(locale)}, ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
   async function share() {
     const result = await shareOrCopy(
       t.cash.shareText(
@@ -449,18 +452,27 @@ export function ReverseButton({
   pending: boolean;
   onReason: (reason: string) => void;
 }) {
+  const [asking, setAsking] = useState(false);
   return (
-    <button
-      type="button"
-      disabled={pending}
-      onClick={() => {
-        const reason = window.prompt(t.cash.reversePrompt)?.trim();
-        if (reason && reason.length >= 3) onReason(reason);
-      }}
-      className="type-link mx-auto py-2 text-danger disabled:opacity-60"
-    >
-      {t.cash.reverse}
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => setAsking(true)}
+        className="type-link mx-auto py-2 text-danger disabled:opacity-60"
+      >
+        {t.cash.reverse}
+      </button>
+      {asking && (
+        <PromptSheet
+          title={t.cash.reversePrompt}
+          confirm={t.cash.reverse}
+          minLength={3}
+          onSubmit={onReason}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BellRing,
   Bell,
   Building2,
   CalendarDays,
@@ -13,13 +14,14 @@ import {
   UserPlus,
   Wallet,
   Wrench,
+  BookUser,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { receiptNumber } from '../finance/cash-api';
 import { euro } from '../finance/finance-api';
 import { BackButton } from '../home/HelpScreen';
@@ -131,6 +133,8 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   CASH_RECEIPT: Wallet,
   PAYMENT: CheckCircle2,
   BUILDING_DELETED: Building2,
+  HOUSE_BOOK_DUE: BookUser,
+  FEE_REMINDER: BellRing,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -242,6 +246,24 @@ function describe(item: AppNotification): { title: string; detail: string | null
         title: n.buildingDeleted(text('buildingName')),
         detail: n.buildingDeletedBy(text('by')),
       };
+    case 'HOUSE_BOOK_DUE':
+      return {
+        title: n.houseBookDue,
+        detail: n.houseBookDueDetail(
+          text('unit'),
+          text('entrance'),
+          new Date(text('due')).toLocaleDateString(locale),
+        ),
+      };
+    case 'FEE_REMINDER':
+      return {
+        title: n.feeReminder,
+        detail: n.feeReminderDetail(
+          text('unitLabel'),
+          euro(Number(p.dueCents)),
+          text('managerName'),
+        ),
+      };
     default:
       return { title: t.notifications.title, detail: null };
   }
@@ -272,6 +294,10 @@ function target(item: AppNotification): string {
       return `${building}/finance`;
     case 'BUILDING_DELETED':
       return '/home';
+    case 'HOUSE_BOOK_DUE':
+      return `${building}/building/units/${String(item.params.unitId)}/dossier`;
+    case 'FEE_REMINDER':
+      return `${building}/finance`;
     default:
       return building;
   }
@@ -291,21 +317,21 @@ function isToday(iso: string): boolean {
 }
 
 function dateOf(iso: string): string {
-  return parse(iso).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+  return parse(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 }
 
 function dateTimeOf(iso: string): string {
   const date = parse(iso);
-  return `${date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' })}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${date.toLocaleDateString(locale, { day: 'numeric', month: 'long' })}, ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function when(iso: string): string {
   const date = parse(iso);
-  if (isToday(iso)) return date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+  if (isToday(iso)) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return t.notifications.yesterday;
-  return date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 }
 
 /** The bell at the top of a building's screens, with a dot while something is unread. */

@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
   Building2,
   Check,
   ChevronLeft,
@@ -12,18 +13,26 @@ import {
   KeyRound,
   LucideIcon,
   Search,
+  Share2,
+  ShieldCheck,
   Users,
   Wrench,
+  BookUser,
+  Camera,
+  Download,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BottomNav } from '../../components/BottomNav';
+import { BuildingPhoto } from '../../components/BuildingPhoto';
+import { PhotoPicker } from '../../components/PhotoPicker';
+import { setBuildingPhoto } from '../../lib/photos';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { joinLink } from '../../config';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { accessKey, fetchAccess } from '../access/access-api';
 import { ContactSheet } from '../community/ContactsScreens';
 import { Contact, fetchContacts } from '../community/chat-api';
@@ -31,12 +40,17 @@ import { fetchLibrary, libraryKey } from '../documents/documents-api';
 import { shareOrCopy } from '../buildings/create/create-api';
 import { ManagementView } from '../home/BuildingHomeScreen';
 import { fetchHome, fetchIncoming, homeKey, incomingKey } from '../home/home-api';
+import { BookChips, UnitBookSection } from './UnitBook';
+import { openPdf } from '../community/meetings-api';
 import {
   buildingKey,
   fetchAbout,
   fetchMyUnits,
   fetchRegister,
+  About,
+  areaText,
   fetchUnit,
+  idealPartsText,
   initials,
   UnitPerson,
 } from './building-api';
@@ -63,7 +77,10 @@ export function BuildingScreen() {
       {home.data && hasPersonal && hasManagement && <ViewTabs value={current} onChange={setTab} />}
       {home.data &&
         (current === 'personal' ? (
-          <PersonalBuilding buildingId={buildingId} buildingName={home.data.building.name} />
+          <>
+            <PersonalBuilding buildingId={buildingId} buildingName={home.data.building.name} />
+            {!hasManagement && <ControllerRegisters buildingId={buildingId} />}
+          </>
         ) : (
           <>
             <h1 className="type-title-2 mt-5 text-action">{t.building.manageTitle}</h1>
@@ -111,23 +128,30 @@ function PersonalBuilding({
           <li key={unit.id}>
             <Link
               to={`/buildings/${buildingId}/building/units/${unit.id}`}
-              className="flex items-center gap-3.5 rounded-xl bg-surface p-4"
+              className="flex flex-col gap-3 rounded-xl bg-surface p-4"
             >
-              <IconTile icon={Home} />
-              <div className="min-w-0 flex-1">
-                <p className="type-title-3 text-text">{t.building.apartment(unit.number)}</p>
-                <p className="type-caption text-text-muted">
-                  {t.building.entranceFloor(unit.entrance, unit.floor)} ·{' '}
-                  {t.building.relation[unit.relation]}
-                </p>
-              </div>
-              <Chip tone="success">{t.building.confirmed}</Chip>
-              <ChevronRight
-                size={20}
-                strokeWidth={2}
-                className="shrink-0 text-action"
-                aria-hidden="true"
-              />
+              <span className="flex items-center gap-3.5">
+                <IconTile icon={Home} />
+                <span className="min-w-0 flex-1">
+                  <span className="type-title-3 block text-text">
+                    {unit.purpose && unit.purpose !== 'APARTMENT'
+                      ? `${t.building.purpose[unit.purpose]} ${unit.number}`
+                      : t.building.apartment(unit.number)}
+                  </span>
+                  <span className="type-caption block text-text-muted">
+                    {t.building.entranceFloor(unit.entrance, unit.floor)} ·{' '}
+                    {t.building.relation[unit.relation]}
+                  </span>
+                </span>
+                <Chip tone="success">{t.building.confirmed}</Chip>
+                <ChevronRight
+                  size={20}
+                  strokeWidth={2}
+                  className="shrink-0 text-action"
+                  aria-hidden="true"
+                />
+              </span>
+              <BookChips areaM2={unit.areaM2} idealParts={unit.idealParts} />
             </Link>
           </li>
         ))}
@@ -177,6 +201,64 @@ function PersonalBuilding({
   );
 }
 
+/**
+ * The controller is not a manager but may read the register and the history (ЗУЕС чл. 7, ал. 4 и
+ * чл. 24, ал. 4). The server answers only for a controller; for everyone else nothing is shown.
+ */
+function ControllerRegisters({ buildingId }: { buildingId: string }) {
+  const register = useQuery({
+    queryKey: [...buildingKey(buildingId), 'register'],
+    queryFn: () => fetchRegister(buildingId),
+    retry: false,
+  });
+  if (!register.data) return null;
+  return (
+    <>
+      <h2 className="type-title-3 mt-5 mb-2 text-text">{t.building.controllerTitle}</h2>
+      <List>
+        <Row
+          to={`/buildings/${buildingId}/building/register`}
+          icon={Building2}
+          title={t.building.register}
+          text={t.building.registerText(register.data.units.length)}
+        />
+        <Row
+          to={`/buildings/${buildingId}/building/history`}
+          icon={Clock}
+          title={t.building.history}
+          text={t.building.historyText}
+        />
+        <HouseBookRow buildingId={buildingId} />
+      </List>
+    </>
+  );
+}
+
+/** „Домова книга (PDF)“: the current state of the house book, made on request (ЗУЕС чл. 7). */
+function HouseBookRow({ buildingId }: { buildingId: string }) {
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          openPdf(`/buildings/${buildingId}/house-book.pdf`).catch(setError);
+        }}
+        className="flex w-full items-center gap-3.5 py-3 text-left"
+      >
+        <IconTile icon={FileText} />
+        <div className="min-w-0 flex-1">
+          <p className="type-body-strong text-text">{t.building.houseBook}</p>
+          <p className="type-caption truncate text-text-muted">{t.building.houseBookText}</p>
+        </div>
+        <Download size={20} strokeWidth={2} className="shrink-0 text-action" aria-hidden="true" />
+      </button>
+      {error != null && <FormMessage kind="error">{errorMessage(error)}</FormMessage>}
+    </li>
+  );
+}
+
 function Registers({ buildingId }: { buildingId: string }) {
   const register = useQuery({
     queryKey: [...buildingKey(buildingId), 'register'],
@@ -211,11 +293,18 @@ function Registers({ buildingId }: { buildingId: string }) {
           text={t.building.entrancesAndManagersText}
         />
         <Row
+          to={`/buildings/${buildingId}/building/about`}
+          icon={Camera}
+          title={t.building.buildingPhoto}
+          text={t.building.buildingPhotoText}
+        />
+        <Row
           to={`/buildings/${buildingId}/building/history`}
           icon={Clock}
           title={t.building.history}
           text={t.building.historyText}
         />
+        <HouseBookRow buildingId={buildingId} />
       </List>
     </>
   );
@@ -224,6 +313,7 @@ function Registers({ buildingId }: { buildingId: string }) {
 /** One apartment (693:1439). Its owners and residents, and the manager, may open it. */
 export function UnitScreen() {
   const { buildingId = '', unitId = '' } = useParams();
+  const queryClient = useQueryClient();
   const unit = useQuery({ queryKey: ['unit', unitId], queryFn: () => fetchUnit(unitId) });
   const access = useQuery({
     queryKey: accessKey(buildingId),
@@ -231,7 +321,28 @@ export function UnitScreen() {
   });
   const data = unit.data;
   const canOpen = access.data?.entrances.some((e) => e.entrance === data?.entrance);
-  const occupants = (data?.household.length ?? 0) + (data?.tenants.length ?? 0);
+  // Everyone who lives in the unit: owners who live there too, the household and tenants.
+  const living = data
+    ? data.owners.filter((p) => p.livesHere).length + data.household.length + data.tenants.length
+    : 0;
+  const noOwner = data ? data.owners.length === 0 : false;
+  const withoutProfile = data?.owners.filter((p) => !p.hasAccount) ?? [];
+  const confirmed = data ? !noOwner && withoutProfile.length === 0 : false;
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function inviteOwner() {
+    if (!data?.joinCode) return;
+    const home = queryClient.getQueryData<{ building: { name: string } }>(homeKey(buildingId));
+    const result = await shareOrCopy(
+      t.building.inviteOwnerText(
+        home?.building.name ?? '',
+        data.entrance,
+        data.number,
+        joinLink(data.joinCode),
+      ),
+    );
+    if (result === 'copied') setNotice(t.building.copied);
+  }
 
   return (
     <Section buildingId={buildingId}>
@@ -251,13 +362,18 @@ export function UnitScreen() {
                 </p>
                 <p className="type-caption text-text-muted">{t.building.unitNumber(data.number)}</p>
               </div>
-              <span
-                className="flex size-7 items-center justify-center rounded-pill bg-success-bg text-success"
-                aria-label={t.building.confirmed}
-              >
-                <Check size={16} strokeWidth={2.2} aria-hidden="true" />
-              </span>
+              {confirmed ? (
+                <span
+                  className="flex size-7 items-center justify-center rounded-pill bg-success-bg text-success"
+                  aria-label={t.building.confirmed}
+                >
+                  <Check size={16} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+              ) : (
+                <Chip tone="warning">{noOwner ? t.building.toCheck : t.building.noProfile}</Chip>
+              )}
             </div>
+            <UnitBookSection unit={data} />
             {data.owners.length > 0 && (
               <p className="type-caption mt-4 flex items-center gap-2 border-t border-border pt-3 text-text-muted">
                 <Users size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -267,12 +383,42 @@ export function UnitScreen() {
               </p>
             )}
           </section>
+          {/* The one thing the manager can do for such a unit: invite its owner. The owner joins
+              with the code, the request comes back to the manager, who checks it against the
+              house book and approves (BLD03). */}
+          {data.canManage && !confirmed && data.joinCode && (
+            <section className="mt-3 rounded-xl bg-warning-bg p-4">
+              <p className="type-body-strong text-text">
+                {noOwner
+                  ? t.building.noOwnerTitle
+                  : t.building.withoutProfileTitle(withoutProfile.map((p) => p.name).join(', '))}
+              </p>
+              <p className="type-caption mt-1 text-text-muted">
+                {noOwner ? t.building.noOwnerText : t.building.withoutProfileText}
+              </p>
+              <button
+                type="button"
+                onClick={() => void inviteOwner()}
+                className="type-caption-strong mt-3 inline-flex h-10 items-center gap-2 rounded-pill bg-action px-4 text-action-text"
+              >
+                <Share2 size={16} aria-hidden="true" />
+                {t.building.inviteOwner}
+              </button>
+              {notice && <p className="type-caption mt-2 text-success">{notice}</p>}
+            </section>
+          )}
           <List className="mt-3">
             <Row
               to={`/buildings/${buildingId}/building/units/${unitId}/people`}
               icon={Users}
               title={t.building.people}
-              text={t.building.peopleText(data.owners.length, occupants)}
+              text={t.building.peopleText(data.owners.length, living)}
+            />
+            <Row
+              to={`/buildings/${buildingId}/building/units/${unitId}/dossier`}
+              icon={BookUser}
+              title={t.dossier.rowTitle}
+              text={t.dossier.rowText}
             />
             {canOpen && (
               <Row
@@ -332,7 +478,7 @@ export function UnitPeopleScreen() {
           <People
             title={t.building.tenants}
             people={data.tenants}
-            line={(p) => t.building.tenantSince(new Date(p.since).toLocaleDateString('bg-BG'))}
+            line={(p) => t.building.tenantSince(new Date(p.since).toLocaleDateString(locale))}
           />
           {data.isOwner && data.joinCode && (
             <div className="mt-5">
@@ -394,7 +540,10 @@ function People({
   );
 }
 
-/** "За сградата" (693:1545): numbers, the manager's contact, rules, support and the entrances. */
+/**
+ * "За сградата" (Figma 431:2360): the building with its numbers as pills, the manager's contact,
+ * two tiles (Структура, Правила) and the support contacts.
+ */
 export function AboutScreen() {
   const { buildingId = '' } = useParams();
   const about = useQuery({
@@ -413,25 +562,27 @@ export function AboutScreen() {
       {about.isError && <FormMessage kind="error">{errorMessage(about.error)}</FormMessage>}
       {data && (
         <>
-          <section className="mt-3 rounded-xl bg-surface p-4">
-            <p className="type-title-3 text-text">{data.name}</p>
-            <p className="type-caption text-text-muted">
-              {data.address} · {data.city}
-            </p>
-            <dl className="mt-4 grid grid-cols-3 text-center">
-              <Stat value={data.entranceCount} label={t.building.entrances} />
-              <Stat value={data.floorCount} label={t.building.floors} />
-              <Stat value={data.unitCount} label={t.building.units} />
-            </dl>
-          </section>
-          <List className="mt-3">
-            <ManagerRows buildingId={buildingId} managers={data.managers} />
-            <Row
+          <BuildingCard data={data} buildingId={buildingId} />
+          {data.managers.length > 0 && (
+            <List className="mt-3">
+              <ManagerRows buildingId={buildingId} managers={data.managers} />
+            </List>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Tile
+              to={`/buildings/${buildingId}/building/structure`}
+              icon={Building2}
+              title={t.building.structure}
+              text={t.building.structureText}
+            />
+            <Tile
               to={`/buildings/${buildingId}/documents/shelf/RULES`}
               icon={FileText}
               title={t.building.rules}
               text={t.building.rulesText(rules)}
             />
+          </div>
+          <List className="mt-3">
             <Row
               to={`/buildings/${buildingId}/building/support`}
               icon={Wrench}
@@ -439,22 +590,138 @@ export function AboutScreen() {
               text={t.building.supportText}
             />
           </List>
-          <h2 className="type-title-3 mt-5 mb-2 text-text">{t.building.structure}</h2>
-          <List>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** The building's card: icon, name, address and the numbers as three pills. */
+export function BuildingCard({ data, buildingId }: { data: About; buildingId?: string }) {
+  const queryClient = useQueryClient();
+  return (
+    <section className="mt-3 rounded-xl bg-surface p-4">
+      <div className="flex items-start gap-3.5">
+        {data.canManage && buildingId ? (
+          // The manager taps the picture itself to change it.
+          <PhotoPicker
+            hasPhoto={Boolean(data.photoUrl)}
+            preview={<BuildingPhoto url={data.photoUrl} size={56} />}
+            onSave={async (imageId) => {
+              await setBuildingPhoto(buildingId, imageId);
+              await queryClient.invalidateQueries();
+            }}
+          />
+        ) : (
+          <BuildingPhoto url={data.photoUrl} size={56} />
+        )}
+        <div className="min-w-0">
+          <p className="type-title-3 text-text">{data.name}</p>
+          <p className="type-caption text-text-muted">
+            {data.address}
+            <br />
+            {data.city}
+          </p>
+          {/* The manager sets the building's photo; everyone sees it in the list of buildings. */}
+          {data.canManage && buildingId && (
+            <PhotoPicker
+              hasPhoto={Boolean(data.photoUrl)}
+              onSave={async (imageId) => {
+                await setBuildingPhoto(buildingId, imageId);
+                await queryClient.invalidateQueries();
+              }}
+            />
+          )}
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {[
+          t.building.entrancesCount(data.entranceCount),
+          t.building.floorsCount(data.floorCount),
+          t.building.unitsCount(data.unitCount),
+        ].map((text) => (
+          <span
+            key={text}
+            className="type-caption-strong rounded-pill bg-action-soft py-1.5 text-center text-action"
+          >
+            {text}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** A square tile with an icon, an arrow, a title and one line (Figma 439:7269). */
+function Tile({
+  to,
+  icon: Icon,
+  title,
+  text,
+}: {
+  to: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+}) {
+  return (
+    <Link to={to} className="flex min-h-[94px] flex-col rounded-[20px] bg-surface p-3">
+      <span className="flex items-start justify-between">
+        <span className="flex size-8 items-center justify-center rounded-[11px] bg-action-soft text-action">
+          <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
+        </span>
+        <ArrowRight size={17} strokeWidth={1.7} className="mt-1 text-action" aria-hidden="true" />
+      </span>
+      <span className="mt-1.5 text-[16px] leading-5 font-semibold text-action">{title}</span>
+      <span className="text-[11px] leading-[14px] text-text-muted">{text}</span>
+    </Link>
+  );
+}
+
+/** "Структура на сградата" (Figma 643:2239): the building, then one tile per entrance. */
+export function StructureScreen() {
+  const { buildingId = '' } = useParams();
+  const about = useQuery({
+    queryKey: [...buildingKey(buildingId), 'about'],
+    queryFn: () => fetchAbout(buildingId),
+  });
+  const data = about.data;
+  return (
+    <Section buildingId={buildingId}>
+      <BackTitle to={`/buildings/${buildingId}/building/about`} title={t.building.structureTitle} />
+      {about.isError && <FormMessage kind="error">{errorMessage(about.error)}</FormMessage>}
+      {data && (
+        <>
+          <BuildingCard data={data} />
+          <div className="mt-3 grid grid-cols-2 gap-3">
             {data.entrances.map((entrance) => (
-              <li key={entrance.name} className="flex items-center gap-3.5 py-3">
-                <IconTile icon={DoorOpen} />
-                <div>
-                  <p className="type-body-strong text-text">
-                    {t.building.entranceRow(entrance.name)}
-                  </p>
-                  <p className="type-caption text-text-muted">
-                    {t.building.entranceText(entrance.units, entrance.floors)}
-                  </p>
-                </div>
-              </li>
+              <section key={entrance.name} className="flex flex-col rounded-[20px] bg-surface p-3">
+                <span className="flex size-8 items-center justify-center rounded-[11px] bg-action-soft text-action">
+                  <DoorOpen size={20} strokeWidth={1.7} aria-hidden="true" />
+                </span>
+                <span className="mt-2 text-[16px] leading-5 font-semibold text-action">
+                  {t.building.entranceRow(entrance.name)}
+                </span>
+                <span className="text-[11px] leading-[14px] text-text-muted">
+                  {t.building.entranceText(entrance.units, entrance.floors)}
+                </span>
+                {(entrance.areaM2 ?? 0) > 0 && (
+                  <span className="text-[11px] leading-[14px] text-text-muted">
+                    {t.building.entranceArea(areaText(entrance.areaM2))}
+                  </span>
+                )}
+                {(entrance.idealParts ?? 0) > 0 && (
+                  <span className="text-[11px] leading-[14px] text-text-muted">
+                    {t.building.idealParts(idealPartsText(entrance.idealParts))}
+                  </span>
+                )}
+              </section>
             ))}
-          </List>
+          </div>
+          <p className="type-caption mt-4 flex items-start gap-2.5 rounded-xl bg-action-soft p-4 text-text-muted">
+            <ShieldCheck size={18} className="mt-px shrink-0 text-action" aria-hidden="true" />
+            {t.building.structureNote}
+          </p>
         </>
       )}
     </Section>
@@ -528,16 +795,7 @@ export function ManagerRows({
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="flex flex-col-reverse">
-      <dt className="type-caption text-text-muted">{label}</dt>
-      <dd className="type-title-2 text-action">{value}</dd>
-    </div>
-  );
-}
-
-type Filter = 'all' | 'check' | `entrance:${string}`;
+type Filter = 'all' | 'check' | 'unconfirmed' | `entrance:${string}`;
 
 /** "Регистър на обектите" (693:1651), for the manager: search, entrance and "to check" filters. */
 export function UnitRegisterScreen() {
@@ -547,13 +805,18 @@ export function UnitRegisterScreen() {
     queryFn: () => fetchRegister(buildingId),
   });
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  // „Непотвърдени“ on the start screen opens the register already filtered (?filter=unconfirmed).
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(
+    params.get('filter') === 'unconfirmed' ? 'unconfirmed' : 'all',
+  );
   const units = useMemo(() => register.data?.units ?? [], [register.data]);
   const entrances = [...new Set(units.map((u) => u.entrance))];
   const shown = useMemo(() => {
     const words = query.trim().toLocaleLowerCase('bg-BG');
     return units.filter((unit) => {
       if (filter === 'check' && !unit.needsCheck) return false;
+      if (filter === 'unconfirmed' && unit.confirmedOwners >= unit.owners.length) return false;
       if (filter.startsWith('entrance:') && unit.entrance !== filter.slice(9)) return false;
       if (!words) return true;
       const haystack = [unit.number, String(unit.floor), ...unit.owners]
@@ -568,12 +831,23 @@ export function UnitRegisterScreen() {
       ? entrances.map((e): [Filter, string] => [`entrance:${e}`, t.building.entranceRow(e)])
       : []),
     ['check', t.building.toCheck],
+    ['unconfirmed', t.building.unconfirmedFilter],
   ];
 
   return (
     <Section buildingId={buildingId}>
       <BackTitle to={`/buildings/${buildingId}/building`} title={t.building.register} />
       {register.isError && <FormMessage kind="error">{errorMessage(register.error)}</FormMessage>}
+      {Object.entries(register.data?.idealPartsTotals ?? {})
+        .filter(([, total]) => Math.abs(total - 100) > 0.01)
+        .map(([label, total]) => (
+          <p key={label} className="type-caption mt-3 rounded-xl bg-warning-bg p-3 text-warning">
+            <span className="type-caption-strong block">
+              {t.building.idealTotal(label, idealPartsText(total))}
+            </span>
+            {t.building.idealTotalHint}
+          </p>
+        ))}
       <label className="mt-3 flex h-12 items-center gap-3 rounded-pill bg-surface px-4">
         <Search size={20} strokeWidth={1.8} className="text-text-muted" aria-hidden="true" />
         <input
@@ -616,6 +890,7 @@ export function UnitRegisterScreen() {
                   <p className="type-body-strong text-text">{t.building.apartment(unit.number)}</p>
                   <p className="type-caption text-text-muted">
                     {t.building.entranceFloor(unit.entrance, unit.floor)}
+                    {unit.idealParts != null && ` · ${idealPartsText(unit.idealParts)}`}
                   </p>
                   <p className="type-caption truncate text-text-muted">
                     {unit.owners.length

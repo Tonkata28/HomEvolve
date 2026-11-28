@@ -1,4 +1,4 @@
-import { t } from '../strings/bg';
+import { t } from '../strings';
 import { ApiRequestError } from './api-client';
 
 /** Turns any thrown value into a sentence the person can act on. */

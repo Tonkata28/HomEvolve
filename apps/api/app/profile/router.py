@@ -15,6 +15,7 @@ from app.profile.schemas import (
     ChangeIn,
     ConfirmIn,
     ConfirmOut,
+    LanguageIn,
     PasswordIn,
     PhoneIn,
     Preferences,
@@ -33,6 +34,11 @@ SENSITIVE = [Depends(sensitive_limit)]
 @router.get("")
 def profile(user: CurrentUser, db: Db) -> ProfileOut:
     return service.get_profile(db, user)
+
+
+@router.put("/language", status_code=204)
+def set_language(body: LanguageIn, user: CurrentUser, db: Db) -> None:
+    service.set_language(db, user, body.language)
 
 
 @router.put("/phone", status_code=204, dependencies=SENSITIVE)

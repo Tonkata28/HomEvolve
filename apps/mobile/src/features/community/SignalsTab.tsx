@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { attachmentUrl, fetchContactFilters, uploadAttachment } from './chat-api';
 import {
   addIssueNote,
@@ -21,6 +21,7 @@ import {
   setIssueStatus,
 } from './community-api';
 import { ChatSubLayout } from './ContactsScreens';
+import { PromptSheet } from './ui';
 
 const DOT: Record<Issue['status'], string> = {
   NEW: 'bg-success',
@@ -80,6 +81,7 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [withdraw, setWithdraw] = useState(false);
+  const [asking, setAsking] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: communityKey(buildingId) });
   const confirm = useMutation({
     mutationFn: () => confirmIssue(issue.id, !issue.confirmedByMe),
@@ -112,8 +114,12 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
       >
         <span className="min-w-0 flex-1">
           <span className="type-title-3 block text-text">{issue.title}</span>
-          <span className="type-caption mt-0.5 flex flex-wrap items-center gap-x-1.5 text-text-muted">
-            <span className={`size-2 rounded-pill ${DOT[issue.status]}`} aria-hidden="true" />
+          {/* The dot is part of the line's text, so it stays with the first word when it wraps. */}
+          <span className="type-caption mt-0.5 block text-text-muted">
+            <span
+              className={`mr-1.5 inline-block size-2 rounded-pill align-middle ${DOT[issue.status]}`}
+              aria-hidden="true"
+            />
             {t.signals.status[issue.status]}
             {where && ` · ${where}`} · {ago(issue.updatedAt)}
           </span>
@@ -144,7 +150,7 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="type-caption flex items-center gap-1.5 text-text-muted">
               <CalendarDays size={16} aria-hidden="true" />
-              {new Date(issue.createdAt).toLocaleDateString('bg-BG', {
+              {new Date(issue.createdAt).toLocaleDateString(locale, {
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',
@@ -202,10 +208,7 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const text = window.prompt(t.signals.updatePrompt)?.trim();
-                  if (text && text.length >= 2) note.mutate(text);
-                }}
+                onClick={() => setAsking(true)}
                 className="type-caption-strong h-9 rounded-pill bg-action-soft px-3 text-action"
               >
                 {t.signals.addUpdate}
@@ -218,6 +221,15 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
             </div>
           ) : null}
         </div>
+      )}
+      {asking && (
+        <PromptSheet
+          title={t.signals.updatePrompt}
+          placeholder={t.signals.updatePlaceholder}
+          confirm={t.signals.addUpdate}
+          onSubmit={(text) => note.mutate(text)}
+          onClose={() => setAsking(false)}
+        />
       )}
       {withdraw && (
         <WithdrawDialog issue={issue} onClose={() => setWithdraw(false)} onDone={refresh} />

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Button } from '../../components/Button';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { verifyEmail } from './auth-api';
 import { clearPendingRegistration } from './pending-registration';
 
@@ -14,7 +14,9 @@ export function VerifyEmailLinkScreen() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token');
-  const [status, setStatus] = useState<'checking' | 'done' | 'invalid'>(token ? 'checking' : 'invalid');
+  const [status, setStatus] = useState<'checking' | 'done' | 'invalid'>(
+    token ? 'checking' : 'invalid',
+  );
   // The link is single-use; guard against React running the effect twice in development.
   const started = useRef(false);
 

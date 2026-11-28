@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     # Independent master key for deriving per-controller keys. Empty disables device connections.
     device_master_key: SecretStr = SecretStr("")
+    # AI editor for protocols (MEET06). Empty: the button says the editor is not set up.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.6-flash"
 
     @field_validator("device_master_key")
     @classmethod

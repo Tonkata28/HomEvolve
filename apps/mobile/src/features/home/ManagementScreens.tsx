@@ -9,7 +9,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { overviewKey } from '../buildings/buildings-api';
 import { shareOrCopy } from '../buildings/create/create-api';
 import { BackButton, Group } from './HelpScreen';
@@ -33,8 +33,8 @@ function useHome() {
 function managerRole(home: BuildingHome): string {
   const mine = home.management?.entrances.filter((e) => e.managedByMe).map((e) => e.name) ?? [];
   return home.managementMode === 'TOGETHER'
-    ? 'домоуправител'
-    : `домоуправител на Вход ${mine.join(', ')}`;
+    ? t.extra.managerRole
+    : t.extra.managerRoleOf(mine.join(', '));
 }
 
 /** "Управление на сградата" (Figma 724:7787). Rows for modules not built yet are left out. */
@@ -115,7 +115,7 @@ export function ManagementScreen() {
                   label={
                     data.managementMode === 'TOGETHER'
                       ? t.cash.controller
-                      : `${t.cash.controller} · Вход ${e.name}`
+                      : t.extra.controllerOf(t.cash.controller, e.name)
                   }
                 />
               ))}

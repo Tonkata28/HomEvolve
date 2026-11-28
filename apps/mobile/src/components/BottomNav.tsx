@@ -17,7 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { chatKey, fetchConversations } from '../features/community/chat-api';
 import { fetchHome, homeKey } from '../features/home/home-api';
-import { t } from '../strings/bg';
+import { t } from '../strings';
 
 interface MoreItem {
   label: string;

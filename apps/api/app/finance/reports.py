@@ -10,24 +10,27 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.buildings import access
 from app.buildings.models import Condominium, Entrance, Occupancy, Ownership, Person, Unit
+from app.config import get_settings
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import next_month, this_month, units_of
 from app.finance.labels import CATEGORY_NAMES, unit_label
-from app.finance.models import Charge, FeeCategory, FeeRule, Payment
+from app.finance.models import Charge, FeeCategory, FeeRule, Payment, PaymentAllocation
 from app.finance.payments import counted, paid_by_charge
+from app.finance.reminders import last_reminders
 from app.finance.schemas import (
     CategoryTotalOut,
     ChargeOut,
     CollectionOut,
     CondominiumChoiceOut,
     ExpenseTotalOut,
+    FeeMonthOut,
     FundOut,
     HistoryOut,
     LastPaymentOut,
@@ -35,6 +38,7 @@ from app.finance.schemas import (
     MonthOut,
     MonthTotalOut,
     MyFinanceOut,
+    PaymentRowOut,
     ReportOut,
     UnitFinanceOut,
     UnpaidUnitOut,
@@ -74,7 +78,11 @@ def my_finance(db: DbSession, user: User, building_id: uuid.UUID) -> MyFinanceOu
     ).all()
     if not units and not _managed(db, user, building_id):
         raise ApiError(404, ErrorCode.NOT_FOUND, "Building not found")
-    return MyFinanceOut(units=[_unit_finance(db, unit) for unit in units])
+    key = get_settings().stripe_secret_key
+    return MyFinanceOut(
+        units=[_unit_finance(db, unit) for unit in units],
+        test_payments=not key.startswith("sk_live_"),
+    )
 
 
 def management(
@@ -120,7 +128,9 @@ def management(
     )
 
 
-def history(db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID) -> HistoryOut:
+def history(
+    db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID | None
+) -> HistoryOut:
     condominium = _pick(_managed(db, user, building_id), condominium_id)
     charges = db.scalars(select(Charge).where(Charge.condominium_id == condominium.id)).all()
     paid = paid_by_charge(db, [c.id for c in charges])
@@ -138,7 +148,15 @@ def history(db: DbSession, user: User, building_id: uuid.UUID, condominium_id: u
             expense.amount_cents
         )
     months = sorted(by_month, reverse=True)[:HISTORY_MONTHS]
+    on_account = db.scalar(
+        select(func.coalesce(func.sum(Payment.amount_cents), 0))
+        .join(Unit, Unit.id == Payment.unit_id)
+        .join(Entrance, Entrance.id == Unit.entrance_id)
+        .where(Entrance.condominium_id == condominium.id, Payment.provider != "cash", counted())
+    )
     return HistoryOut(
+        cash_cents=cash.cash_balance(db, condominium.id),
+        account_cents=int(on_account),
         funds=[FundOut(fund=name, balance_cents=total) for name, total in funds.items()],
         months=[
             MonthTotalOut(period=m, charged_cents=by_month[m][0], collected_cents=by_month[m][1])
@@ -192,7 +210,7 @@ def report_csv(
     # Semicolons and a BOM: Excel in Bulgarian settings opens it correctly with a double click.
     out.write("﻿")
     writer = csv.writer(out, delimiter=";")
-    writer.writerow(["Апартамент", "Перо", "Начислено", "Платено", "Остатък"])
+    writer.writerow(["Апартамент", "Категория", "Начислено", "Платено", "Остатък"])
     for charge in sorted(charges, key=lambda c: (c.unit.entrance.sort_order, c.unit.sort_order, c.category)):
         collected = min(paid.get(charge.id, 0), charge.amount_cents)
         writer.writerow(
@@ -250,7 +268,57 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
         if last and last.confirmed_at
         else None,
         collection=_collection(db, entrance.condominium_id),
+        payments=_payments(db, unit.id),
+        history=_history(charges),
     )
+
+
+PAYMENT_ROWS = 12  # a year of monthly fees
+
+
+def _payments(db: DbSession, unit_id: uuid.UUID) -> list[PaymentRowOut]:
+    """The unit's confirmed payments, card and cash alike, with the months each one covered."""
+    rows = db.scalars(
+        select(Payment)
+        .where(Payment.unit_id == unit_id, counted(), Payment.confirmed_at.is_not(None))
+        .order_by(Payment.confirmed_at.desc())
+        .limit(PAYMENT_ROWS)
+    ).all()
+    periods: dict[uuid.UUID, set[date]] = defaultdict(set)
+    if rows:
+        for payment_id, period in db.execute(
+            select(PaymentAllocation.payment_id, Charge.period)
+            .join(Charge, Charge.id == PaymentAllocation.charge_id)
+            .where(PaymentAllocation.payment_id.in_([p.id for p in rows]))
+        ):
+            periods[payment_id].add(period)
+    return [
+        PaymentRowOut(
+            id=p.id,
+            amount_cents=p.amount_cents,
+            confirmed_at=p.confirmed_at,
+            method="CASH" if p.provider == "cash" else "CARD",
+            periods=sorted(periods[p.id]),
+        )
+        for p in rows
+    ]
+
+
+HISTORY_MONTHS = 6
+
+
+def _history(charges: list[Charge]) -> list[FeeMonthOut]:
+    """Charged per month over the last six months, oldest first (current month included)."""
+    months = [this_month()]
+    for _ in range(HISTORY_MONTHS - 1):
+        first = months[0]
+        months.insert(
+            0, date(first.year - 1, 12, 1) if first.month == 1 else date(first.year, first.month - 1, 1)
+        )
+    totals: dict[date, int] = defaultdict(int)
+    for charge in charges:
+        totals[charge.period] += charge.amount_cents
+    return [FeeMonthOut(period=m, charged_cents=totals.get(m, 0)) for m in months]
 
 
 def _collection(db: DbSession, condominium_id: uuid.UUID) -> CollectionOut:
@@ -263,6 +331,15 @@ def _collection(db: DbSession, condominium_id: uuid.UUID) -> CollectionOut:
         paid_units=sum(1 for due in due_by_unit.values() if due == 0),
         total_units=len(units_of(db, condominium_id)),
     )
+
+
+def unit_debt(db: DbSession, unit_id: uuid.UUID) -> int:
+    """What a unit still owes after the due dates (the same rule as the unpaid list)."""
+    charges = db.scalars(
+        select(Charge).where(Charge.unit_id == unit_id, Charge.due_date < utcnow().date())
+    ).all()
+    paid = paid_by_charge(db, [c.id for c in charges])
+    return sum(max(c.amount_cents - paid.get(c.id, 0), 0) for c in charges)
 
 
 def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitOut]:
@@ -279,6 +356,7 @@ def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitO
         if due > 0:
             debts[charge.unit_id][charge.period] += due
             units[charge.unit_id] = charge.unit
+    reminded = last_reminders(db, list(debts))
     result = [
         UnpaidUnitOut(
             unit_id=unit_id,
@@ -286,6 +364,7 @@ def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitO
             unit_label=unit_label(units[unit_id], units[unit_id].entrance),
             months=sorted(months),
             due_cents=sum(months.values()),
+            last_reminded_at=reminded.get(unit_id),
         )
         for unit_id, months in debts.items()
     ]

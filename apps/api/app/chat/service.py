@@ -30,6 +30,8 @@ from app.chat.models import (
     UserBlock,
 )
 from app.chat.schemas import (
+    DAILY_ATTACHMENT_BYTES,
+    DAILY_ATTACHMENTS,
     MAX_ATTACHMENT_BYTES,
     MAX_PINNED,
     AttachmentIn,
@@ -211,6 +213,24 @@ def create_group(db: DbSession, user: User, building_id: uuid.UUID, data: GroupI
     return _row(db, user, conv)
 
 
+def set_group_photo(
+    db: DbSession, user: User, conversation_id: uuid.UUID, photo_id: uuid.UUID | None
+) -> ConversationOut:
+    """Any member changes or removes the group's photo: a group has no roles (see create_group)."""
+    conv = _open(db, user, conversation_id)
+    if conv.kind != ConversationKind.GROUP:
+        raise _invalid("photoId", "Снимка се сменя само на група")
+    photo = None
+    if photo_id:
+        photo = db.get(ChatAttachment, photo_id)
+        if photo is None or photo.uploaded_by_id != user.id or photo.kind != AttachmentKind.IMAGE:
+            raise _invalid("photoId", "Снимката не е намерена")
+    conv.photo_id = photo.id if photo else None
+    db.commit()
+    hub.publish(_member_ids(db, conv), _event(conv))
+    return _row(db, user, conv)
+
+
 def update_state(db: DbSession, user: User, conversation_id: uuid.UUID, data: StateIn) -> ConversationOut:
     """Pin, mark unread, hide or mute: only for me (CHAT04)."""
     conv = _open(db, user, conversation_id)
@@ -342,6 +362,16 @@ def upload(db: DbSession, user: User, building_id: uuid.UUID, data: AttachmentIn
         raise _invalid("file", "Файлът не можа да се прочете") from None
     if len(content) > MAX_ATTACHMENT_BYTES:
         raise _invalid("file", "Файлът е по-голям от 10 MB")
+    # Files live in the database (0.5 GB on the free plan): a daily cap per person keeps one
+    # account from filling it. Generous for a real chat, far too little to fill the database.
+    count, total = db.execute(
+        select(func.count(ChatAttachment.id), func.coalesce(func.sum(ChatAttachment.size), 0)).where(
+            ChatAttachment.uploaded_by_id == user.id,
+            ChatAttachment.created_at > utcnow() - timedelta(days=1),
+        )
+    ).one()
+    if count >= DAILY_ATTACHMENTS or total + len(content) > DAILY_ATTACHMENT_BYTES:
+        raise ApiError(429, ErrorCode.RATE_LIMITED, "Too many files today", {"file": "Опитай отново утре"})
     attachment = ChatAttachment(
         building_id=building_id,
         uploaded_by_id=user.id,
@@ -656,6 +686,7 @@ def _contact(
         units=[f"Ап. {n} · Вход {e} · ет. {f}" for e, f, n in places] if person.share_unit else [],
         phone=person.phone if person.share_phone else None,
         email=person.email if person.share_email else None,
+        photo_url=f"/images/{person.photo_id}" if person.photo_id else None,
         direct_conversation_id=existing,
         blocked_by_me=bool(
             db.scalar(

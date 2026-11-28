@@ -282,3 +282,42 @@ def test_websocket_refuses_a_bad_token(client):
         line.send_json({"type": "auth", "token": "not-a-token"})
         with pytest.raises(Exception):  # noqa: B017  the server closes the line
             line.receive_json()
+
+
+def test_any_member_changes_the_group_photo_but_not_the_building_chat(client, b):
+    group = client.post(
+        f"/api/buildings/{b['building']}/chat/groups",
+        headers=b["georgi"],
+        json={"name": "Съседи · Вход А", "memberIds": [b["petar_id"], b["elena_id"]]},
+    ).json()
+    png = base64.b64encode(b"\x89PNG fake picture").decode()
+    upload = client.post(
+        f"/api/buildings/{b['building']}/chat/attachments",
+        headers=b["petar"],
+        json={"filename": "вход.png", "contentType": "image/png", "data": png},
+    ).json()
+    url = f"/api/chat/conversations/{group['id']}/photo"
+    changed = client.put(url, headers=b["petar"], json={"photoId": upload["id"]})
+    assert changed.status_code == 200 and changed.json()["photoId"] == upload["id"]
+    # Someone else's upload cannot be used.
+    assert client.put(url, headers=b["georgi"], json={"photoId": upload["id"]}).status_code == 400
+    assert client.put(url, headers=b["georgi"], json={"photoId": None}).json()["photoId"] is None
+    assert client.put(url, headers=b["ivan"], json={"photoId": None}).status_code == 404
+    building_chat = next(c for c in chats(client, b, "georgi").json() if c["kind"] == "BUILDING")
+    put = client.put(f"/api/chat/conversations/{building_chat['id']}/photo", headers=b["georgi"], json={})
+    assert put.status_code == 400
+
+
+def test_a_day_has_a_cap_on_chat_files(client, b):
+    """Files live in the database; one account must not be able to fill it."""
+    png = base64.b64encode(b"\x89PNG fake picture").decode()
+
+    def send():
+        return client.post(
+            f"/api/buildings/{b['building']}/chat/attachments",
+            headers=b["georgi"],
+            json={"filename": "x.png", "contentType": "image/png", "data": png},
+        ).status_code
+
+    assert [send() for _ in range(40)] == [201] * 40
+    assert send() == 429

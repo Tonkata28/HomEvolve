@@ -18,23 +18,71 @@ export interface BookEntry {
 
 /** OCR often reads Cyrillic letters as the Latin letters that look the same. */
 const LATIN_TO_CYRILLIC: Record<string, string> = {
-  A: 'А', B: 'В', E: 'Е', K: 'К', M: 'М', H: 'Н', O: 'О', P: 'Р', C: 'С', T: 'Т', X: 'Х', Y: 'У',
-  a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', k: 'к', m: 'м', h: 'н', t: 'т', b: 'в',
+  A: 'А',
+  B: 'В',
+  E: 'Е',
+  K: 'К',
+  M: 'М',
+  H: 'Н',
+  O: 'О',
+  P: 'Р',
+  C: 'С',
+  T: 'Т',
+  X: 'Х',
+  Y: 'У',
+  a: 'а',
+  e: 'е',
+  o: 'о',
+  p: 'р',
+  c: 'с',
+  x: 'х',
+  y: 'у',
+  k: 'к',
+  m: 'м',
+  h: 'н',
+  t: 'т',
+  b: 'в',
 };
 
 /** Words that start with a capital letter but are not part of a person's name. */
 const NOT_NAMES = new Set([
-  'Вход', 'Вх', 'Ап', 'Апартамент', 'Етаж', 'Ет', 'Собственик', 'Собственици', 'Обект', 'Домова', 'Книга',
-  'Етажна', 'Собственост', 'Име', 'Презиме', 'Фамилия', 'Идеални', 'Части', 'Магазин', 'Офис', 'Гараж', 'Ателие',
+  'Вход',
+  'Вх',
+  'Ап',
+  'Апартамент',
+  'Етаж',
+  'Ет',
+  'Собственик',
+  'Собственици',
+  'Обект',
+  'Домова',
+  'Книга',
+  'Етажна',
+  'Собственост',
+  'Име',
+  'Презиме',
+  'Фамилия',
+  'Идеални',
+  'Части',
+  'Магазин',
+  'Офис',
+  'Гараж',
+  'Ателие',
 ]);
 
-const APARTMENT = /(?:^|[\s,;(])(?:ап|апт|апартамент|обект)\s*\.?\s*(?:№\s*)?(\d{1,4}[а-яА-Я]?)(?=$|[\s,;).])/i;
+const APARTMENT =
+  /(?:^|[\s,;(])(?:ап|апт|апартамент|обект)\s*\.?\s*(?:№\s*)?(\d{1,4}[а-яА-Я]?)(?=$|[\s,;).])/i;
 const ROW_START_NUMBER = /^\s*№?\s*(\d{1,4})\s*[.)]?\s+/;
 const ENTRANCE = /(?:^|[\s,;(])вх(?:од)?\s*\.?\s*([А-ЯA-Z])(?=$|[\s,;).])/i;
 const NAME_WORD = /^[А-Я][а-я]+(?:-[А-Я][а-я]+)?$/;
 
 /** Extra look-alikes that are only safe inside an otherwise Bulgarian line ("An." is "Ап."). */
-const LATIN_TO_CYRILLIC_IN_BULGARIAN: Record<string, string> = { ...LATIN_TO_CYRILLIC, n: 'п', u: 'и', r: 'г' };
+const LATIN_TO_CYRILLIC_IN_BULGARIAN: Record<string, string> = {
+  ...LATIN_TO_CYRILLIC,
+  n: 'п',
+  u: 'и',
+  r: 'г',
+};
 
 /**
  * Turns Latin look-alikes back into Cyrillic, word by word:
@@ -46,7 +94,9 @@ export function fixLookAlikes(line: string): string {
   return line.replace(/[A-Za-zА-Яа-я-]+/g, (word) => {
     if (/[А-Яа-я]/.test(word)) return [...word].map((ch) => LATIN_TO_CYRILLIC[ch] ?? ch).join('');
     const onlyLookAlikes = [...word].every((ch) => ch in LATIN_TO_CYRILLIC_IN_BULGARIAN);
-    return bulgarian && onlyLookAlikes ? [...word].map((ch) => LATIN_TO_CYRILLIC_IN_BULGARIAN[ch]).join('') : word;
+    return bulgarian && onlyLookAlikes
+      ? [...word].map((ch) => LATIN_TO_CYRILLIC_IN_BULGARIAN[ch]).join('')
+      : word;
   });
 }
 

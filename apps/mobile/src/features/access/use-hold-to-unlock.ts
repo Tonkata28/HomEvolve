@@ -52,8 +52,13 @@ export function useHoldToUnlock(disabled: boolean, onPress: () => void) {
       onPointerMove(event: PointerEvent<HTMLButtonElement>) {
         if (!active.current) return;
         const box = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < box.left || event.clientX > box.right ||
-            event.clientY < box.top || event.clientY > box.bottom) cancel();
+        if (
+          event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom
+        )
+          cancel();
       },
       onPointerUp: cancel,
       onPointerCancel: cancel,
@@ -66,10 +71,17 @@ export function useHoldToUnlock(disabled: boolean, onPress: () => void) {
         if (!event.repeat) start();
       },
       onKeyUp(event: KeyboardEvent<HTMLButtonElement>) {
-        if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); cancel(); }
+        if (event.key === ' ' || event.key === 'Enter') {
+          event.preventDefault();
+          cancel();
+        }
       },
-      onClick(event: React.MouseEvent<HTMLButtonElement>) { event.preventDefault(); },
-      onContextMenu(event: React.MouseEvent<HTMLButtonElement>) { event.preventDefault(); },
+      onClick(event: React.MouseEvent<HTMLButtonElement>) {
+        event.preventDefault();
+      },
+      onContextMenu(event: React.MouseEvent<HTMLButtonElement>) {
+        event.preventDefault();
+      },
     },
   };
 }

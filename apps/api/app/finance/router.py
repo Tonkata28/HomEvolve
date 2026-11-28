@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
 from app.db import get_db
-from app.finance import charges, payments, reports
+from app.finance import charges, payments, reminders, reports
 from app.finance.payments import Gateway, get_gateway
 from app.finance.schemas import (
+    BasisChangeIn,
+    BasisChangeOut,
     CheckoutOut,
     FeeRuleIn,
     FeeRuleOut,
@@ -22,6 +24,7 @@ from app.finance.schemas import (
     MyFinanceOut,
     PaymentIn,
     PaymentOut,
+    RemindedOut,
     ReportOut,
 )
 from app.rate_limit import sensitive_limit
@@ -48,11 +51,9 @@ def management(
 
 @router.get("/buildings/{building_id}/finance/history")
 def history(
-    building_id: uuid.UUID,
-    condominium_id: Annotated[uuid.UUID, Query(alias="condominiumId")],
-    user: CurrentUser,
-    db: Db,
+    building_id: uuid.UUID, user: CurrentUser, db: Db, condominium_id: CondominiumParam = None
 ) -> HistoryOut:
+    # Without a condominium (an address opened by hand, a reload): the first one the user manages.
     return reports.history(db, user, building_id, condominium_id)
 
 
@@ -94,6 +95,12 @@ def save_fee_rule(condominium_id: uuid.UUID, body: FeeRuleIn, user: CurrentUser,
     return charges.save_rule(db, user, condominium_id, body)
 
 
+@router.post("/condominiums/{condominium_id}/fee-rules/basis")
+def change_basis(condominium_id: uuid.UUID, body: BasisChangeIn, user: CurrentUser, db: Db) -> BasisChangeOut:
+    """„Общо правило“: preview or apply one way of splitting for many categories."""
+    return charges.change_basis(db, user, condominium_id, body)
+
+
 @router.delete("/fee-rules/{rule_id}", status_code=204)
 def stop_fee_rule(rule_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
     charges.stop_rule(db, user, rule_id)
@@ -102,6 +109,12 @@ def stop_fee_rule(rule_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
 @router.post("/condominiums/{condominium_id}/charges/generate")
 def generate(condominium_id: uuid.UUID, body: GenerateIn, user: CurrentUser, db: Db) -> GeneratedOut:
     return GeneratedOut(created=charges.generate_for_manager(db, user, condominium_id, body.month))
+
+
+@router.post("/units/{unit_id}/remind")
+def remind(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> RemindedOut:
+    """„Напомни“ in the unpaid list: a notification to the unit's people, at most once a day."""
+    return RemindedOut(reminded_at=reminders.remind(db, user, unit_id))
 
 
 @router.post("/payments", status_code=201, dependencies=[Depends(sensitive_limit)])

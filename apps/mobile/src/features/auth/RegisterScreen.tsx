@@ -13,7 +13,7 @@ import { TextLink } from '../../components/TextLink';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { passwordRepeatResolver } from '../../lib/password-repeat-resolver';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { register as registerAccount } from './auth-api';
 import { savePendingRegistration } from './pending-registration';
 
@@ -33,7 +33,8 @@ export function RegisterScreen() {
   });
 
   const signUp = useMutation({
-    mutationFn: ({ passwordRepeat: _repeat, ...input }: RegisterFormInput) => registerAccount(input),
+    mutationFn: ({ passwordRepeat: _repeat, ...input }: RegisterFormInput) =>
+      registerAccount(input),
     onSuccess: (result) => {
       savePendingRegistration(result);
       navigate('/verify-email-sent', { replace: true });
@@ -53,7 +54,8 @@ export function RegisterScreen() {
   const errors = form.formState.errors;
   const serverHandledInFields =
     signUp.error instanceof ApiRequestError &&
-    (signUp.error.code === ErrorCode.EMAIL_TAKEN || signUp.error.code === ErrorCode.VALIDATION_FAILED);
+    (signUp.error.code === ErrorCode.EMAIL_TAKEN ||
+      signUp.error.code === ErrorCode.VALIDATION_FAILED);
 
   return (
     <AuthLayout
@@ -72,7 +74,11 @@ export function RegisterScreen() {
         </div>
       )}
 
-      <form noValidate onSubmit={form.handleSubmit((input) => signUp.mutate(input))} className="flex flex-col">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((input) => signUp.mutate(input))}
+        className="flex flex-col"
+      >
         <div className="flex flex-col gap-0.5">
           <TextField
             label={t.register.fullName}
@@ -110,9 +116,13 @@ export function RegisterScreen() {
           />
         </div>
 
-        <Checkbox className="mt-4" invalid={Boolean(errors.acceptedTerms)} {...form.register('acceptedTerms')}>
-          {t.register.agreePrefix} <TextLink to="/terms">{t.register.terms}</TextLink> {t.register.and}{' '}
-          <TextLink to="/privacy">{t.register.privacy}</TextLink>
+        <Checkbox
+          className="mt-4"
+          invalid={Boolean(errors.acceptedTerms)}
+          {...form.register('acceptedTerms')}
+        >
+          {t.register.agreePrefix} <TextLink to="/terms">{t.register.terms}</TextLink>{' '}
+          {t.register.and} <TextLink to="/privacy">{t.register.privacy}</TextLink>
         </Checkbox>
         {errors.acceptedTerms && (
           <span role="alert" className="type-caption mt-1 pl-[34px] text-danger">

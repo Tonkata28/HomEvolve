@@ -8,7 +8,7 @@ and an owner's dispute are new rows too, so the full story stays visible.
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, Enum, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, Enum, ForeignKey, Index, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -147,4 +147,26 @@ class Reversal(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     created_by_name: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class CashCheck(Base):
+    """The controller counts the cash at least once a year (ЗУЕС чл. 24, ал. 5). Rows are only added."""
+
+    __tablename__ = "cash_checks"
+    __table_args__ = (Index("cash_checks_condominium_idx", "condominium_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    condominium_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("condominiums.id", ondelete="CASCADE")
+    )
+    checked_on: Mapped[date] = mapped_column(Date)
+    counted_cents: Mapped[int] = mapped_column(Integer)  # cash in the box
+    book_cents: Mapped[int] = mapped_column(Integer)  # the cash book's balance when the check was saved
+    result: Mapped[str] = mapped_column(String)  # OK | VIOLATION
+    findings: Mapped[str | None] = mapped_column(String)  # констативен протокол, required for VIOLATION
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    author_name: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = _created_at()

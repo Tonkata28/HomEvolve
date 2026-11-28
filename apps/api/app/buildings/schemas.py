@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field
 
-from app.auth.schemas import CamelModel, _fail, _require_text
+from app.auth.schemas import CamelModel, Email, _fail, _require_text
 from app.buildings.models import JoinRole, ManagementMode, RequestStatus, SupportCategory
 
 JOIN_CODE_LENGTH = 8
@@ -285,6 +285,9 @@ class MyUnitOut(CamelModel):
     id: uuid.UUID
     number: str
     floor: int
+    purpose: str | None = None
+    area_m2: float | None = None
+    ideal_parts: float | None = None
     entrance: str
     relation: UnitRelation
 
@@ -307,18 +310,26 @@ class UnitPersonOut(CamelModel):
     me: bool
     has_account: bool
     since: date
+    # An owner who lets the flat does not live there; everyone else listed here does.
+    lives_here: bool = True
 
 
 class UnitDetailOut(CamelModel):
     id: uuid.UUID
     number: str
     floor: int
+    purpose: str | None = None
+    area_m2: float | None = None
+    ideal_parts: float | None = None
     entrance: str
     owners: list[UnitPersonOut]
     household: list[UnitPersonOut]
     tenants: list[UnitPersonOut]
     is_owner: bool
-    # Only for an owner: to invite a tenant or family member, who then asks with this code.
+    # The manager of the entrance: may invite the owner from the house book.
+    can_manage: bool
+    # For an owner (to invite a tenant or family) and for the manager (to invite the owner):
+    # the person asks to join with this code and the request comes back for approval.
     join_code: str | None
 
 
@@ -326,6 +337,8 @@ class AboutEntranceOut(CamelModel):
     name: str
     units: int
     floors: int
+    area_m2: float  # sum of the built-up areas entered so far (0 when none)
+    ideal_parts: float  # sum of the ideal parts entered so far
 
 
 class ManagerOut(CamelModel):
@@ -339,6 +352,8 @@ class AboutOut(CamelModel):
     name: str
     address: str
     city: str
+    photo_url: str | None = None
+    can_manage: bool = False  # may change the building's photo
     entrance_count: int
     floor_count: int
     unit_count: int
@@ -354,10 +369,26 @@ class RegisterUnitOut(CamelModel):
     owners: list[str]
     confirmed_owners: int
     needs_check: bool  # nobody owns it in the house book
+    ideal_parts: float | None = None
+    condominium_id: uuid.UUID | None = None
 
 
 class RegisterOut(CamelModel):
     units: list[RegisterUnitOut]
+    # Sum of the ideal parts entered, per condominium label ("Вход Б" or the building): should be 100.
+    ideal_parts_totals: dict[str, float] = {}
+
+
+UnitPurpose = Literal["APARTMENT", "STUDIO", "OFFICE", "SHOP", "GARAGE", "STORAGE", "OTHER"]
+
+
+class UnitBookIn(CamelModel):
+    """What the manager copies from the book of the condominium. Empty = not known yet."""
+
+    purpose: UnitPurpose | None = None
+    area_m2: float | None = Field(default=None, gt=0, le=100000)
+    ideal_parts: float | None = Field(default=None, gt=0, le=100)
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class DeleteBuildingIn(CamelModel):
@@ -447,3 +478,127 @@ class ChangeOut(CamelModel):
 
 class HistoryOut(CamelModel):
     changes: list[ChangeOut]
+
+
+# ── the dossier of a unit: the rest of the house book (ЗУЕС чл. 7, ал. 2, т. 4-7 и ал. 6) ──
+
+
+def _month(value: str) -> date:
+    """'2019-04' → 1 April 2019. Only month and year are kept."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value):
+        raise _fail("Въведи месец и година")
+    year, month = int(value[:4]), int(value[5:])
+    if year < 1900:
+        raise _fail("Въведи месец и година")
+    return date(year, month, 1)
+
+
+Month = Annotated[date, BeforeValidator(_month)]
+UnitUsageName = Literal["LIVED_IN", "EMPTY", "SHORT_STAY", "BUSINESS"]
+AnimalKindName = Literal["DOG", "CAT", "OTHER"]
+Reason = Annotated[str | None, Field(default=None, max_length=300)]
+
+
+class DossierPersonOut(CamelModel):
+    id: uuid.UUID
+    name: str
+    relation: Literal["OWNER", "RESIDENT", "TENANT"]
+    has_account: bool
+    me: bool
+    since: date
+    birth_month: str | None  # "2019-04"; None = not entered yet (counted as an adult)
+    under_six: bool
+    lives_here: bool  # an owner who rents the flat out: False
+    kind: Literal["PERSON", "COMPANY"] = "PERSON"
+    eik: str | None = None
+    email: str | None = None
+    representative: str | None = None  # for a company: who acts for it
+
+
+class AnimalOut(CamelModel):
+    id: uuid.UUID
+    kind: AnimalKindName
+    name: str | None
+    passport: str | None
+
+
+class AbsenceOut(CamelModel):
+    id: uuid.UUID
+    person_id: uuid.UUID
+    person: str
+    from_month: str
+    to_month: str
+
+
+class DossierOut(CamelModel):
+    unit_id: uuid.UUID
+    usage: UnitUsageName
+    usage_multiplier: float | None
+    agreements: str | None
+    people: list[DossierPersonOut]
+    animals: list[AnimalOut]
+    absences: list[AbsenceOut]
+    # How many count when a fee is split by people this month, and with the animals (чл. 51).
+    counted_people: float
+    counted_with_animals: float
+    can_edit: bool
+    can_manage: bool = False  # the manager: may add a company owner and its representative
+
+
+class HouseholdIn(CamelModel):
+    full_name: Annotated[str, _require_text("Въведи име"), Field(min_length=2, max_length=120)]
+    birth_month: Month  # required: children under 6 do not pay (чл. 51, ал. 2)
+    relation: Literal["RESIDENT", "TENANT"] = "RESIDENT"
+    reason: Reason = None
+
+
+class PersonBookIn(CamelModel):
+    birth_month: Month | None = None
+    lives_here: bool | None = None  # only for owners
+    reason: Reason = None
+
+
+class AnimalIn(CamelModel):
+    kind: AnimalKindName
+    name: str | None = Field(default=None, max_length=60)
+    passport: str | None = Field(default=None, max_length=40)
+    reason: Reason = None
+
+
+class AbsenceIn(CamelModel):
+    person_id: uuid.UUID
+    from_month: Month
+    to_month: Month
+    reason: Reason = None
+
+
+class UsageIn(CamelModel):
+    usage: UnitUsageName
+    # ЗУЕС чл. 51, ал. 5: three to five times, by a reasoned decision of the general meeting.
+    usage_multiplier: float | None = Field(default=None, ge=3, le=5)
+    agreements: str | None = Field(default=None, max_length=1000)
+    reason: Reason = None
+
+
+def _eik(value: object) -> str:
+    """ЕИК/БУЛСТАТ: 9 digits, or 13 for a branch."""
+    text = "".join(str(value or "").split())
+    if not re.fullmatch(r"\d{9}|\d{13}", text):
+        raise _fail("ЕИК е 9 или 13 цифри")
+    return text
+
+
+class CompanyIn(CamelModel):
+    """A company that owns the unit: what the house book holds (чл. 7, ал. 2, т. 3)."""
+
+    name: Annotated[str, _require_text("Въведи наименование"), Field(min_length=2, max_length=160)]
+    eik: Annotated[str, BeforeValidator(_eik)]
+    email: Email | None = None
+    # The account of the company's manager or of the person it authorised (чл. 14, ал. 2).
+    representative_email: Email | None = None
+    reason: Reason = None
+
+
+class RepresentativeIn(CamelModel):
+    email: Email | None = None  # None: nobody acts for the company in the app
+    reason: Reason = None

@@ -15,6 +15,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from fpdf import FPDF
 
+from app.meetings import quorum
 from app.meetings.models import Meeting, MeetingFormat, MeetingKind, Protocol, ProtocolStatus
 
 SOFIA = ZoneInfo("Europe/Sofia")
@@ -60,7 +61,29 @@ def long_date(moment: datetime) -> str:
     return f"{when.day} {MONTHS[when.month - 1]} {when.year} г."
 
 
-def protocol_lines(meeting: Meeting, protocol: Protocol, building: str, unit_total: int) -> list[Line]:
+MODES = {"IN_PERSON": "лично", "PROXY": "чрез пълномощник", "ONLINE": "онлайн"}
+VOTES = {"FOR": "за", "AGAINST": "против", "ABSTAIN": "въздържал се"}
+MAJORITY_TEXT = {
+    "ALL_100": "100 % от всички идеални части (чл. 17, ал. 2, т. 1)",
+    "MIN_75": "поне 75 % от всички идеални части (чл. 17, ал. 2, т. 2-4)",
+    "MIN_51": "поне 51 % от всички идеални части (чл. 17, ал. 2, т. 5 и 8)",
+    "OVER_50_ALL": "повече от 50 % от всички идеални части (чл. 17, ал. 2, т. 6-7)",
+    "OVER_50_PRESENT": "повече от 50 % от представените идеални части (чл. 17, ал. 3)",
+}
+
+
+def pct(value: float) -> str:
+    return f"{value:.3f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
+
+
+def protocol_lines(
+    meeting: Meeting,
+    protocol: Protocol,
+    building: str,
+    unit_total: int,
+    units: dict[str, tuple[str, float]] | None = None,  # unit id → ("Ап. 2 · Вход А", ideal parts)
+    dominant: bool = False,
+) -> list[Line]:
     a = protocol.answers
     when = local(meeting.starts_at)
     discussion = meeting.kind == MeetingKind.DISCUSSION
@@ -90,6 +113,22 @@ def protocol_lines(meeting: Meeting, protocol: Protocol, building: str, unit_tot
             if a["proxies"]
             else "Пълномощни: няма."
         ),
+    ]
+    attendance = {row["unit_id"]: row["mode"] for row in a.get("attendance") or []}
+    shares = {uid: share for uid, (_, share) in (units or {}).items()}
+    if attendance and units:
+        q = quorum.quorum(shares, list(attendance), a.get("round", "FIRST"), dominant)
+        lines.append(
+            Line(
+                f"Представени са {pct(q.represented)} от идеалните части; необходим кворум {pct(q.needed)} "
+                f"(чл. 15 ЗУЕС). Кворумът {'е налице' if q.reached else 'не е налице'}."
+            )
+        )
+        lines.append(Line("Присъствие по обекти (чл. 16, ал. 5)", "heading"))
+        for uid, mode in attendance.items():
+            label, share = units.get(uid, ("Обект", 0.0))
+            lines.append(Line(f"{label} — {pct(share)} — {MODES.get(mode, mode)}"))
+    lines += [
         Line("Дневен ред", "heading"),
     ]
     lines += [Line(f"{i}. {item.title}") for i, item in enumerate(meeting.agenda, start=1)]
@@ -117,6 +156,24 @@ def protocol_lines(meeting: Meeting, protocol: Protocol, building: str, unit_tot
                     f"„въздържали се“ {answer['votes_abstain']}."
                 )
             )
+            votes = answer.get("unit_votes") or {}
+            if attendance and units and votes:
+                majority = answer.get("majority", "OVER_50_PRESENT")
+                t = quorum.tally(shares, list(attendance), votes, majority)
+                lines.append(
+                    Line(
+                        f"По идеални части: „за“ {pct(t.for_)}, „против“ {pct(t.against)}, "
+                        f"„въздържали се“ {pct(t.abstain)}. Необходимо мнозинство: {MAJORITY_TEXT[majority]}."
+                    )
+                )
+                lines.append(
+                    Line(
+                        "; ".join(
+                            f"{units.get(uid, ('Обект', 0.0))[0]}: {VOTES.get(v, v)}"
+                            for uid, v in votes.items()
+                        )
+                    )
+                )
             lines.append(
                 Line(
                     "Решението е прието." if answer["result"] == "ACCEPTED" else "Предложението не е прието."

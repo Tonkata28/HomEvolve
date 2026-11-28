@@ -13,7 +13,7 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, Enum, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, Date, Enum, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -39,6 +39,12 @@ class FeeBasis(enum.StrEnum):
 
     PER_UNIT = "PER_UNIT"  # every apartment pays the amount
     SPLIT_EQUALLY = "SPLIT_EQUALLY"  # the amount is a total, divided between the apartments
+    # The total divided by the ideal parts of each unit (ЗУЕС чл. 6, ал. 1, т. 9: repairs of common parts).
+    BY_IDEAL_PARTS = "BY_IDEAL_PARTS"
+    # The total divided by the people who live there (ЗУЕС чл. 51, ал. 1); see buildings/dossier.py.
+    PER_PERSON = "PER_PERSON"
+    # A plan the general meeting set: an amount for each unit (fee_rule_amounts).
+    CUSTOM = "CUSTOM"
 
 
 class PaymentStatus(enum.StrEnum):
@@ -72,7 +78,25 @@ class FeeRule(Base):
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+    # The general meeting decides how fees are split (ЗУЕС чл. 11, т. 5; чл. 17, ал. 2, т. 8);
+    # the manager only enters it. E.g. "Решение на ОС от 12.03.2026, т. 3".
+    decision: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = _created_at()
+
+
+class FeeRuleAmount(Base):
+    """For a CUSTOM rule: what one unit pays each month."""
+
+    __tablename__ = "fee_rule_amounts"
+    __table_args__ = (CheckConstraint("amount_cents >= 0", name="fee_rule_amounts_not_negative"),)
+
+    fee_rule_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fee_rules.id", ondelete="CASCADE"), primary_key=True
+    )
+    unit_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"), primary_key=True
+    )
+    amount_cents: Mapped[int] = mapped_column(Integer)
 
 
 class Charge(Base):

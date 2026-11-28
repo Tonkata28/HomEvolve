@@ -20,7 +20,7 @@ from app.chat import service as chat
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import units_of
-from app.meetings import documents
+from app.meetings import ai_editor, documents, quorum
 from app.meetings.models import (
     AgendaItem,
     AttendanceIntention,
@@ -31,9 +31,11 @@ from app.meetings.models import (
 )
 from app.meetings.schemas import (
     AgendaItemOut,
+    AiSuggestionsOut,
     DecisionOut,
     MeetingIn,
     MeetingOut,
+    MeetingUnitOut,
     ProtocolIn,
     ProtocolInfoOut,
     ProtocolOut,
@@ -61,7 +63,8 @@ def meetings(db: DbSession, user: User, building_id: uuid.UUID) -> list[MeetingO
 
 
 def plan(db: DbSession, user: User, building_id: uuid.UUID, data: MeetingIn) -> MeetingOut:
-    condominium = _managed_condominium(db, user, building_id, data.condominium_id)
+    # The manager or the controller convenes the general meeting (ЗУЕС чл. 12, ал. 1).
+    condominium = _managed_condominium(db, user, building_id, data.condominium_id, controller_too=True)
     starts_at = data.starts_at.astimezone(UTC).replace(tzinfo=None)
     if starts_at <= utcnow():
         raise ApiError(
@@ -139,6 +142,18 @@ def protocol(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:
         info=_info(record) if record else None,
         answers=ProtocolIn.model_validate(record.answers) if record else None,
         total_units=len(units_of(db, meeting.condominium_id)),
+        units=[
+            MeetingUnitOut(
+                id=u.id,
+                number=u.number,
+                entrance=u.entrance.name,
+                ideal_parts=float(u.ideal_parts) if u.ideal_parts is not None else None,
+            )
+            for u in units_of(db, meeting.condominium_id)
+        ]
+        if manager
+        else [],
+        dominant_owner=quorum.dominant_owner(db, meeting.condominium_id) if manager else False,
     )
 
 
@@ -180,6 +195,11 @@ def save_protocol(db: DbSession, user: User, meeting_id: uuid.UUID, data: Protoc
     return protocol(db, user, meeting.id)
 
 
+def ai_suggestions(db: DbSession, user: User, meeting_id: uuid.UUID, data: ProtocolIn) -> AiSuggestionsOut:
+    meeting = _managed(db, user, meeting_id)
+    return ai_editor.suggest(db, user, meeting, data)
+
+
 def publish(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:
     meeting = _managed(db, user, meeting_id)
     record = _protocol(db, meeting.id)
@@ -205,7 +225,14 @@ def protocol_file(db: DbSession, user: User, meeting_id: uuid.UUID, kind: str) -
     record = _protocol(db, meeting.id)
     if record is None:
         raise _not_found()
-    lines = documents.protocol_lines(meeting, record, _building_label(db, meeting), out.total_units)
+    lines = documents.protocol_lines(
+        meeting,
+        record,
+        _building_label(db, meeting),
+        out.total_units,
+        {str(u.id): (f"Ап. {u.number} · Вход {u.entrance}", u.ideal_parts or 0.0) for u in out.units},
+        out.dominant_owner,
+    )
     name = f"protokol-{documents.local(meeting.starts_at):%Y-%m-%d}"
     if kind == "docx":
         return (
@@ -314,14 +341,19 @@ def _managed(db: DbSession, user: User, meeting_id: uuid.UUID) -> Meeting:
 
 
 def _managed_condominium(
-    db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID | None
+    db: DbSession,
+    user: User,
+    building_id: uuid.UUID,
+    condominium_id: uuid.UUID | None,
+    controller_too: bool = False,
 ) -> Condominium:
     condominiums = db.scalars(
         select(Condominium).where(Condominium.building_id == building_id).order_by(Condominium.created_at)
     ).all()
     for condominium in condominiums:
-        if (condominium_id is None or condominium.id == condominium_id) and access.is_manager(
-            db, user, condominium.id
+        if (condominium_id is None or condominium.id == condominium_id) and (
+            access.is_manager(db, user, condominium.id)
+            or (controller_too and access.is_controller(db, user, condominium.id))
         ):
             return condominium
     raise _not_found()

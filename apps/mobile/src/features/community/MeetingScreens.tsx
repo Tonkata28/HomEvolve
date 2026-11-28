@@ -1,17 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileText, Plus, X } from 'lucide-react';
+import { Check, Download, FileText, Plus, Sparkles, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatSubLayout } from './ContactsScreens';
+import { ConfirmDialog } from './ui';
 import {
+  AiSuggestion,
   cancelMeeting,
   downloadDocx,
+  fetchAiSuggestions,
   fetchProtocol,
   MeetingFormat,
   MeetingKind,
@@ -23,6 +26,13 @@ import {
   ProtocolItem,
   publishProtocol,
   saveProtocol,
+  AttendanceMode,
+  Majority,
+  MAJORITIES,
+  quorumOf,
+  Round,
+  tallyOf,
+  Vote,
 } from './meetings-api';
 
 function Segmented<T extends string>({
@@ -108,6 +118,10 @@ export function NewMeetingScreen() {
   const [chair, setChair] = useState('');
   const [secretary, setSecretary] = useState('');
   const [agenda, setAgenda] = useState(['']);
+  // ЗУЕС чл. 13: the invitation is put up at least 7 days before a general meeting. Sooner is
+  // allowed only in urgent cases, so it is a warning that the manager reads, not a refusal.
+  const daysAhead = date ? (Date.parse(`${date}T${time}`) - Date.now()) / 86_400_000 : null;
+  const shortNotice = kind !== 'DISCUSSION' && daysAhead !== null && daysAhead > 0 && daysAhead < 7;
   const create = useMutation({
     mutationFn: () =>
       planMeeting(buildingId, {
@@ -177,6 +191,7 @@ export function NewMeetingScreen() {
             onChange={(event) => setTime(event.target.value)}
           />
         </div>
+        {shortNotice && <p className="type-caption text-warning">{t.meetings.shortNotice}</p>}
         <TextField
           label={t.meetings.placeLabel}
           placeholder={t.meetings.placePlaceholder}
@@ -336,12 +351,43 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
       navigate(`/buildings/${buildingId}/community?tab=meetings`, { replace: true });
     },
   });
+  const [confirming, setConfirming] = useState<'publish' | 'cancel' | null>(null);
   const setItem = (index: number, change: Partial<ProtocolItem>) =>
     setForm({
       ...form,
       items: form.items.map((item, i) => (i === index ? { ...item, ...change } : item)),
     });
   const number = (text: string) => Math.max(0, Number(text.replace(/\D/g, '').slice(0, 6) || 0));
+
+  // Attendance and votes by unit (ЗУЕС чл. 15-17): optional, summed by ideal parts.
+  const units = data.units ?? [];
+  const shares = Object.fromEntries(units.map((u) => [u.id, u.idealParts ?? 0]));
+  const attendance = form.attendance ?? [];
+  const present = attendance.map((a) => a.unitId);
+  const round = form.round ?? 'FIRST';
+  const quorum = quorumOf(shares, present, round, data.dominantOwner);
+  const pct = (value: number) => `${value.toLocaleString(locale, { maximumFractionDigits: 3 })} %`;
+  const unitName = (u: ProtocolData['units'][number]) => t.finance.unitLabel(u.number, u.entrance);
+  const setMode = (unitId: string, mode: AttendanceMode | 'NONE') => {
+    const rest = attendance.filter((a) => a.unitId !== unitId);
+    const next = mode === 'NONE' ? rest : [...rest, { unitId, mode }];
+    setForm({ ...form, attendance: next, representedUnits: next.length });
+  };
+  const setUnitVote = (index: number, unitId: string, vote: Vote | 'NONE') => {
+    const item = form.items[index]!;
+    const votes = { ...(item.unitVotes ?? {}) };
+    if (vote === 'NONE') delete votes[unitId];
+    else votes[unitId] = vote;
+    const count = (v: Vote) => Object.values(votes).filter((x) => x === v).length;
+    const result = tallyOf(shares, present, votes, item.majority ?? 'OVER_50_PRESENT');
+    setItem(index, {
+      unitVotes: votes,
+      votesFor: count('FOR'),
+      votesAgainst: count('AGAINST'),
+      votesAbstain: count('ABSTAIN'),
+      result: result.passes ? 'ACCEPTED' : 'REJECTED',
+    });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -382,6 +428,54 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
             }
           />
         </div>
+        {!discussion && units.length > 0 && (
+          <Question label={t.meetings.attendanceTitle}>
+            <p className="type-caption text-text-muted">{t.meetings.attendanceHint}</p>
+            <Segmented
+              label={t.meetings.round}
+              value={round}
+              options={(['FIRST', 'AFTER_HOUR', 'NEXT_DAY'] as const).map(
+                (r) => [r, t.meetings.rounds[r]] as [Round, string],
+              )}
+              onChange={(v) => setForm({ ...form, round: v })}
+            />
+            <ul className="flex flex-col divide-y divide-border">
+              {units.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="type-body block text-text">{unitName(u)}</span>
+                    <span className="type-caption block text-text-muted">
+                      {u.idealParts != null ? pct(u.idealParts) : t.meetings.noIdealParts}
+                    </span>
+                  </span>
+                  <select
+                    aria-label={unitName(u)}
+                    value={attendance.find((a) => a.unitId === u.id)?.mode ?? 'NONE'}
+                    onChange={(e) => setMode(u.id, e.target.value as AttendanceMode | 'NONE')}
+                    className="type-caption h-10 rounded-md border border-border-strong bg-surface px-2 text-text"
+                  >
+                    {(['NONE', 'IN_PERSON', 'PROXY', 'ONLINE'] as const).map((m) => (
+                      <option key={m} value={m}>
+                        {t.meetings.attendanceMode[m]}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+            {attendance.length > 0 && (
+              <p
+                className={`type-caption-strong ${quorum.reached ? 'text-success' : 'text-danger'}`}
+                role="status"
+              >
+                {t.meetings.quorumLine(pct(quorum.represented), pct(quorum.needed), quorum.reached)}
+              </p>
+            )}
+            {data.dominantOwner && round === 'FIRST' && (
+              <p className="type-caption text-text-muted">{t.meetings.dominantOwner}</p>
+            )}
+          </Question>
+        )}
         <Question label={t.meetings.proxies}>
           <Segmented
             label={t.meetings.proxies}
@@ -393,15 +487,18 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
             onChange={(v) => setForm({ ...form, proxies: v === 'yes' })}
           />
           {form.proxies && (
-            <div className="grid grid-cols-[1fr_2fr] gap-3">
+            <div className="flex flex-col gap-3">
               <TextField
                 label={t.meetings.proxiesCount}
                 inputMode="numeric"
+                className="max-w-40"
                 value={String(form.proxiesCount)}
                 onChange={(event) => setForm({ ...form, proxiesCount: number(event.target.value) })}
               />
+              {/* Free text for the protocol: who authorised whom. Not a file upload. */}
               <TextField
                 label={t.meetings.proxiesNote}
+                placeholder={t.meetings.proxiesNotePlaceholder}
                 value={form.proxiesNote ?? ''}
                 onChange={(event) => setForm({ ...form, proxiesNote: event.target.value })}
               />
@@ -550,6 +647,77 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
                           }
                         />
                       </div>
+                      {attendance.length > 0 && (
+                        <Question label={t.meetings.majority}>
+                          <select
+                            aria-label={t.meetings.majority}
+                            value={item.majority ?? 'OVER_50_PRESENT'}
+                            onChange={(e) => {
+                              const majority = e.target.value as Majority;
+                              const result = tallyOf(
+                                shares,
+                                present,
+                                item.unitVotes ?? {},
+                                majority,
+                              );
+                              setItem(itemIndex, {
+                                majority,
+                                result: result.passes ? 'ACCEPTED' : 'REJECTED',
+                              });
+                            }}
+                            className="type-body h-(--control-height) rounded-md border border-border-strong bg-surface px-3 text-text"
+                          >
+                            {MAJORITIES.map((m) => (
+                              <option key={m} value={m}>
+                                {t.meetings.majorities[m]}
+                              </option>
+                            ))}
+                          </select>
+                          <ul className="flex flex-col divide-y divide-border">
+                            {units
+                              .filter((u) => present.includes(u.id))
+                              .map((u) => (
+                                <li key={u.id} className="flex items-center gap-3 py-2">
+                                  <span className="type-body min-w-0 flex-1 text-text">
+                                    {unitName(u)}
+                                  </span>
+                                  <select
+                                    aria-label={unitName(u)}
+                                    value={item.unitVotes?.[u.id] ?? 'NONE'}
+                                    onChange={(e) =>
+                                      setUnitVote(itemIndex, u.id, e.target.value as Vote | 'NONE')
+                                    }
+                                    className="type-caption h-10 rounded-md border border-border-strong bg-surface px-2 text-text"
+                                  >
+                                    {(['NONE', 'FOR', 'AGAINST', 'ABSTAIN'] as const).map((v) => (
+                                      <option key={v} value={v}>
+                                        {t.meetings.unitVote[v]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </li>
+                              ))}
+                          </ul>
+                          {(() => {
+                            const r = tallyOf(
+                              shares,
+                              present,
+                              item.unitVotes ?? {},
+                              item.majority ?? 'OVER_50_PRESENT',
+                            );
+                            return (
+                              <p className="type-caption-strong text-text" role="status">
+                                {t.meetings.tallyLine(
+                                  pct(r.for),
+                                  pct(r.against),
+                                  pct(r.abstain),
+                                  r.passes,
+                                )}
+                              </p>
+                            );
+                          })()}
+                        </Question>
+                      )}
                       <Question label={t.meetings.outcome}>
                         <Segmented
                           label={t.meetings.outcome}
@@ -591,6 +759,26 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
           onChange={(v) => setForm({ ...form, notes: v })}
         />
       </fieldset>
+
+      {!published && (
+        <AiEditor
+          meetingId={meeting.id}
+          form={clean(form)}
+          titleOf={(id) => meeting.agenda.find((a) => a.id === id)?.title ?? ''}
+          onApply={(s) =>
+            s.agendaItemId === null
+              ? setForm((f) => ({ ...f, notes: s.suggestion }))
+              : setForm((f) => ({
+                  ...f,
+                  items: f.items.map((item) =>
+                    item.agendaItemId === s.agendaItemId
+                      ? { ...item, [s.field]: s.suggestion }
+                      : item,
+                  ),
+                }))
+          }
+        />
+      )}
 
       {save.isSuccess && !published && (
         <FormMessage kind="success">{t.meetings.saved(save.data.info!.version)}</FormMessage>
@@ -641,7 +829,7 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
               variant="secondary"
               disabled={!meeting.past}
               loading={publish.isPending}
-              onClick={() => window.confirm(t.meetings.publishConfirm) && publish.mutate()}
+              onClick={() => setConfirming('publish')}
             >
               {t.meetings.publish}
             </Button>
@@ -653,14 +841,121 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
         {!meeting.past && !meeting.cancelled && (
           <button
             type="button"
-            onClick={() => window.confirm(t.meetings.cancelConfirm) && cancel.mutate()}
+            onClick={() => setConfirming('cancel')}
             className="type-link mx-auto py-2 text-danger"
           >
             {t.meetings.cancel}
           </button>
         )}
       </div>
+      {confirming && (
+        <ConfirmDialog
+          title={confirming === 'publish' ? t.meetings.publish : t.meetings.cancel}
+          text={confirming === 'publish' ? t.meetings.publishConfirm : t.meetings.cancelConfirm}
+          confirm={confirming === 'publish' ? t.meetings.publish : t.meetings.cancel}
+          busy={publish.isPending || cancel.isPending}
+          onConfirm={() => {
+            if (confirming === 'publish') publish.mutate();
+            else cancel.mutate();
+            setConfirming(null);
+          }}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * „Изглади текста“ (MEET06): Gemini rewords what the manager wrote; the server checks every
+ * suggestion (no new numbers, names or decisions) and saves nothing. Each one is accepted on its
+ * own, into the form; the draft is saved with the usual button.
+ */
+function AiEditor({
+  meetingId,
+  form,
+  titleOf,
+  onApply,
+}: {
+  meetingId: string;
+  form: ProtocolAnswers;
+  titleOf: (agendaItemId: string) => string;
+  onApply: (suggestion: AiSuggestion) => void;
+}) {
+  const [left, setLeft] = useState<AiSuggestion[] | null>(null);
+  const ask = useMutation({
+    mutationFn: () => fetchAiSuggestions(meetingId, form),
+    onSuccess: (result) => setLeft(result.suggestions),
+  });
+  const take = (s: AiSuggestion) => {
+    onApply(s);
+    setLeft((all) => all?.filter((x) => x !== s) ?? null);
+  };
+  const place = (s: AiSuggestion) =>
+    s.agendaItemId === null
+      ? t.meetings.notes
+      : `${titleOf(s.agendaItemId)} · ${t.meetings.aiField[s.field]}`;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl bg-action-soft p-4">
+      <div className="flex items-start gap-3">
+        <Sparkles size={20} className="mt-0.5 shrink-0 text-action" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="type-body-strong text-text">{t.meetings.aiTitle}</p>
+          <p className="type-caption text-text-muted">{t.meetings.aiHint}</p>
+        </div>
+      </div>
+      <Button
+        variant="secondary"
+        size="regular"
+        loading={ask.isPending}
+        onClick={() => ask.mutate()}
+      >
+        {t.meetings.aiRun}
+      </Button>
+      {ask.isError && <FormMessage kind="error">{fieldErrorMessage(ask.error)}</FormMessage>}
+      {ask.isSuccess && ask.data.dropped > 0 && (
+        <p className="type-caption text-text-muted">{t.meetings.aiDropped(ask.data.dropped)}</p>
+      )}
+      {left && left.length === 0 && ask.isSuccess && (
+        <p className="type-caption text-text-muted">{t.meetings.aiNothing}</p>
+      )}
+      {left && left.length > 1 && (
+        <button
+          type="button"
+          onClick={() => left.forEach(take)}
+          className="type-link self-start text-action"
+        >
+          {t.meetings.aiTakeAll(left.length)}
+        </button>
+      )}
+      {left?.map((s) => (
+        <article key={`${s.agendaItemId}-${s.field}`} className="rounded-lg bg-surface p-3">
+          <p className="type-caption-strong text-text-muted">{place(s)}</p>
+          <p className="type-caption mt-1 text-text-muted line-through decoration-1">
+            {s.original}
+          </p>
+          <p className="type-body mt-1 text-text">{s.suggestion}</p>
+          <div className="mt-2 flex gap-4">
+            <button
+              type="button"
+              onClick={() => take(s)}
+              className="type-caption-strong inline-flex items-center gap-1 text-action"
+            >
+              <Check size={16} aria-hidden="true" />
+              {t.meetings.aiTake}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeft((all) => all?.filter((x) => x !== s) ?? null)}
+              className="type-caption-strong text-text-muted"
+            >
+              {t.meetings.aiKeep}
+            </button>
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }
 

@@ -9,9 +9,23 @@ People:     a person may or may not have an account (owners from the house book 
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import Enum, ForeignKey, Index, Integer, String, UniqueConstraint, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -71,7 +85,8 @@ class Building(Base):
     address: Mapped[str] = mapped_column(String)  # street and number, e.g. "ул. Липа 12"
     city: Mapped[str] = mapped_column(String)
     postal_code: Mapped[str | None] = mapped_column(String)
-    photo_url: Mapped[str | None] = mapped_column(String)
+    photo_url: Mapped[str | None] = mapped_column(String)  # "/images/<id>" (app/images)
+    photo_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     management_mode: Mapped[ManagementMode] = mapped_column(Enum(ManagementMode, name="ManagementMode"))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
@@ -141,6 +156,15 @@ class Unit(Base):
     number: Mapped[str] = mapped_column(String)  # "12", "12А"
     floor: Mapped[int] = mapped_column(Integer)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # From the book of the condominium (ЗУЕС чл. 7, ал. 2, т. 1-2), entered by the manager.
+    # Empty until known: a guess would be worse than nothing, since fees and quorums use them.
+    purpose: Mapped[str | None] = mapped_column(String)  # see UnitPurpose in schemas.py
+    area_m2: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))  # застроена площ
+    ideal_parts: Mapped[Decimal | None] = mapped_column(Numeric(7, 3))  # % of the common parts
+    # How the unit is used, for fees split by people (ЗУЕС чл. 51); see UnitUsage.
+    usage: Mapped[str] = mapped_column(String, default="LIVED_IN", server_default="LIVED_IN")
+    usage_multiplier: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))  # 3-5 for BUSINESS (ал. 5)
+    agreements: Mapped[str | None] = mapped_column(String)  # owner and user about common parts (т. 7)
 
     entrance: Mapped[Entrance] = relationship(back_populates="units")
 
@@ -149,12 +173,24 @@ class Person(Base):
     """Someone who owns or lives in a unit. Linked to an account only if they registered."""
 
     __tablename__ = "people"
+    __table_args__ = (Index("people_representative_idx", "representative_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), unique=True
     )
     full_name: Mapped[str] = mapped_column(String)
+    # First day of the birth month. Only month and year are kept: enough to know who is under 6
+    # (ЗУЕС чл. 51, ал. 2) without storing a full date of birth.
+    birth_month: Mapped[date | None] = mapped_column(Date)
+    # A company that owns a unit (ЗУЕС чл. 7, ал. 2, т. 3): name in full_name, ЕИК/БУЛСТАТ, e-mail.
+    kind: Mapped[str] = mapped_column(String, default="PERSON", server_default="PERSON")
+    eik: Mapped[str | None] = mapped_column(String)
+    email: Mapped[str | None] = mapped_column(String)
+    # For a company: the person with an account who acts for it (чл. 14, ал. 2).
+    representative_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("people.id", ondelete="SET NULL"), index=False
+    )
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -189,10 +225,66 @@ class Ownership(Base):
     person_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("people.id", ondelete="CASCADE")
     )
+    # False for an owner who does not live there (rents it out): not counted in fees by people.
+    lives_here: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     started_at: Mapped[datetime] = _created_at()
     ended_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
     unit: Mapped[Unit] = relationship()
+    person: Mapped[Person] = relationship()
+
+
+class UnitUsage(enum.StrEnum):
+    """ЗУЕС чл. 51: how a unit pays when fees are split by people."""
+
+    LIVED_IN = "LIVED_IN"  # by the people who live there (ал. 1)
+    EMPTY = "EMPTY"  # nobody lives there: as one person (ал. 9, т. 1)
+    SHORT_STAY = "SHORT_STAY"  # used up to 30 days a year: as one person (ал. 1)
+    BUSINESS = "BUSINESS"  # work with outside visitors, short-term rent: 3-5 times (ал. 5)
+
+
+class AnimalKind(enum.StrEnum):
+    DOG = "DOG"
+    CAT = "CAT"
+    OTHER = "OTHER"
+
+
+class UnitAnimal(Base):
+    """An animal that is walked outside (ЗУЕС чл. 7, ал. 6).
+
+    It counts as one more person in five costs (чл. 51, ал. 7).
+    """
+
+    __tablename__ = "unit_animals"
+    __table_args__ = (Index("unit_animals_unit_idx", "unit_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    unit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String)  # AnimalKind
+    name: Mapped[str | None] = mapped_column(String)
+    passport: Mapped[str | None] = mapped_column(String)  # optional: many owners do not have it at hand
+    created_at: Mapped[datetime] = _created_at()
+    ended_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+
+class Absence(Base):
+    """Months in which a person does not use the unit (ЗУЕС чл. 7, ал. 2, т. 5): not counted then."""
+
+    __tablename__ = "absences"
+    __table_args__ = (
+        CheckConstraint("to_month >= from_month", name="absences_order"),
+        Index("absences_unit_idx", "unit_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    unit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"))
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("people.id", ondelete="CASCADE")
+    )
+    from_month: Mapped[date] = mapped_column(Date)  # first day of the first month away
+    to_month: Mapped[date] = mapped_column(Date)  # first day of the last month away
+    created_at: Mapped[datetime] = _created_at()
+
     person: Mapped[Person] = relationship()
 
 
@@ -327,6 +419,17 @@ class ChangeAction(enum.StrEnum):
     CONTACT_REMOVED = "CONTACT_REMOVED"
     MANAGER_INVITED = "MANAGER_INVITED"
     MANAGER_JOINED = "MANAGER_JOINED"
+    UNIT_BOOK_CHANGED = "UNIT_BOOK_CHANGED"
+    HOUSEHOLD_ADDED = "HOUSEHOLD_ADDED"
+    HOUSEHOLD_REMOVED = "HOUSEHOLD_REMOVED"
+    PERSON_CHANGED = "PERSON_CHANGED"
+    ANIMAL_ADDED = "ANIMAL_ADDED"
+    ANIMAL_REMOVED = "ANIMAL_REMOVED"
+    ABSENCE_ADDED = "ABSENCE_ADDED"
+    ABSENCE_REMOVED = "ABSENCE_REMOVED"
+    UNIT_USAGE_CHANGED = "UNIT_USAGE_CHANGED"
+    COMPANY_OWNER_ADDED = "COMPANY_OWNER_ADDED"
+    REPRESENTATIVE_CHANGED = "REPRESENTATIVE_CHANGED"
 
 
 class ChangeLog(Base):

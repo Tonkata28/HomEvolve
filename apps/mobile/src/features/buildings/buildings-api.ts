@@ -55,7 +55,11 @@ export function lookupCode(code: string): Promise<LookupResult> {
   return api<LookupResult>('POST', '/join/lookup', { code });
 }
 
-export function sendJoinRequest(code: string, role: JoinRole, unitIds: string[]): Promise<MyRequest[]> {
+export function sendJoinRequest(
+  code: string,
+  role: JoinRole,
+  unitIds: string[],
+): Promise<MyRequest[]> {
   return api<MyRequest[]>('POST', '/join-requests', { code, role, unitIds });
 }
 

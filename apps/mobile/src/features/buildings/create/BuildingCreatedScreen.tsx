@@ -7,7 +7,7 @@ import { Button } from '../../../components/Button';
 import { FormMessage } from '../../../components/FormMessage';
 import { PhotoBand } from '../../../components/PhotoBand';
 import { errorMessage } from '../../../lib/error-message';
-import { t } from '../../../strings/bg';
+import { t } from '../../../strings';
 import { CreatedBuilding, CreatedEntrance, createManagerInvite, shareOrCopy } from './create-api';
 
 /**

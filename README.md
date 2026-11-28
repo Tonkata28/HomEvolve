@@ -81,6 +81,13 @@ pnpm dev:mobile
 | `sobstvenik@example.com` | Собственик на ап. 12 в „Липите“ и на ап. 3 в „Изгрев“ |
 | `naematel@example.com` | Наемател в ап. 3 в „Изгрев“; чака одобрение за ап. 5 в „Липите“ |
 | `bez.sgrada@example.com` | Регистриран, още без сграда |
+| `stoyan.genov@example.com` | Собственик на ап. 5 в „Изгрев“ |
+| `vesela.todorova@example.com` | Собственик на ап. 7 в „Изгрев“; създала групата „Коледна украса“ |
+| `boris.angelov@example.com` | Наемател в ап. 8 в „Изгрев“ |
+| `petar.kolev@example.com` | Собственик на ап. 4 във Вход Б в „Липите“ |
+| `desislava.marinova@example.com` | Собственик на ап. 6 във Вход Б в „Липите“ |
+| `nikolay.stefanov@example.com` | Наемател в ап. 9 във Вход Б в „Липите“ |
+| `radka.ivanova@example.com` | Собственик на ап. 11 във Вход Б в „Липите“ |
 
 Кодове за присъединяване: „Липите“ Вход А `LIPITEA7`, Вход Б `LIPITEB7`, „Изгрев“ `IZGREV55`.
 

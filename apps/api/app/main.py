@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
@@ -30,6 +31,7 @@ from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
 from app.finance.charges import generate_current_month
 from app.finance.router import router as finance_router
+from app.images.router import router as images_router
 from app.library.router import router as library_router
 from app.meetings.router import router as meetings_router
 from app.notifications.router import router as notifications_router
@@ -90,6 +92,12 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def rate_limit_and_headers(request: Request, call_next):
+        # Heroku ends HTTPS in its router and tells us the original scheme in X-Forwarded-Proto.
+        # A plain http:// visit would send the password unencrypted, so it is sent to https://
+        # first (308 keeps the method and body). HSTS then keeps the browser on https for a year.
+        if settings.app_env == "production" and request.headers.get("x-forwarded-proto") == "http":
+            target = request.url.replace(scheme="https")
+            return RedirectResponse(str(target), status_code=308, headers=SECURITY_HEADERS)
         # The health check is called by uptime monitors and must never be throttled.
         if request.url.path != "/api/health" and request.method != "OPTIONS":
             try:
@@ -127,6 +135,7 @@ def create_app() -> FastAPI:
     app.include_router(device_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
+    app.include_router(images_router, prefix="/api")
     # Last: everything that is not an API address is the web app (only when it is built).
     install_web_app(app, settings.web_dist_dir)
     return app

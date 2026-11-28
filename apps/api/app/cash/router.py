@@ -8,9 +8,12 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.cash import service
+from app.cash import checks, service
 from app.cash.schemas import (
     CashBookOut,
+    CashCheckIn,
+    CashCheckOut,
+    CashChecksOut,
     CashUnitFinanceOut,
     CashUnitOut,
     ControllerIn,
@@ -126,3 +129,14 @@ def controller(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> Controll
 @router.put("/condominiums/{condominium_id}/controller")
 def set_controller(condominium_id: uuid.UUID, body: ControllerIn, user: CurrentUser, db: Db) -> ControllerOut:
     return service.set_controller(db, user, condominium_id, body)
+
+
+@router.get("/condominiums/{condominium_id}/cash-checks")
+def cash_checks(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> CashChecksOut:
+    """The controller's checks of the cash (ЗУЕС чл. 24, ал. 5); everyone in the condominium sees them."""
+    return checks.checks(db, user, condominium_id)
+
+
+@router.post("/condominiums/{condominium_id}/cash-checks", status_code=201)
+def add_cash_check(condominium_id: uuid.UUID, body: CashCheckIn, user: CurrentUser, db: Db) -> CashCheckOut:
+    return checks.add_check(db, user, condominium_id, body)

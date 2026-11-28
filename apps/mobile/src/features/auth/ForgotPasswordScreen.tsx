@@ -9,7 +9,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { TextLink } from '../../components/TextLink';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { requestPasswordReset } from './auth-api';
 
 /** "Forgotten password" (Figma 714:3609): asks for the e-mail and sends a six-digit code. */
@@ -36,7 +36,11 @@ export function ForgotPasswordScreen() {
         </>
       }
     >
-      <form noValidate onSubmit={form.handleSubmit((input) => sendCode.mutate(input))} className="flex flex-col gap-6">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((input) => sendCode.mutate(input))}
+        className="flex flex-col gap-6"
+      >
         <TextField
           label={t.forgot.email}
           type="email"

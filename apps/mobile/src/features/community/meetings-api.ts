@@ -47,7 +47,13 @@ export interface ProtocolItem {
   votesAbstain: number | null;
   result: Result;
   followUp: string | null;
+  majority?: Majority;
+  unitVotes?: Record<string, Vote>;
 }
+
+export type { AttendanceMode, Majority, Round, Vote } from './quorum';
+export { MAJORITIES, quorumOf, tallyOf } from './quorum';
+import type { AttendanceMode, Majority, Round, Vote } from './quorum';
 
 export interface ProtocolAnswers {
   chair: string;
@@ -59,6 +65,8 @@ export interface ProtocolAnswers {
   proxiesNote: string | null;
   notes: string | null;
   items: ProtocolItem[];
+  attendance?: { unitId: string; mode: AttendanceMode }[];
+  round?: Round;
 }
 
 export interface ProtocolData {
@@ -66,6 +74,8 @@ export interface ProtocolData {
   info: ProtocolInfo | null;
   answers: ProtocolAnswers | null;
   totalUnits: number;
+  units: { id: string; number: string; entrance: string; idealParts: number | null }[];
+  dominantOwner: boolean;
 }
 
 export const meetingsKey = (buildingId: string) => ['community', buildingId, 'meetings'] as const;
@@ -97,6 +107,21 @@ export const fetchProtocol = (id: string) => api<ProtocolData>('GET', `/meetings
 
 export const saveProtocol = (id: string, answers: ProtocolAnswers) =>
   api<ProtocolData>('PUT', `/meetings/${id}/protocol`, answers);
+
+export interface AiSuggestion {
+  field: 'summary' | 'proposal' | 'followUp' | 'notes';
+  agendaItemId: string | null;
+  original: string;
+  suggestion: string;
+}
+
+/** Reworded texts for the form as it is now; nothing is saved (MEET06). */
+export const fetchAiSuggestions = (id: string, answers: ProtocolAnswers) =>
+  api<{ suggestions: AiSuggestion[]; dropped: number }>(
+    'POST',
+    `/meetings/${id}/protocol/ai-suggestions`,
+    answers,
+  );
 
 export const publishProtocol = (id: string) =>
   api<ProtocolData>('POST', `/meetings/${id}/protocol/publish`);

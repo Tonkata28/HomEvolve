@@ -8,9 +8,12 @@ import { AppLayout } from '../../components/AppLayout';
 import { RoundButton } from '../../components/RoundButton';
 import { Button } from '../../components/Button';
 import { TextField } from '../../components/TextField';
-import { t } from '../../strings/bg';
+import { lang, locale, t } from '../../strings';
+import { switchLang, type Lang } from '../../strings/lang';
 import { useAuth } from '../auth/auth-context';
 import { setSignOutNotice } from '../../lib/return-to';
+import { PhotoPicker } from '../../components/PhotoPicker';
+import { imageSrc, setProfilePhoto } from '../../lib/photos';
 import './profile.css';
 
 type Building = { id: string; name: string; roles: { kind: string; unit: string | null }[] };
@@ -18,6 +21,7 @@ type Profile = {
   fullName: string;
   email: string;
   phone: string | null;
+  photoUrl: string | null;
   passwordChangedAt: string | null;
   buildings: Building[];
 };
@@ -115,9 +119,23 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 export function ProfileScreen() {
   const q = useProfile();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const back = useProfileBack('/home');
   const [language, setLanguage] = useState(false);
+  const [changingLang, setChangingLang] = useState(false);
+
+  /** Saves the language on the server too (for emails), then rebuilds the app in it. */
+  async function chooseLanguage(code: Lang) {
+    if (code === lang) return setLanguage(false);
+    setChangingLang(true);
+    try {
+      await api('PUT', '/profile/language', { language: code });
+    } catch {
+      /* the app still switches; emails follow the next time it is saved */
+    }
+    switchLang(code);
+  }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -151,16 +169,27 @@ export function ProfileScreen() {
           <ArrowLeft size={22} />
         </RoundButton>
         <div className="profile-identity">
-          <span className="profile-avatar">
-            {p.fullName
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((s) => s[0])
-              .join('')}
-          </span>
+          {imageSrc(p.photoUrl) ? (
+            <img src={imageSrc(p.photoUrl)!} alt="" className="profile-avatar object-cover" />
+          ) : (
+            <span className="profile-avatar">
+              {p.fullName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((s) => s[0])
+                .join('')}
+            </span>
+          )}
           <div>
             <h1 className="profile-name">{p.fullName}</h1>
             <p>{roles || t.profile.personalFallback}</p>
+            <PhotoPicker
+              hasPhoto={Boolean(p.photoUrl)}
+              onSave={async (imageId) => {
+                await setProfilePhoto(imageId);
+                await queryClient.invalidateQueries({ queryKey: profileKey });
+              }}
+            />
           </div>
         </div>
         <Group title={t.profile.personal}>
@@ -171,7 +200,7 @@ export function ProfileScreen() {
             value={
               p.passwordChangedAt
                 ? t.profile.passwordChangedOn(
-                    new Date(p.passwordChangedAt).toLocaleDateString('bg-BG'),
+                    new Date(p.passwordChangedAt).toLocaleDateString(locale),
                   )
                 : t.profile.changePassword
             }
@@ -182,7 +211,7 @@ export function ProfileScreen() {
         <Group title={t.profile.preferences}>
           <Row
             label={t.profile.language}
-            value={t.profile.bulgarian}
+            value={lang === 'en' ? t.profile.english : t.profile.bulgarian}
             onClick={() => setLanguage(true)}
           />
           <Row
@@ -231,11 +260,29 @@ export function ProfileScreen() {
             >
               <Globe aria-hidden="true" />
               <h2 id="language-title">{t.profile.languageTitle}</h2>
-              <p className="profile-language">
-                <span>{t.profile.bulgarian}</span>
-                <Check aria-label={t.profile.languageSelected} />
-              </p>
-              <p>{t.profile.languageOnlyBulgarian}</p>
+              <div role="radiogroup" aria-labelledby="language-title" className="profile-languages">
+                {(
+                  [
+                    ['bg', t.profile.bulgarian],
+                    ['en', t.profile.english],
+                  ] as [Lang, string][]
+                ).map(([code, name]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    role="radio"
+                    aria-checked={lang === code}
+                    lang={code}
+                    className="profile-language"
+                    disabled={changingLang}
+                    onClick={() => void chooseLanguage(code)}
+                  >
+                    <span>{name}</span>
+                    {lang === code && <Check aria-label={t.profile.languageSelected} />}
+                  </button>
+                ))}
+              </div>
+              <p>{t.profile.languageHint}</p>
               <Button autoFocus onClick={() => setLanguage(false)}>
                 {t.profile.understood}
               </Button>

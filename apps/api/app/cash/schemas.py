@@ -51,7 +51,7 @@ class ReceiptOut(CamelModel):
     unit_label: str
     payer_name: str
     registered: bool
-    covers: str  # "Ноември 2026 (5 пера), октомври 2026"
+    covers: str  # "Ноември 2026 (5 категории), октомври 2026"
     amount_cents: int
     received_by: str
     created_at: datetime
@@ -174,3 +174,28 @@ class ControllerOut(CamelModel):
 
 class ControllerIn(CamelModel):
     person_id: uuid.UUID | None  # None removes the controller
+
+
+class CashCheckIn(CamelModel):
+    checked_on: date
+    counted_cents: int = Field(ge=0, le=100_000_000)
+    result: Literal["OK", "VIOLATION"]
+    findings: str | None = Field(default=None, max_length=3000)
+
+
+class CashCheckOut(CamelModel):
+    id: uuid.UUID
+    checked_on: date
+    counted_cents: int
+    book_cents: int
+    difference_cents: int  # counted minus the book
+    result: Literal["OK", "VIOLATION"]
+    findings: str | None
+    author_name: str
+    created_at: datetime
+
+
+class CashChecksOut(CamelModel):
+    checks: list[CashCheckOut]
+    can_check: bool  # the controller (or, without one, nobody here: the meeting picks people)
+    book_cents: int  # the balance now, to compare while counting

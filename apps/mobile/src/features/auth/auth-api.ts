@@ -1,10 +1,6 @@
-import {
-  LoginInput,
-  RegisterInput,
-  ResetPasswordInput,
-  SessionDto,
-} from '@homevolve/shared';
+import { LoginInput, RegisterInput, ResetPasswordInput, SessionDto } from '@homevolve/shared';
 import { adoptSession, api } from '../../lib/api-client';
+import { lang } from '../../strings';
 
 /** Thin, typed wrappers around the /auth endpoints. Screens never build URLs themselves. */
 
@@ -18,7 +14,8 @@ export async function login(input: LoginInput): Promise<void> {
 }
 
 export function register(input: RegisterInput): Promise<RegistrationResult> {
-  return api<RegistrationResult>('POST', '/auth/register', input);
+  // The confirmation e-mail goes out in the language the app is shown in.
+  return api<RegistrationResult>('POST', '/auth/register', { ...input, language: lang });
 }
 
 export function resendVerification(email: string): Promise<void> {
@@ -31,7 +28,9 @@ export async function verifyEmail(token: string): Promise<void> {
 
 /** Returns true once the e-mail has been confirmed and this device is signed in. */
 export async function completeRegistration(waitToken: string): Promise<boolean> {
-  const session = await api<SessionDto | undefined>('POST', '/auth/complete-registration', { waitToken });
+  const session = await api<SessionDto | undefined>('POST', '/auth/complete-registration', {
+    waitToken,
+  });
   if (!session) return false;
   await adoptSession(session);
   return true;

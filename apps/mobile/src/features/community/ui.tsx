@@ -1,18 +1,22 @@
 import { Users } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
+import { imageSrc } from '../../lib/photos';
 import { attachmentUrl, initials } from './chat-api';
 
 /** Round avatar: the group photo if there is one, else initials, else a people icon (CHAT 6.6). */
 export function Avatar({
   name,
   photoId,
+  photoUrl,
   group = false,
   size = 40,
 }: {
   name: string;
   photoId?: string | null;
+  /** A profile photo ("/images/…"), shown instead of the initials. */
+  photoUrl?: string | null;
   group?: boolean;
   size?: number;
 }) {
@@ -28,11 +32,17 @@ export function Avatar({
     };
   }, [photoId]);
   const style = { width: size, height: size };
+  const profile = imageSrc(photoUrl);
+  if (profile)
+    return (
+      <img src={profile} alt="" style={style} className="shrink-0 rounded-pill object-cover" />
+    );
   if (src)
     return <img src={src} alt="" style={style} className="shrink-0 rounded-pill object-cover" />;
   return (
     <span
-      style={style}
+      // The initials grow with the circle: tiny letters in a large avatar look lost.
+      style={{ ...style, fontSize: size >= 56 ? Math.round(size * 0.36) : undefined }}
       aria-hidden="true"
       className="type-caption-strong flex shrink-0 items-center justify-center rounded-pill bg-action-soft text-action"
     >
@@ -46,23 +56,38 @@ export function Popover({
   anchor,
   onClose,
   label,
+  align = 'start',
   children,
 }: {
   anchor: { x: number; y: number };
   onClose: () => void;
   label: string;
+  /** 'end': `anchor.x` is the right edge of the button and the menu lines up with it. */
+  align?: 'start' | 'end';
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(anchor);
   useEffect(() => {
-    // Keep the menu fully on screen.
-    const rect = box.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = Math.min(anchor.x, window.innerWidth - rect.width - 12);
-    const y = Math.min(anchor.y, window.innerHeight - rect.height - 12);
-    setPosition({ x: Math.max(12, x), y: Math.max(12, y) });
-  }, [anchor]);
+    const element = box.current;
+    if (!element) return;
+    // Keep the menu inside the app's column (on a wide screen the app is a centred column, not
+    // the whole window), and measure again whenever its content changes size.
+    const place = () => {
+      const rect = element.getBoundingClientRect();
+      const column = document.querySelector('.app-column')?.getBoundingClientRect();
+      const left = Math.max(column?.left ?? 0, 0) + 12;
+      const right = Math.min(column?.right ?? window.innerWidth, window.innerWidth) - 12;
+      const wanted = align === 'end' ? anchor.x - rect.width : anchor.x;
+      const x = Math.max(left, Math.min(wanted, right - rect.width));
+      const y = Math.max(12, Math.min(anchor.y, window.innerHeight - rect.height - 12));
+      setPosition({ x, y });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [anchor, align]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', close);
@@ -82,7 +107,7 @@ export function Popover({
         role="menu"
         aria-label={label}
         style={{ left: position.x, top: position.y }}
-        className="fixed z-50 min-w-[220px] rounded-[14px] bg-surface py-1.5 shadow-speed-dial"
+        className="fixed z-50 max-w-[calc(100vw-24px)] min-w-[220px] rounded-[14px] bg-surface py-1.5 shadow-speed-dial"
       >
         {children}
       </div>
@@ -248,10 +273,74 @@ export function shortTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   }
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return t.chat.yesterday;
-  return date.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit' });
+  return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+}
+
+/**
+ * Asks for a short text in the app's own sheet (instead of the browser's grey prompt box):
+ * a note on a signal, the reason for a reversal, what is wrong with an expense.
+ */
+export function PromptSheet({
+  title,
+  placeholder,
+  confirm,
+  minLength = 2,
+  onSubmit,
+  onClose,
+}: {
+  title: string;
+  placeholder?: string;
+  confirm: string;
+  minLength?: number;
+  onSubmit: (text: string) => void;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState('');
+  const ready = text.trim().length >= minLength;
+  return (
+    <BottomSheet label={title} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ready) {
+            onSubmit(text.trim());
+            onClose();
+          }
+        }}
+      >
+        <h2 className="type-title-3 text-text">{title}</h2>
+        <textarea
+          autoFocus
+          rows={3}
+          maxLength={500}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={placeholder}
+          aria-label={title}
+          className="type-body mt-3 w-full resize-none rounded-md bg-surface p-3 text-text outline-1 -outline-offset-1 outline-border-strong placeholder:text-text-muted focus:outline-2 focus:outline-action"
+        />
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="type-body-strong h-11 rounded-pill bg-action-soft text-action"
+          >
+            {t.chat.cancel}
+          </button>
+          <button
+            type="submit"
+            disabled={!ready}
+            className="type-body-strong h-11 rounded-pill bg-action text-action-text disabled:opacity-50"
+          >
+            {confirm}
+          </button>
+        </div>
+      </form>
+    </BottomSheet>
+  );
 }

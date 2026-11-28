@@ -21,7 +21,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { BottomSheet } from '../community/ui';
 import { BackTitle, IconTile, List, ManagerRows, Section } from './BuildingScreens';
 import {
@@ -105,12 +105,19 @@ export function SupportScreen() {
         ))}
       </List>
       {support.data && contacts.length === 0 && (
-        <p className="type-body mt-3 rounded-xl bg-surface p-4 text-text-muted">
-          {canEdit ? t.building.supportEmptyManager : t.building.supportEmpty}
-        </p>
+        <EmptyState
+          icon={Wrench}
+          title={t.building.supportEmptyTitle}
+          text={canEdit ? t.building.supportEmptyManager : t.building.supportEmpty}
+        />
       )}
       {canEdit && (
-        <Button className="mt-4" size="regular" variant="secondary" onClick={() => setEditing('new')}>
+        <Button
+          className="mt-4"
+          size="regular"
+          variant="secondary"
+          onClick={() => setEditing('new')}
+        >
           <Plus size={18} aria-hidden="true" />
           {t.building.addContact}
         </Button>
@@ -173,8 +180,10 @@ function ContactForm({
   return (
     <BottomSheet label={title} onClose={onClose}>
       {/* Five fields: on a short phone, or with the keyboard open, the form scrolls. */}
-      <form onSubmit={submit} className="-mx-1 flex max-h-[78dvh] flex-col gap-4 overflow-y-auto px-1">
-
+      <form
+        onSubmit={submit}
+        className="-mx-1 flex max-h-[78dvh] flex-col gap-4 overflow-y-auto px-1"
+      >
         <h2 className="type-title-3 text-text">{title}</h2>
         <div className="flex flex-col gap-2">
           <label htmlFor={categoryId} className="type-label text-text">
@@ -288,9 +297,11 @@ export function PeopleRegisterScreen() {
         />
       </label>
       {people.data && shown.length === 0 && (
-        <p className="type-body mt-3 rounded-xl bg-surface p-4 text-text-muted">
-          {t.building.peopleEmpty}
-        </p>
+        <EmptyState
+          icon={Search}
+          title={t.building.peopleEmpty}
+          text={t.building.peopleEmptyText}
+        />
       )}
       {shown.length > 0 && (
         <List className="mt-3">
@@ -396,7 +407,7 @@ export function ChangeHistoryScreen() {
     queryFn: () => fetchHistory(buildingId),
   });
   const changes = history.data?.changes ?? [];
-  const when = new Intl.DateTimeFormat('bg-BG', {
+  const when = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -409,9 +420,11 @@ export function ChangeHistoryScreen() {
       <BackTitle to={`/buildings/${buildingId}/building`} title={t.building.history} />
       {history.isError && <FormMessage kind="error">{errorMessage(history.error)}</FormMessage>}
       {history.data && changes.length === 0 && (
-        <p className="type-body mt-3 rounded-xl bg-surface p-4 text-text-muted">
-          {t.building.historyEmpty}
-        </p>
+        <EmptyState
+          icon={Clock}
+          title={t.building.historyEmpty}
+          text={t.building.historyEmptyText}
+        />
       )}
       {changes.length > 0 && (
         <List className="mt-3">
@@ -437,6 +450,27 @@ export function ChangeHistoryScreen() {
       )}
       <Note icon={Clock}>{t.building.historyNote}</Note>
     </Section>
+  );
+}
+
+/** The empty state used across the app (as in „Документи“): icon, title, one line. */
+function EmptyState({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="mt-8 flex flex-col items-center text-center">
+      <span className="flex size-[72px] items-center justify-center rounded-pill bg-action-soft text-action">
+        <Icon size={28} strokeWidth={1.6} aria-hidden="true" />
+      </span>
+      <h2 className="type-title-3 mt-4 text-text">{title}</h2>
+      <p className="type-body mt-2 max-w-[280px] text-text-muted">{text}</p>
+    </div>
   );
 }
 

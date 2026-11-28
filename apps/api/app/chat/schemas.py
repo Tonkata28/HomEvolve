@@ -10,6 +10,8 @@ from app.auth.schemas import CamelModel
 from app.chat.models import AttachmentKind, ConversationKind, MessageKind
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+DAILY_ATTACHMENTS = 40  # files one person may upload in 24 hours
+DAILY_ATTACHMENT_BYTES = 60 * 1024 * 1024
 MAX_PINNED = 3
 
 
@@ -85,6 +87,7 @@ class ContactOut(CamelModel):
     units: list[str]  # "Ап. 7 · Вход А · ет. 3"
     phone: str | None
     email: str | None
+    photo_url: str | None = None  # a profile photo is shown to neighbours like the name
     direct_conversation_id: uuid.UUID | None
     blocked_by_me: bool
 
@@ -160,3 +163,7 @@ class SharingIn(CamelModel):
 
 class SharingOut(SharingIn):
     phone: str | None  # so the screen can say "add a phone first"
+
+
+class GroupPhotoIn(CamelModel):
+    photo_id: uuid.UUID | None = None  # None removes it; the group shows the people icon again

@@ -8,7 +8,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { TextField } from '../../components/TextField';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { lookupCode } from './buildings-api';
 
 /** Step 1 of joining: type the code from the manager (Figma 714:4002, wrong code 714:4019). */
@@ -51,7 +51,10 @@ export function JoinCodeScreen() {
       description={t.join.description}
     >
       <form noValidate onSubmit={submit} className="rounded-xl bg-surface p-5">
-        <div className="flex size-16 items-center justify-center rounded-pill bg-action-soft text-action" aria-hidden="true">
+        <div
+          className="flex size-16 items-center justify-center rounded-pill bg-action-soft text-action"
+          aria-hidden="true"
+        >
           <Building size={28} strokeWidth={1.6} />
         </div>
         <h2 className="type-title-2 mt-4 text-text">{t.join.findTitle}</h2>

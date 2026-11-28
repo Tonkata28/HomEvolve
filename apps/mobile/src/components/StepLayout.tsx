@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { ReactNode } from 'react';
-import { t } from '../strings/bg';
+import { t } from '../strings';
 import { Button } from './Button';
 import { PhotoBand } from './PhotoBand';
 import { RoundButton } from './RoundButton';

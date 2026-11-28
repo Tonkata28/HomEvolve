@@ -8,7 +8,7 @@ function documentsCount(n: number): string {
   return n === 1 ? '1 документ' : `${n} документа`;
 }
 
-export const t = {
+export const bg = {
   brand: 'HomEvolve',
   copyright: (year: number) => `© ${year} HomEvolve`,
 
@@ -108,6 +108,8 @@ export const t = {
     createButton: 'Създай сграда',
     addMenuJoin: 'Присъедини се към сграда',
     addMenuCreate: 'Създай сграда',
+    addMenuJoinText: 'С кода от домоуправителя',
+    addMenuCreateText: 'Ставаш домоуправител на нова сграда',
     joinButton: 'Присъедини се към сграда',
     requestsTitle: 'Заявки',
     pending: 'Очаква одобрение',
@@ -198,7 +200,19 @@ export const t = {
     contactsMenu: 'Контакти',
   },
 
+  photos: {
+    add: 'Добави снимка',
+    change: 'Смени снимката',
+    remove: 'Премахни',
+    uploading: 'Качване…',
+  },
+
   building: {
+    buildingPhoto: 'Снимка на сградата',
+    buildingPhotoText: 'Сменя се от „За сградата“ · виждат я всички',
+    houseBook: 'Домова книга (PDF)',
+    houseBookText: 'Текущото състояние, готово за печат',
+    controllerTitle: 'Като контрольор',
     myUnits: 'Моите обекти',
     apartment: (number: string) => `Апартамент ${number}`,
     entranceFloor: (entrance: string, floor: number) => `Вход ${entrance} · Етаж ${floor}`,
@@ -217,9 +231,9 @@ export const t = {
     ownership: (names: string) => `Собственост: ${names}`,
     you: 'Ти',
     people: 'Хора и домакинства',
-    peopleText: (owners: number, occupants: number) =>
+    peopleText: (owners: number, living: number) =>
       `${owners === 1 ? '1 собственик' : `${owners} собственици`} · ${
-        occupants === 1 ? '1 обитател' : `${occupants} обитатели`
+        living === 0 ? 'никой не живее тук' : living === 1 ? '1 живее тук' : `${living} живеят тук`
       }`,
     peopleTitle: (number: string) => `Хора · Апартамент ${number}`,
     owners: 'Собственици',
@@ -241,6 +255,14 @@ export const t = {
     managerOf: (entrances: string[]) =>
       entrances.length ? `Домоуправител на Вход ${entrances.join(', ')}` : 'Домоуправител',
     structure: 'Структура',
+    structureText: 'Входове и общи части',
+    structureTitle: 'Структура на сградата',
+    structureNote:
+      'Площта и идеалните части идват от Книгата на етажната собственост и се попълват от домоуправителя.',
+    entranceArea: (area: string) => `${area} застроена площ`,
+    entrancesCount: (n: number) => (n === 1 ? '1 вход' : `${n} входа`),
+    floorsCount: (n: number) => (n === 1 ? '1 етаж' : `${n} етажа`),
+    unitsCount: (n: number) => (n === 1 ? '1 обект' : `${n} обекта`),
     entranceRow: (name: string) => `Вход ${name}`,
     entranceText: (units: number, floors: number) =>
       `${units} обекта · ${floors === 1 ? '1 етаж' : `${floors} етажа`}`,
@@ -258,9 +280,43 @@ export const t = {
       `${names.join(', ')}${confirmed < names.length ? ` · ${names.length - confirmed} без профил` : ''}`,
     nothingFound: 'Няма обекти, които да отговарят.',
     privacyNote: 'Регистърът показва домовата книга. Личните данни на живущите остават скрити.',
+    unconfirmedFilter: 'Непотвърдени',
+    purpose: {
+      APARTMENT: 'Апартамент',
+      STUDIO: 'Ателие',
+      OFFICE: 'Офис',
+      SHOP: 'Магазин',
+      GARAGE: 'Гараж',
+      STORAGE: 'Склад',
+      OTHER: 'Друго',
+    } as Record<string, string>,
+    idealParts: (text: string) => `${text} идеални части`,
+    bookTitle: 'Данни от домовата книга',
+    bookHint:
+      'Препиши ги от Книгата на етажната собственост (ЗУЕС, чл. 7). Празно поле значи „още не е известно“.',
+    bookEdit: 'Промени данните',
+    bookAdd: 'Попълни площ и идеални части',
+    bookPurpose: 'Предназначение',
+    bookNoPurpose: 'Не е посочено',
+    bookArea: 'Застроена площ (м²)',
+    bookIdealParts: 'Идеални части (%)',
+    bookInvalid: 'Въведи число, напр. 78,4',
+    bookSaved: 'Данните са записани.',
+    idealTotal: (label: string, total: string) => `${label}: идеалните части са ${total} от 100 %`,
+    idealTotalHint:
+      'Попълни ги за всички обекти, за да могат таксите за ремонт да се разпределят по тях.',
+    noProfile: 'Без профил',
+    noOwnerTitle: 'Няма собственик в домовата книга',
+    noOwnerText:
+      'Покани собственика с линк. Той се присъединява с кода, а заявката идва при теб за одобрение.',
+    withoutProfileTitle: (names: string) => `${names} още няма профил`,
+    withoutProfileText:
+      'Покани го с линк. След регистрацията заявката идва при теб и я сравняваш с домовата книга.',
+    inviteOwner: 'Покани собственика',
+    inviteOwnerText: (building: string, entrance: string, number: string, link: string) =>
+      `Здравейте! Поканени сте в HomEvolve за ${building}, вход ${entrance}, ап. ${number}: ${link}. Изберете „Собственик“ и апартамента; ще одобря заявката.`,
     rules: 'Правила',
-    rulesText: (n: number) =>
-      n ? `Документи на сградата · ${n}` : 'Документи на сградата',
+    rulesText: (n: number) => (n ? `Документи на сградата · ${n}` : 'Документи на сградата'),
     support: 'Поддръжка и контакти',
     supportText: 'Асансьор · Врати · Аварии',
     supportCategory: {
@@ -269,8 +325,10 @@ export const t = {
       EMERGENCY: 'Аварии: ток, вода, газ',
       OTHER: 'Друго',
     },
-    supportEmpty: 'Домоуправителят още не е добавил контакти.',
-    supportEmptyManager: 'Добави кого да търсят живущите: асансьорна фирма, домофон, аварийни служби.',
+    supportEmptyTitle: 'Още няма контакти',
+    supportEmpty: 'Домоуправителят ще добави тук асансьорната фирма, домофона и аварийните служби.',
+    supportEmptyManager:
+      'Добави кого да търсят живущите: асансьорна фирма, домофон, аварийни служби.',
     supportDanger: 'При непосредствена опасност звъни на 112.',
     addContact: 'Добави контакт',
     editContact: 'Промени контакта',
@@ -288,20 +346,24 @@ export const t = {
     peopleSearch: 'Име, обект или роля',
     personLine: (relation: string, unit: string, entrance: string, hasAccount: boolean) =>
       `${relation} · Апартамент ${unit} · Вход ${entrance}${hasAccount ? '' : ' · без профил'}`,
-    peopleEmpty: 'Няма хора, които да отговарят.',
+    peopleEmpty: 'Няма хора, които да отговарят',
+    peopleEmptyText: 'Опитай с друго име, номер на апартамент или роля.',
     peopleNote: 'Данните са само за обектите, които управляваш в тази сграда.',
     devices: 'Устройства и достъп',
     devicesText: 'Входове · Гаражи · Разрешения',
     online: 'Онлайн',
     offline: 'Офлайн',
-    allowed: (n: number) => (n === 1 ? '1 човек с право да отваря' : `${n} души с право да отварят`),
+    allowed: (n: number) =>
+      n === 1 ? '1 човек с право да отваря' : `${n} души с право да отварят`,
     noDevice: 'Няма свързан контролер',
     devicesNote: 'Правото да управляваш разрешенията е отделно от правото да отваряш.',
     reason: 'Основание (по желание)',
     reasonPlaceholder: 'Защо правиш промяната',
     history: 'История на промените',
     historyText: 'Автор, време и основание',
-    historyEmpty: 'Още няма промени.',
+    historyEmpty: 'Още няма промени',
+    historyEmptyText:
+      'Тук ще се появи всяко одобрение, отказ и промяна в регистрите: кой, кога и защо.',
     historyNote:
       'Всеки запис пази автора, времето и основанието. Записите не могат да се променят или изтриват.',
     historyAction: {
@@ -313,8 +375,93 @@ export const t = {
       CONTACT_REMOVED: 'Изтрит контакт',
       MANAGER_INVITED: 'Покана за домоуправител',
       MANAGER_JOINED: 'Нов домоуправител',
+      UNIT_BOOK_CHANGED: 'Променени данни на обект',
+      HOUSEHOLD_ADDED: 'Вписан живущ',
+      HOUSEHOLD_REMOVED: 'Отписан живущ',
+      PERSON_CHANGED: 'Променени данни на човек',
+      ANIMAL_ADDED: 'Вписано животно',
+      ANIMAL_REMOVED: 'Отписано животно',
+      ABSENCE_ADDED: 'Вписано отсъствие',
+      ABSENCE_REMOVED: 'Изтрито отсъствие',
+      UNIT_USAGE_CHANGED: 'Променено ползване на обект',
     } as Record<string, string>,
     historyOther: 'Промяна',
+  },
+
+  dossier: {
+    missingData:
+      'Липсват данни: въведи възрастта на всички. Новите собственици и наематели подават данните за домовата книга до 15 дни (ЗУЕС чл. 7, ал. 3).',
+    title: 'Досие на обекта',
+    rowTitle: 'Досие',
+    rowText: 'Живущи, възраст, животни, отсъствия',
+    hint: 'Данните от домовата книга по ЗУЕС чл. 7. Промяната от собственик е неговата декларация и остава в историята.',
+    usageTitle: 'Как се ползва',
+    usage: {
+      LIVED_IN: 'Обитаван',
+      EMPTY: 'Необитаем',
+      SHORT_STAY: 'До 30 дни в годината',
+      BUSINESS: 'Бизнес или краткосрочен наем',
+    },
+    usageHelp: {
+      LIVED_IN: 'Плаща се за всеки, който живее тук. Децата под 6 години не плащат.',
+      EMPTY: 'Никой не живее тук: плаща се като за един човек.',
+      SHORT_STAY: 'Ползва се до 30 дни в годината: плаща се като за един човек.',
+      BUSINESS:
+        'Дейност с външни посетители: от 3 до 5 пъти повече, по решение на общото събрание.',
+    },
+    multiplier: 'Пъти по решение на ОС',
+    timesValue: (n: number) => `× ${n}`,
+    counted: (people: string, withAnimals: string) =>
+      `При такса по брой хора: ${people}; с животните: ${withAnimals}`,
+    agreements: 'Уговорки между собственик и ползвател',
+    agreementsPlaceholder: 'Например: наемателят плаща асансьора',
+    people: 'Хора',
+    relation: {
+      OWNER: 'Собственик',
+      RESIDENT: 'Член на домакинството',
+      TENANT: 'Наемател',
+    },
+    born: (month: string) => `Роден(а) ${month}`,
+    noAge: 'Не е въведена възраст',
+    underSix: 'Под 6 г.',
+    notLiving: 'Не живее тук',
+    addPerson: 'Впиши живущ',
+    fullName: 'Име и фамилия',
+    birthMonth: 'Месец и година на раждане',
+    birthHint: 'Пазим само месеца и годината: колкото да знаем кой е под 6 години.',
+    livesHere: 'Живее в обекта',
+    removePerson: 'Отпиши',
+    absences: 'Отсъствия',
+    absencesHint: 'Месеци, в които човекът не ползва обекта. Тогава не се брои.',
+    addAbsence: 'Впиши отсъствие',
+    person: 'Човек',
+    fromMonth: 'От месец',
+    toMonth: 'До месец',
+    absenceRange: (from: string, to: string) => (from === to ? from : `${from} – ${to}`),
+    animals: 'Животни',
+    animalsHint:
+      'Животните, които се извеждат, се броят като един човек за ток, вода, отопление, почистване и асансьор.',
+    addAnimal: 'Впиши животно',
+    animalKind: { DOG: 'Куче', CAT: 'Котка', OTHER: 'Друго' },
+    kind: 'Вид',
+    animalName: 'Име (по желание)',
+    passport: 'Ветеринарен паспорт (по желание)',
+    passportValue: (n: string) => `Паспорт ${n}`,
+    remove: 'Премахни',
+    edit: 'Промени',
+    empty: 'Няма вписани',
+    addCompany: 'Впиши фирма собственик',
+    companyName: 'Наименование',
+    eik: 'ЕИК или БУЛСТАТ',
+    companyEmail: 'Имейл на фирмата (по желание)',
+    representativeEmail: 'Имейл на представителя (по желание)',
+    representativeHint:
+      'Управителят на фирмата или човек с пълномощно от нея. Трябва да има профил в приложението.',
+    company: 'Фирма',
+    eikValue: (eik: string) => `ЕИК ${eik}`,
+    through: (name: string) => `чрез ${name}`,
+    noRepresentative: 'Без представител',
+    save: 'Запази',
   },
 
   documents: {
@@ -420,6 +567,8 @@ export const t = {
       CASH_RECEIPT: 'Финанси',
       PAYMENT: 'Финанси',
       BUILDING_DELETED: 'Сгради',
+      HOUSE_BOOK_DUE: 'Домова книга',
+      FEE_REMINDER: 'Финанси',
     },
     poll: (question: string) => `Нова анкета: ${question}`,
     pollDeadline: (date: string) => `Краен срок: ${date}`,
@@ -432,6 +581,12 @@ export const t = {
     withdrawalApproved: 'Сигналът ти е оттеглен',
     withdrawalRejected: 'Оттеглянето на сигнала е отказано',
     joinRequest: 'Нова заявка за присъединяване',
+    houseBookDue: 'Попълни досието на обекта',
+    feeReminder: 'Напомняне за неплатени такси',
+    feeReminderDetail: (unit: string, amount: string, manager: string) =>
+      `${unit} · ${amount} · от ${manager}`,
+    houseBookDueDetail: (unit: string, entrance: string, due: string) =>
+      `Ап. ${unit} · Вход ${entrance}: данните за домовата книга се подават до ${due} (ЗУЕС чл. 7, ал. 3)`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>
       `${name} · ап. ${unit}, вход ${entrance} · ${owner ? 'собственик' : 'наемател'}`,
     joinApproved: 'Заявката ти е одобрена',
@@ -488,7 +643,7 @@ export const t = {
       },
       {
         q: 'Как да платя таксите си?',
-        a: 'От „Финанси“ избираш месеца или отделни пера и плащаш с Google Pay. Плащането отива директно по сметката на етажната собственост.',
+        a: 'От „Финанси“ избираш месеца или отделни категории и плащаш с Google Pay. Плащането отива директно по сметката на етажната собственост.',
       },
       {
         q: 'Как да отключа входа от приложението?',
@@ -721,7 +876,7 @@ export const t = {
     myFinances: 'Моите финанси',
     reports: 'Отчети',
     toPay: 'За плащане',
-    lateMonths: (n: number) => (n === 1 ? '1 месец закъснение' : `${n} месеца закъснение`),
+    lateDays: (n: number) => (n === 1 ? '1 ден закъснение' : `${n} дни закъснение`),
     monthDue: (month: string, due: string) => `${month} · до ${due}`,
     overdueSince: (month: string) => `Просрочено от ${month}`,
     pay: (amount: string) => `Плати ${amount}`,
@@ -731,12 +886,29 @@ export const t = {
     paidNow: (amount: string) => `Платено ${amount}`,
     today: (date: string) => `Днес, ${date}`,
     noCharges: 'Още няма начисления',
+    chartTitle: 'Месечни такси',
+    chartPeriod: (from: string, to: string, year: string, unit: string) =>
+      `${from} – ${to} ${year} · ${unit}`,
+    chartChange: (pct: number, month: string) => `${pct}% спрямо ${month}.`,
+    breakdown: 'Виж разбивката',
     noChargesHint: 'Когато домоуправителят зададе таксите, те ще се появят тук.',
+    /** "Ап. 7 · Вход А" → names the entrance, whose manager sets the fees. */
+    noChargesHintFor: (unitLabel: string) => {
+      const entrance = unitLabel.split(' · ')[1];
+      return entrance
+        ? `Домоуправителят на ${entrance.replace('Вход', 'вход')} още не е задал такси. Когато ги зададе, ще се появят тук.`
+        : 'Когато домоуправителят зададе таксите, те ще се появят тук.';
+    },
     buildingThisMonth: 'Сградата този месец',
     unitsPaid: (paid: number, total: number) => `${paid} от ${total} обекта са платили`,
     payments: 'Плащания и разписки',
     lastPayment: (amount: string, date: string) => `Последно: ${amount} · ${date}`,
     noPayments: 'Още няма плащания',
+    paidByCard: 'С карта',
+    remind: 'Напомни',
+    reminded: 'Напомнено днес',
+    paidInCash: 'В брой',
+    paymentFor: (months: string) => `За ${months}`,
     unit: 'Обект',
     categories: {
       CLEANING: 'Почистване',
@@ -752,9 +924,10 @@ export const t = {
     remainder: (month: string) => `${month} · остатък`,
     overdueFrom: (date: string) => `Просрочено от ${date}`,
     providerNote: 'Плащането се обработва от Stripe. Не пазим данни за картата ти.',
+    testTitle: 'Тестово плащане: не се движат реални пари',
     selected: 'Избрано за плащане',
     itemsMonths: (items: number, months: number) =>
-      `${items} ${items === 1 ? 'перо' : 'пера'} · ${months} ${months === 1 ? 'месец' : 'месеца'}`,
+      `${items} ${items === 1 ? 'категория' : 'категории'} · ${months} ${months === 1 ? 'месец' : 'месеца'}`,
     remaining: (amount: string) => `Остава ${amount}`,
     nothingSelected: 'Избери какво да платиш',
     failedTitle: 'Плащането не мина',
@@ -771,7 +944,7 @@ export const t = {
       `${paid} от ${total} обекта са платили${due ? ` · падеж ${due}` : ''}`,
     notPaid: 'Не са платили',
     noneLate: 'Няма просрочени плащания.',
-    months: (n: number) => (n === 1 ? '1 месец' : `${n} месеца`),
+    months: (n: number) => (n === 1 ? '1 неплатен месец' : `${n} неплатени месеца`),
     seeAll: (n: number, amount: string) => `Виж всички ${n} · ${amount} общо`,
     chargeMonth: (month: string) => `Начисления за ${month}`,
     monthCharged: (month: string) => `${month} е начислен`,
@@ -779,36 +952,84 @@ export const t = {
       n ? `Начислени са ${n} задължения.` : 'Няма нови задължения за начисляване.',
     rules: 'Правила за разпределение',
     noRules: 'Още няма зададени такси',
-    noRulesHint: 'Задай перата и сумите, за да се начисляват всеки месец.',
+    noRulesHint: 'Задай категориите и сумите, за да се начисляват всеки месец.',
     setRules: 'Задай таксите',
     // Unpaid list (722:7004), history (706:2286), reports (708:2704)
     unpaidTitle: 'Не са платили',
     historyTitle: 'История и фондове',
     fundsTitle: 'Наличности по фондове',
+    noChargesMonth: 'Няма начислени такси за този месец.',
+    whereTitle: 'Къде са парите',
+    inCash: 'В брой (касата)',
+    onAccount: 'По сметка (плащания с карта)',
+    whereNote:
+      'Плащанията с карта отиват по банковата сметка на етажната собственост. В демото Stripe е в тестов режим и не се движат реални пари.',
     funds: { REPAIR: 'Ремонт и обновяване', MAINTENANCE: 'Поддръжка' },
     fundsNote: 'Събраните суми. Разходите се приспадат, когато се води касата.',
     byMonth: 'Събрани по месеци',
     current: 'текущ',
     reportsAndCsv: 'Отчети по месеци',
-    reportsHint: 'Събрано по пера · CSV',
+    reportsHint: 'Събрано по категории · CSV',
     collectedInBuilding: (month: string) => `Събрани в сградата за ${month}`,
-    byCategory: 'Събрано по пера',
+    byCategory: 'Събрано по категории',
     downloadCsv: 'Изтегли CSV (по апартаменти)',
     month: 'Месец',
     // Fee rules (no Figma frame yet; entry "Правила за разпределение" on 740:1204)
     rulesHint:
       'Сумите се начисляват на 1-во число всеки месец. Промяна важи от месеца, който още не е начислен.',
-    addRule: 'Добави перо',
+    addRule: 'Добави категория',
     perUnit: (amount: string) => `${amount} на апартамент`,
     splitTotal: (amount: string) => `${amount} общо, поравно`,
     fromMonth: (month: string) => `от ${month}`,
     untilMonth: (month: string) => `до края на ${month}`,
     dueDay: (day: number) => `падеж ${day}-о число`,
-    newRule: 'Ново перо',
-    editRule: 'Промяна на перото',
-    category: 'Перо',
+    newRule: 'Нова категория',
+    editRule: 'Промяна на категорията',
+    category: 'Категория',
     basis: 'Как се разпределя',
-    bases: { PER_UNIT: 'Сума на апартамент', SPLIT_EQUALLY: 'Обща сума, поравно' },
+    bases: {
+      PER_UNIT: 'На апартамент',
+      SPLIT_EQUALLY: 'Обща, поравно',
+      BY_IDEAL_PARTS: 'По идеални части',
+      PER_PERSON: 'По брой живущи',
+      CUSTOM: 'Ръчно по обект',
+    },
+    basisHelp: {
+      PER_UNIT: 'Всеки обект плаща сумата.',
+      SPLIT_EQUALLY: 'Сумата е обща и се дели поравно на обектите (ЗУЕС чл. 51, ал. 9, т. 3).',
+      PER_PERSON:
+        'Сумата е обща и се дели на живущите от досиетата (чл. 51, ал. 1). Децата под 6 г. не плащат; необитаем обект плаща за един; бизнес или краткосрочен наем плаща от 3 до 5 пъти.',
+      BY_IDEAL_PARTS: 'Сумата е обща и се дели по идеалните части (чл. 51, ал. 9, т. 2).',
+      CUSTOM: 'Сумата за всеки обект, както я е решило общото събрание.',
+    },
+    animalsCounted: 'Животните се броят като един човек (чл. 51, ал. 7).',
+    decision: 'Решение на общото събрание',
+    decisionRequired: 'Посочи решението на общото събрание',
+    general: {
+      title: 'Общо правило',
+      change: 'Промени',
+      summary: (n: number, total: number) => `Важи за ${n} от ${total} категории`,
+      apart: (n: number) =>
+        n === 1 ? '1 се води отделно (фондът е по идеални части)' : `${n} се водят отделно`,
+      hint: 'Общото събрание решава един начин на разпределяне за разходите за управление и поддръжка (ЗУЕС чл. 51, ал. 9). Тук го прилагаш наведнъж за избраните категории.',
+      which: 'За кои категории',
+      repairFundLocked: 'Винаги по идеални части (ЗУЕС чл. 50)',
+      customLocked: 'Сумите са зададени ръчно; сменят се поотделно',
+      previewButton: 'Виж какво ще се промени',
+      previewTitle: 'Какво ще се промени',
+      previewLine: (oldAmount: string, oldBasis: string, newAmount: string, from: string) =>
+        `${oldAmount} (${oldBasis.toLocaleLowerCase('bg-BG')}) → ${newAmount} общо, от ${from}`,
+      apply: (n: number) => `Приложи за ${n} ${n === 1 ? 'категория' : 'категории'}`,
+    },
+    decisionPlaceholder: 'Напр. Протокол от 12.03.2026, т. 3',
+    decisionHint:
+      'Начинът на разпределяне го решава общото събрание. Домоуправителят само го въвежда.',
+    unitAmountsTitle: 'Сума за всеки обект',
+    unitAmountsTotal: (amount: string) => `Общо: ${amount}`,
+    unitLabel: (number: string, entrance: string) => `Ап. ${number} · Вход ${entrance}`,
+    perPerson: (amount: string) => `${amount} общо, по брой живущи`,
+    custom: (amount: string) => `${amount} общо, ръчно по обект`,
+    byIdealParts: (amount: string) => `${amount} общо, по идеални части`,
     amount: 'Сума в евро',
     amountPlaceholder: 'Напр. 5,00',
     amountInvalid: 'Въведи сума, напр. 5,00',
@@ -816,12 +1037,26 @@ export const t = {
     dueDayInvalid: 'Ден от 1 до 28',
     startsLabel: 'Важи от',
     save: 'Запази',
-    stop: 'Спри перото',
+    stop: 'Спри категорията',
     stopConfirm:
-      'Перото спира от първия неначислен месец. Начисленото досега остава. Да продължим ли?',
+      'Категорията спира от първия неначислен месец. Начисленото досега остава. Да продължим ли?',
   },
 
   cash: {
+    checksTitle: 'Проверки на касата',
+    checksHint:
+      'Контрольорът брои касата поне веднъж годишно и докладва на общото събрание (ЗУЕС чл. 24, ал. 5).',
+    noChecks: 'Още няма проверка на касата.',
+    newCheck: 'Нова проверка',
+    checkResult: { OK: 'Без нарушения', VIOLATION: 'Установено нарушение' },
+    checkNumbers: (counted: string, book: string, difference: string) =>
+      `Преброени ${counted} · по книгата ${book} · разлика ${difference}`,
+    bookNow: (amount: string) => `По касовата книга сега: ${amount}`,
+    checkDate: 'Дата на проверката',
+    counted: 'Преброени пари в касата (€)',
+    checkOutcome: 'Резултат',
+    findings: 'Бележки (по желание)',
+    findingsRequired: 'Какво е установено (констативен протокол)',
     card: 'Каса · в брой',
     income: 'Приход',
     expense: 'Разход',
@@ -883,7 +1118,7 @@ export const t = {
     expenseTitle: 'Разход в брой',
     amount: 'Сума',
     date: 'Дата',
-    categoryOrFund: 'Перо или фонд',
+    categoryOrFund: 'Категория или фонд',
     supplier: 'Доставчик или майстор',
     eik: 'ЕИК',
     documentNo: '№ на документа',
@@ -954,6 +1189,8 @@ export const t = {
   },
 
   chat: {
+    removePhoto: 'Премахни снимката',
+    infoShort: 'Информация',
     conversations: 'Разговори',
     contacts: 'Контакти',
     filters: { ALL: 'Всички', GROUPS: 'Групи', DIRECT: 'Лични' },
@@ -1011,6 +1248,7 @@ export const t = {
     removeAttachment: 'Премахни прикачения файл',
     uploading: 'Качване…',
     announcement: 'Обявление от управлението',
+    pinnedAnnouncement: 'Закачено обявление',
     deletedUser: 'Изтрит потребител',
     blockedNote: 'Не можете да си пишете: единият от вас е блокирал другия.',
     sendFailed: 'Съобщението не беше изпратено. Опитай отново.',
@@ -1069,6 +1307,12 @@ export const t = {
     noContactsFound: 'Няма намерени съседи.',
     contactInfo: 'Контактна информация',
     writeMessage: 'Напиши съобщение',
+    contact: 'Контакт',
+    messageShort: 'Съобщение',
+    emailShort: 'Имейл',
+    unitsInBuilding: 'Обекти в сградата',
+    notSharedContact: 'Няма споделен телефон или имейл.',
+    notSharedPlace: 'Без споделен апартамент',
     contactTitle: 'Контакт',
     // Unified search filters
     entrance: 'Вход',
@@ -1154,6 +1398,7 @@ export const t = {
     resolve: 'Решен',
     addUpdate: 'Добави актуализация',
     updatePrompt: 'Какво е новото по сигнала? Вижда се от всички живущи.',
+    updatePlaceholder: 'напр. Техникът идва в четвъртък сутрин',
     // Withdrawal dialog (Figma 361:3942)
     withdrawTitle: 'Оттегляне на сигнал',
     withdrawText:
@@ -1217,7 +1462,8 @@ export const t = {
     title: 'Управление на общността',
     waiting: 'Чакат действие',
     signals: 'Сигнали',
-    signalsValue: (fresh: number, working: number) => `${fresh} нов · ${working} в обработка`,
+    signalsValue: (fresh: number, working: number) =>
+      `${fresh === 1 ? '1 нов' : `${fresh} нови`} · ${working} в процес`,
     withdrawals: 'Оттегляне на сигнал',
     withdrawalsValue: (n: number) =>
       n === 1 ? '1 заявка очаква преглед' : `${n} заявки очакват преглед`,
@@ -1227,6 +1473,9 @@ export const t = {
     protocol: (kind: string) => `Протокол · ${kind}`,
     protocolValue: (draft: boolean, date: string) =>
       `${draft ? 'Чернова' : 'Не е започнат'} · събрание от ${date}`,
+    // ЗУЕС чл. 16: the protocol is put up within 7 days of the meeting.
+    protocolDue: (deadline: string, late: boolean) =>
+      late ? `Срокът изтече на ${deadline} (чл. 16 ЗУЕС)` : `Срок до ${deadline} (чл. 16 ЗУЕС)`,
     nothing: 'Нищо не чака действие.',
     create: 'Създай',
     announcement: 'Обявление',
@@ -1249,6 +1498,24 @@ export const t = {
   },
 
   meetings: {
+    aiTitle: 'Изглади текста с AI',
+    aiHint:
+      'Gemini преформулира твоите бележки по-ясно. Имената не се изпращат, а предложение с нов факт, число или решение се отхвърля. Нищо не се записва, докато не запазиш черновата.',
+    aiRun: 'Предложи по-ясен текст',
+    aiTake: 'Приеми',
+    aiKeep: 'Остави моя',
+    aiTakeAll: (n: number) => `Приеми всички (${n})`,
+    aiNothing: 'Текстът е ясен, няма какво да се промени.',
+    aiDropped: (n: number) =>
+      n === 1
+        ? '1 предложение е отхвърлено, защото добавяше нещо, което не си написал.'
+        : `${n} предложения са отхвърлени, защото добавяха неща, които не си написал.`,
+    aiField: {
+      summary: 'обсъждане',
+      proposal: 'предложение',
+      followUp: 'следващи действия',
+      notes: 'бележки',
+    },
     upcoming: 'Предстоящо събрание',
     history: 'История на събранията',
     noneTitle: 'Няма насрочено събрание',
@@ -1279,7 +1546,15 @@ export const t = {
     cancelled: 'Отменено',
     protocolReady: 'Протоколът е наличен',
     protocolDraft: 'Протокол в подготовка',
-    decisions: (n: number) => (n === 1 ? '1 решение' : `${n} решения`),
+    // An informal discussion never makes decisions (MEET07); a meeting can still end with none.
+    decisions: (n: number, kind?: string) =>
+      kind === 'DISCUSSION'
+        ? 'Без решения'
+        : n === 0
+          ? 'Без решения'
+          : n === 1
+            ? '1 решение'
+            : `${n} решения`,
     open: (title: string) => `Подробности за „${title}“`,
     topics: 'Обсъдени теми',
     decisionsTitle: 'Взети решения',
@@ -1310,6 +1585,8 @@ export const t = {
     agendaItem: (n: number) => `Точка ${n}`,
     addAgenda: 'Добави точка',
     removeAgenda: (n: number) => `Махни точка ${n}`,
+    shortNotice:
+      'По ЗУЕС чл. 13 поканата се поставя поне 7 дни преди общото събрание. По-кратък срок е допустим само в неотложни случаи.',
     discussionNote: 'Обсъждането не е общо събрание по ЗУЕС: на него не се гласуват решения.',
     announceNote: 'Всички живущи ще видят обявление в общия чат.',
     create: 'Насрочи',
@@ -1324,9 +1601,31 @@ export const t = {
     secretary: 'Кой води протокола?',
     present: 'Колко души присъстват?',
     represented: (total: number) => `Колко обекта са представени (от ${total})?`,
+    attendanceTitle: 'Присъствие по обекти',
+    attendanceHint:
+      'Отбележи кои обекти са представени. Приложението сумира идеалните им части за кворума (чл. 15 ЗУЕС) и ги записва в протокола (чл. 16, ал. 5).',
+    attendanceMode: { NONE: '—', IN_PERSON: 'Лично', PROXY: 'Пълномощник', ONLINE: 'Онлайн' },
+    round: 'Кога започна събранието',
+    rounds: { FIRST: 'В обявения час', AFTER_HOUR: 'След един час', NEXT_DAY: 'На следващия ден' },
+    quorumLine: (represented: string, needed: string, reached: boolean) =>
+      `Представени ${represented} от идеалните части; нужни ${needed}. ${reached ? 'Има кворум.' : 'Няма кворум.'}`,
+    dominantOwner: 'Един собственик има над 51 %: кворумът е 75 % (чл. 15, ал. 4).',
+    noIdealParts: 'Обектът няма въведени идеални части',
+    majority: 'Нужно мнозинство',
+    majorities: {
+      OVER_50_PRESENT: 'Над 50 % от представените (обичайно)',
+      OVER_50_ALL: 'Над 50 % от всички (избор на управител, съоръжения)',
+      MIN_51: 'Поне 51 % от всички (основен ремонт, начин на таксите)',
+      MIN_75: 'Поне 75 % от всички (полезни разходи, кредити)',
+      ALL_100: '100 % (надстрояване, право на строеж)',
+    },
+    unitVote: { NONE: '—', FOR: 'За', AGAINST: 'Против', ABSTAIN: 'Въздържал се' },
+    tallyLine: (forPct: string, againstPct: string, abstainPct: string, passes: boolean) =>
+      `„За“ ${forPct}, „против“ ${againstPct}, „въздържали се“ ${abstainPct}. По изчислението: ${passes ? 'прието' : 'не е прието'}.`,
     proxies: 'Има ли пълномощни?',
     proxiesCount: 'Брой пълномощни',
-    proxiesNote: 'Бележка за пълномощните (по желание)',
+    proxiesNote: 'Кой кого е упълномощил (по желание)',
+    proxiesNotePlaceholder: 'напр. собственикът на ап. 5 е упълномощил съседа от ап. 7',
     yes: 'Да',
     no: 'Не',
     item: (n: number, title: string) => `Точка ${n}: ${title}`,
@@ -1381,6 +1680,7 @@ export const t = {
     addPhone: 'Добави номер',
     language: 'Език',
     bulgarian: 'Български',
+    english: 'English',
     notifications: 'Известия',
     byBuilding: 'По сгради',
     privacy: 'Поверителност и сигурност',
@@ -1389,7 +1689,7 @@ export const t = {
     signOut: 'Изход от профила',
     languageTitle: 'Език на приложението',
     languageSelected: 'Избран',
-    languageOnlyBulgarian: 'Засега приложението е достъпно само на български.',
+    languageHint: 'Езикът важи и за имейлите, които ти изпращаме.',
     understood: 'Разбрах',
     currentPassword: 'Текуща парола',
     sendCode: 'Изпрати код',
@@ -1543,6 +1843,30 @@ export const t = {
     footer: 'HomEvolve · Личен достъп до твоя вход',
   },
 
+  /** Relative times on cards and polls. */
+  time: {
+    justNow: 'Току-що',
+    minutesAgo: (n: number) => (n === 1 ? 'Преди минута' : `Преди ${n} минути`),
+    hoursAgo: (n: number) => (n === 1 ? 'Преди един час' : `Преди ${n} часа`),
+    yesterday: 'Вчера',
+    daysAgo: (n: number) => `Преди ${n} дни`,
+    hoursLeft: (n: number) => (n === 1 ? 'Остава 1 час' : `Остават ${n} часа`),
+    daysLeft: (n: number) => (n === 1 ? 'Остава 1 ден' : `Остават ${n} дни`),
+  },
+
+  /** Small texts that screens used to build in code. */
+  extra: {
+    managerRole: 'домоуправител',
+    managerRoleOf: (entrances: string) => `домоуправител на Вход ${entrances}`,
+    controllerOf: (controller: string, entrance: string) => `${controller} · Вход ${entrance}`,
+    postalCode: 'Пощенският код е 4 цифри',
+    passwordMismatch: 'Паролите не съвпадат',
+    unmatchedUnit: (number: string, entrance: string | null, owners: string) =>
+      `Ап. ${number}${entrance ? `, вх. ${entrance}` : ''}${owners ? ` — ${owners}` : ''}`,
+    squareMetres: 'м²',
+    pollDefaults: ['Да', 'Не'],
+  },
+
   /** Messages for API error codes that are not tied to a specific field. */
   errors: {
     [ErrorCode.RATE_LIMITED]: 'Твърде много опити. Изчакай минута и опитай отново.',
@@ -1560,3 +1884,5 @@ export const t = {
     unknown: 'Нещо се обърка. Опитай отново.',
   },
 } as const;
+
+export type Texts = typeof bg;

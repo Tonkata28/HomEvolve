@@ -9,7 +9,7 @@ import { TextField } from '../../../components/TextField';
 import { ApiRequestError } from '../../../lib/api-client';
 import { errorMessage } from '../../../lib/error-message';
 import { MAX_FILE_BYTES, OcrProgress, readHouseBook } from '../../../lib/ocr';
-import { t } from '../../../strings/bg';
+import { locale, t } from '../../../strings';
 import { overviewKey } from '../buildings-api';
 import { createBuilding } from './create-api';
 import { parseHouseBook } from './house-book-parser';
@@ -37,7 +37,15 @@ import {
 type Step = 'data' | 'entrances' | 'role' | 'book' | 'bookReview' | 'bank' | 'review';
 const ORDER: Step[] = ['data', 'entrances', 'role', 'book', 'bookReview', 'bank', 'review'];
 /** "Стъпка N от 5": my entrances belong to step 2 and checking the house book to step 3, as in the design. */
-const NUMBER: Record<Step, number> = { data: 1, entrances: 2, role: 2, book: 3, bookReview: 3, bank: 4, review: 5 };
+const NUMBER: Record<Step, number> = {
+  data: 1,
+  entrances: 2,
+  role: 2,
+  book: 3,
+  bookReview: 3,
+  bank: 4,
+  review: 5,
+};
 
 type Errors = Record<string, string>;
 
@@ -59,7 +67,8 @@ export function CreateBuildingScreen() {
   /** After "Промени" on the review the next button returns straight to the review. */
   const [fromReview, setFromReview] = useState(false);
 
-  const update = (change: Partial<WizardState>) => setState((current) => ({ ...current, ...change }));
+  const update = (change: Partial<WizardState>) =>
+    setState((current) => ({ ...current, ...change }));
 
   const create = useMutation({
     mutationFn: () => createBuilding(toPayload(state)),
@@ -127,7 +136,9 @@ export function CreateBuildingScreen() {
       return (
         <StepLayout
           {...common}
-          title={state.mode === 'SEPARATE' ? t.create.roleTitleSeparate : t.create.roleTitleTogether}
+          title={
+            state.mode === 'SEPARATE' ? t.create.roleTitleSeparate : t.create.roleTitleTogether
+          }
           description={state.mode === 'SEPARATE' ? t.create.roleText : undefined}
         >
           <RoleStep state={state} update={update} errors={errors} />
@@ -163,11 +174,14 @@ export function CreateBuildingScreen() {
       return (
         <StepLayout {...common} title={t.create.reviewTitle} loading={create.isPending}>
           <ReviewStep state={state} onEdit={edit} />
-          {create.isError && !(create.error instanceof ApiRequestError && Object.keys(create.error.fields).length) && (
-            <div className="mt-4">
-              <FormMessage kind="error">{errorMessage(create.error)}</FormMessage>
-            </div>
-          )}
+          {create.isError &&
+            !(
+              create.error instanceof ApiRequestError && Object.keys(create.error.fields).length
+            ) && (
+              <div className="mt-4">
+                <FormMessage kind="error">{errorMessage(create.error)}</FormMessage>
+              </div>
+            )}
         </StepLayout>
       );
   }
@@ -179,12 +193,15 @@ function validate(step: Step, state: WizardState): Errors {
     for (const field of ['name', 'city', 'address'] as const) {
       if (state[field].trim().length < 2) errors[field] = t.create.required;
     }
-    if (state.postalCode.trim() && !/^\d{4}$/.test(state.postalCode.trim())) errors.postalCode = 'Пощенският код е 4 цифри';
+    if (state.postalCode.trim() && !/^\d{4}$/.test(state.postalCode.trim()))
+      errors.postalCode = t.extra.postalCode;
   }
-  if (step === 'entrances' && !state.entrances.every(entranceIsValid)) errors.entrances = t.create.countError;
+  if (step === 'entrances' && !state.entrances.every(entranceIsValid))
+    errors.entrances = t.create.countError;
   if (step === 'book' && !state.book) errors.book = t.create.uploadFirst;
   if (step === 'role') {
-    if (state.mode === 'SEPARATE' && state.managed.length === 0) errors.managedEntrances = t.create.pickManaged;
+    if (state.mode === 'SEPARATE' && state.managed.length === 0)
+      errors.managedEntrances = t.create.pickManaged;
     if (state.myEntrance && !state.myNumber) errors.myUnit = t.create.pickApartment;
   }
   if (step === 'bank') {
@@ -258,7 +275,9 @@ function EntrancesStep({ state, update, errors }: StepProps) {
       <div className="flex flex-col gap-3">
         {state.entrances.map((entrance, index) => (
           <div key={entrance.name} className="flex items-center gap-3 rounded-xl bg-surface p-4">
-            <span className="type-title-3 min-w-0 flex-1 text-text">{t.create.entrance(entrance.name)}</span>
+            <span className="type-title-3 min-w-0 flex-1 text-text">
+              {t.create.entrance(entrance.name)}
+            </span>
             <CountBox
               label={t.create.floors}
               value={entrance.floors}
@@ -288,7 +307,11 @@ function EntrancesStep({ state, update, errors }: StepProps) {
           </div>
         ))}
       </div>
-      {errors.entrances && <p role="alert" className="type-caption mt-2 text-danger">{errors.entrances}</p>}
+      {errors.entrances && (
+        <p role="alert" className="type-caption mt-2 text-danger">
+          {errors.entrances}
+        </p>
+      )}
 
       <div className="mt-4 flex items-center justify-between gap-3">
         {state.entrances.length < 20 && (
@@ -298,7 +321,12 @@ function EntrancesStep({ state, update, errors }: StepProps) {
               update({
                 entrances: [
                   ...state.entrances,
-                  { name: nextEntranceName(state.entrances.map((e) => e.name)), floors: '', units: '', owners: {} },
+                  {
+                    name: nextEntranceName(state.entrances.map((e) => e.name)),
+                    floors: '',
+                    units: '',
+                    owners: {},
+                  },
                 ],
               })
             }
@@ -339,7 +367,17 @@ function EntrancesStep({ state, update, errors }: StepProps) {
   );
 }
 
-function CountBox({ label, value, invalid, onChange }: { label: string; value: string; invalid: boolean; onChange: (v: string) => void }) {
+function CountBox({
+  label,
+  value,
+  invalid,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  invalid: boolean;
+  onChange: (v: string) => void;
+}) {
   return (
     <label
       className={`flex w-[84px] flex-col rounded-md bg-bg px-3 py-2 ${invalid ? 'outline-2 -outline-offset-2 outline-danger' : ''}`}
@@ -359,10 +397,16 @@ function CountBox({ label, value, invalid, onChange }: { label: string; value: s
 function RoleStep({ state, update, errors }: StepProps) {
   const names = state.entrances.map((e) => e.name);
   const managed = managedEntrances(state);
-  const myUnits = state.myEntrance ? generateUnits(state.entrances.find((e) => e.name === state.myEntrance)!) : [];
+  const myUnits = state.myEntrance
+    ? generateUnits(state.entrances.find((e) => e.name === state.myEntrance)!)
+    : [];
 
   const toggle = (name: string) =>
-    update({ managed: state.managed.includes(name) ? state.managed.filter((n) => n !== name) : [...state.managed, name] });
+    update({
+      managed: state.managed.includes(name)
+        ? state.managed.filter((n) => n !== name)
+        : [...state.managed, name],
+    });
 
   return (
     <div>
@@ -370,21 +414,32 @@ function RoleStep({ state, update, errors }: StepProps) {
         <>
           <div className="flex flex-wrap gap-2">
             {names.map((name) => (
-              <ToggleChip key={name} selected={state.managed.includes(name)} onClick={() => toggle(name)}>
+              <ToggleChip
+                key={name}
+                selected={state.managed.includes(name)}
+                onClick={() => toggle(name)}
+              >
                 {t.create.entrance(name)}
               </ToggleChip>
             ))}
           </div>
           {errors.managedEntrances && (
-            <p role="alert" className="type-caption mt-2 text-danger">{errors.managedEntrances}</p>
+            <p role="alert" className="type-caption mt-2 text-danger">
+              {errors.managedEntrances}
+            </p>
           )}
         </>
       )}
 
-      <h2 className={`type-title-3 text-text ${state.mode === 'SEPARATE' ? 'mt-7' : ''}`}>{t.create.apartmentQuestion}</h2>
+      <h2 className={`type-title-3 text-text ${state.mode === 'SEPARATE' ? 'mt-7' : ''}`}>
+        {t.create.apartmentQuestion}
+      </h2>
       <p className="type-caption mt-1 text-text-muted">{t.create.apartmentHint}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <ToggleChip selected={state.myEntrance === null} onClick={() => update({ myEntrance: null, myNumber: '' })}>
+        <ToggleChip
+          selected={state.myEntrance === null}
+          onClick={() => update({ myEntrance: null, myNumber: '' })}
+        >
           {t.create.noApartment}
         </ToggleChip>
         {names.map((name) => (
@@ -418,7 +473,11 @@ function RoleStep({ state, update, errors }: StepProps) {
               </option>
             ))}
           </select>
-          {errors.myUnit && <span role="alert" className="type-caption text-danger">{errors.myUnit}</span>}
+          {errors.myUnit && (
+            <span role="alert" className="type-caption text-danger">
+              {errors.myUnit}
+            </span>
+          )}
         </label>
       )}
 
@@ -430,7 +489,10 @@ function RoleStep({ state, update, errors }: StepProps) {
 /** The explanation card under the choices (741:2308): what the person becomes. */
 function RoleSummary({ state, managed }: { state: WizardState; managed: string[] }) {
   if (state.mode === 'SEPARATE' && managed.length === 0) return null;
-  const managerLine = state.mode === 'TOGETHER' ? t.create.summaryManager : t.create.summaryManagerOf(managed.join(', '));
+  const managerLine =
+    state.mode === 'TOGETHER'
+      ? t.create.summaryManager
+      : t.create.summaryManagerOf(managed.join(', '));
   const mine = state.myEntrance;
   const foreign = mine !== null && !managed.includes(mine);
 
@@ -470,12 +532,19 @@ function UploadStep(props: {
     setProgress({ stage: 'reading', percent: 0 });
     try {
       const text = await readHouseBook(chosen, setProgress);
-      const entries = parseHouseBook(text, state.entrances.map((e) => e.name));
+      const entries = parseHouseBook(
+        text,
+        state.entrances.map((e) => e.name),
+      );
       if (entries.length === 0) {
         setFile(null);
         return setProblem(t.create.nothingRecognized);
       }
-      const book = { fileName: chosen.name, fileSize: chosen.size, processedAt: new Date().toISOString() };
+      const book = {
+        fileName: chosen.name,
+        fileSize: chosen.size,
+        processedAt: new Date().toISOString(),
+      };
       setState((current) => applyBook(current, entries, book));
     } catch {
       setFile(null);
@@ -514,11 +583,18 @@ function UploadStep(props: {
           }}
         />
       </label>
-      {errors.book && <p role="alert" className="type-caption mt-2 text-danger">{errors.book}</p>}
+      {errors.book && (
+        <p role="alert" className="type-caption mt-2 text-danger">
+          {errors.book}
+        </p>
+      )}
 
       {file && (
         <div className="mt-4 flex items-center gap-3 rounded-xl bg-surface p-3.5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger" aria-hidden="true">
+          <span
+            className="flex size-11 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger"
+            aria-hidden="true"
+          >
             <FileText size={22} strokeWidth={1.7} />
           </span>
           <div className="min-w-0 flex-1">
@@ -565,23 +641,40 @@ function UploadStep(props: {
 }
 
 function fileSize(bytes: number): string {
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.ceil(bytes / 1024)} KB`;
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+    : `${Math.ceil(bytes / 1024)} KB`;
 }
 
-function BookReviewStep({ state, update, onReplace }: { state: WizardState; update: StepProps['update']; onReplace: () => void }) {
+function BookReviewStep({
+  state,
+  update,
+  onReplace,
+}: {
+  state: WizardState;
+  update: StepProps['update'];
+  onReplace: () => void;
+}) {
   const [query, setQuery] = useState('');
   const [onlyReview, setOnlyReview] = useState(false);
   const units = totalUnits(state.entrances);
   const owners = ownerCount(state.entrances);
   const review = state.book ? reviewCount(state) : units - unitsWithOwner(state);
   const isOpen = (entrance: EntranceDraft, number: string) =>
-    state.book ? needsReview(state, entrance, number) : splitOwners(entrance.owners[number]).length === 0;
+    state.book
+      ? needsReview(state, entrance, number)
+      : splitOwners(entrance.owners[number]).length === 0;
 
   const setOwner = (entranceName: string, number: string, owner: string) =>
     update({
-      entrances: state.entrances.map((e) => (e.name === entranceName ? { ...e, owners: { ...e.owners, [number]: owner } } : e)),
+      entrances: state.entrances.map((e) =>
+        e.name === entranceName ? { ...e, owners: { ...e.owners, [number]: owner } } : e,
+      ),
       // Typing a name means the person has checked this apartment.
-      flagged: { ...state.flagged, [entranceName]: (state.flagged[entranceName] ?? []).filter((n) => n !== number) },
+      flagged: {
+        ...state.flagged,
+        [entranceName]: (state.flagged[entranceName] ?? []).filter((n) => n !== number),
+      },
     });
 
   const needle = query.trim().toLowerCase();
@@ -599,13 +692,21 @@ function BookReviewStep({ state, update, onReplace }: { state: WizardState; upda
     <div>
       {state.book && (
         <div className="mb-4 flex items-center gap-3 rounded-xl bg-surface p-3.5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger" aria-hidden="true">
+          <span
+            className="flex size-11 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger"
+            aria-hidden="true"
+          >
             <FileText size={22} strokeWidth={1.7} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="type-body-strong truncate text-text">{state.book.fileName}</p>
             <p className="type-caption mt-0.5 text-text-muted">
-              {t.create.processed(new Date(state.book.processedAt).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' }))}
+              {t.create.processed(
+                new Date(state.book.processedAt).toLocaleString(locale, {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                }),
+              )}
             </p>
           </div>
           <button type="button" onClick={onReplace} className="type-link text-action">
@@ -617,11 +718,18 @@ function BookReviewStep({ state, update, onReplace }: { state: WizardState; upda
       <div className="grid grid-cols-3 gap-2">
         <Stat value={units} label={t.create.statUnits} />
         <Stat value={owners} label={t.create.statOwners} />
-        <Stat value={review} label={state.book ? t.create.statReview : t.create.statMissing} warning={review > 0} />
+        <Stat
+          value={review}
+          label={state.book ? t.create.statReview : t.create.statMissing}
+          warning={review > 0}
+        />
       </div>
 
       {state.unmatched.length > 0 && (
-        <div className="type-caption mt-4 rounded-md bg-warning-bg px-4 py-3 text-warning" role="status">
+        <div
+          className="type-caption mt-4 rounded-md bg-warning-bg px-4 py-3 text-warning"
+          role="status"
+        >
           <p className="type-caption-strong">{t.create.unmatchedTitle}</p>
           <ul className="mt-1 list-disc pl-4">
             {state.unmatched.map((row) => (
@@ -660,12 +768,18 @@ function BookReviewStep({ state, update, onReplace }: { state: WizardState; upda
               </h2>
               <ul className="mt-1 divide-y divide-border">
                 {list.map((unit) => {
-                  const flaggedRow = Boolean(state.book) && needsReview(state, entrance, unit.number);
+                  const flaggedRow =
+                    Boolean(state.book) && needsReview(state, entrance, unit.number);
                   const label = t.create.unitRow(unit.number, unit.floor);
                   return (
-                    <li key={unit.number} className={`px-4 py-2.5 ${flaggedRow ? 'bg-warning-bg' : ''}`}>
+                    <li
+                      key={unit.number}
+                      className={`px-4 py-2.5 ${flaggedRow ? 'bg-warning-bg' : ''}`}
+                    >
                       <div className="flex items-center gap-3">
-                        <span className="type-body-strong w-[112px] shrink-0 text-text">{label}</span>
+                        <span className="type-body-strong w-[112px] shrink-0 text-text">
+                          {label}
+                        </span>
                         <input
                           value={entrance.owners[unit.number] ?? ''}
                           onChange={(e) => setOwner(entrance.name, unit.number, e.target.value)}
@@ -674,7 +788,9 @@ function BookReviewStep({ state, update, onReplace }: { state: WizardState; upda
                           className="type-body min-w-0 flex-1 rounded-sm bg-bg px-3 py-2 text-text outline-none placeholder:text-text-muted focus:outline-1 focus:outline-action"
                         />
                       </div>
-                      {flaggedRow && <p className="type-caption mt-1 text-warning">{t.create.notRecognized}</p>}
+                      {flaggedRow && (
+                        <p className="type-caption mt-1 text-warning">{t.create.notRecognized}</p>
+                      )}
                     </li>
                   );
                 })}
@@ -688,9 +804,19 @@ function BookReviewStep({ state, update, onReplace }: { state: WizardState; upda
   );
 }
 
-function Stat({ value, label, warning = false }: { value: number; label: string; warning?: boolean }) {
+function Stat({
+  value,
+  label,
+  warning = false,
+}: {
+  value: number;
+  label: string;
+  warning?: boolean;
+}) {
   return (
-    <div className={`rounded-lg px-3 py-2.5 ${warning ? 'bg-warning-bg text-warning' : 'bg-action-soft text-action'}`}>
+    <div
+      className={`rounded-lg px-3 py-2.5 ${warning ? 'bg-warning-bg text-warning' : 'bg-action-soft text-action'}`}
+    >
       <p className="type-title-2">{value}</p>
       <p className="type-caption-strong mt-0.5">{label}</p>
     </div>
@@ -710,7 +836,10 @@ function BankStep({ state, update, errors }: StepProps) {
           onChange={(e) => update({ holder: e.target.value })}
         />
         {personal && (
-          <p className="type-caption flex gap-2 rounded-md bg-warning-bg px-4 py-3 text-warning" role="status">
+          <p
+            className="type-caption flex gap-2 rounded-md bg-warning-bg px-4 py-3 text-warning"
+            role="status"
+          >
             <AlertTriangle size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
             {t.create.personalWarning}
           </p>
@@ -742,30 +871,54 @@ function ReviewStep({ state, onEdit }: { state: WizardState; onEdit: (step: Step
   const units = totalUnits(state.entrances);
   const owners = ownerCount(state.entrances);
   const review = state.book ? reviewCount(state) : units - unitsWithOwner(state);
-  const address = [state.address.trim(), state.city.trim(), state.postalCode.trim()].filter(Boolean).join(', ');
+  const address = [state.address.trim(), state.city.trim(), state.postalCode.trim()]
+    .filter(Boolean)
+    .join(', ');
   return (
     <div className="flex flex-col gap-3">
-      <ReviewCard label={t.create.reviewBuilding} onEdit={() => onEdit('data')} title={state.name.trim()}>
+      <ReviewCard
+        label={t.create.reviewBuilding}
+        onEdit={() => onEdit('data')}
+        title={state.name.trim()}
+      >
         {address}
       </ReviewCard>
       <ReviewCard
         label={t.create.reviewEntrances}
         onEdit={() => onEdit('entrances')}
-        title={t.create.total(state.entrances.length, units).replace('Общо: ', '')}
+        title={t.create.total(state.entrances.length, units).replace(/^[^:]+: /, '')}
       >
         {state.mode === 'TOGETHER' ? t.create.together : t.create.separate}
       </ReviewCard>
-      <ReviewCard label={t.create.reviewBook} onEdit={() => onEdit('bookReview')} title={t.create.ownersSummary(units, owners)}>
+      <ReviewCard
+        label={t.create.reviewBook}
+        onEdit={() => onEdit('bookReview')}
+        title={t.create.ownersSummary(units, owners)}
+      >
         {review > 0 && <span className="text-warning">{t.create.missingSummary(review)}</span>}
       </ReviewCard>
-      <ReviewCard label={t.create.reviewBank} onEdit={() => onEdit('bank')} title={formatIban(state.iban)}>
+      <ReviewCard
+        label={t.create.reviewBank}
+        onEdit={() => onEdit('bank')}
+        title={formatIban(state.iban)}
+      >
         {`${state.holder.trim()} · ${state.bankName.trim()}`}
       </ReviewCard>
     </div>
   );
 }
 
-function ReviewCard({ label, title, children, onEdit }: { label: string; title: string; children?: ReactNode; onEdit: () => void }) {
+function ReviewCard({
+  label,
+  title,
+  children,
+  onEdit,
+}: {
+  label: string;
+  title: string;
+  children?: ReactNode;
+  onEdit: () => void;
+}) {
   return (
     <section className="rounded-xl bg-surface p-4">
       <div className="flex items-start justify-between gap-3">

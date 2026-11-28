@@ -9,7 +9,7 @@ import { FormMessage } from '../../../components/FormMessage';
 import { RoundButton } from '../../../components/RoundButton';
 import { errorMessage } from '../../../lib/error-message';
 import { clearReturnTo, rememberReturnTo } from '../../../lib/return-to';
-import { t } from '../../../strings/bg';
+import { t } from '../../../strings';
 import { useAuth } from '../../auth/auth-context';
 import { overviewKey } from '../buildings-api';
 import { acceptManagerInvite, getManagerInvite } from './create-api';
@@ -46,7 +46,11 @@ function SignedInInvite({ token }: { token: string }) {
   const queryClient = useQueryClient();
   useEffect(() => clearReturnTo(), []);
 
-  const info = useQuery({ queryKey: ['manager-invite', token], queryFn: () => getManagerInvite(token), retry: false });
+  const info = useQuery({
+    queryKey: ['manager-invite', token],
+    queryFn: () => getManagerInvite(token),
+    retry: false,
+  });
   const accept = useMutation({
     mutationFn: () => acceptManagerInvite(token),
     onSuccess: async () => {
@@ -78,14 +82,21 @@ function SignedInInvite({ token }: { token: string }) {
             </div>
           </div>
           <p className="type-body mt-4 text-text">
-            {info.data.entrances.length > 0 ? t.invite.text(info.data.entrances.join(', ')) : t.invite.textWhole}
+            {info.data.entrances.length > 0
+              ? t.invite.text(info.data.entrances.join(', '))
+              : t.invite.textWhole}
           </p>
           {accept.isError && (
             <div className="mt-4">
               <FormMessage kind="error">{errorMessage(accept.error)}</FormMessage>
             </div>
           )}
-          <Button size="regular" className="mt-5" loading={accept.isPending} onClick={() => accept.mutate()}>
+          <Button
+            size="regular"
+            className="mt-5"
+            loading={accept.isPending}
+            onClick={() => accept.mutate()}
+          >
             {t.invite.accept}
           </Button>
         </section>

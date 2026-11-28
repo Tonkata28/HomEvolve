@@ -134,7 +134,7 @@ def record_income(db: DbSession, user: User, condominium_id: uuid.UUID, data: In
         .order_by(Charge.period)
     ).all()
     if len(charges) != len(set(data.charge_ids)):
-        raise _invalid("chargeIds", "Непознато перо")
+        raise _invalid("chargeIds", "Непозната категория")
     paid = paid_by_charge(db, [c.id for c in charges])
     dues = {c.id: c.amount_cents - paid.get(c.id, 0) for c in charges}
     if any(due <= 0 for due in dues.values()):
@@ -667,7 +667,7 @@ def _receipt_out(db: DbSession, receipt: CashReceipt) -> ReceiptOut:
     for allocation in receipt.payment.allocations:
         months.setdefault(allocation.charge.period, []).append(allocation.charge)
     covers = ", ".join(
-        f"{MONTH_NAMES[m.month - 1]} {m.year} ({len(items)} {'перо' if len(items) == 1 else 'пера'})"
+        f"{MONTH_NAMES[m.month - 1]} {m.year} ({len(items)} {'категория' if len(items) == 1 else 'категории'})"  # noqa: E501
         for m, items in sorted(months.items(), reverse=True)
     )
     condominium = db.get(Condominium, receipt.condominium_id)

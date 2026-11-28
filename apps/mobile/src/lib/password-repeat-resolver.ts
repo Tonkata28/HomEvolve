@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FieldValues, Resolver } from 'react-hook-form';
 import { ZodTypeAny } from 'zod';
+import { t } from '../strings';
 
-const MISMATCH_MESSAGE = 'Паролите не съвпадат';
+const MISMATCH_MESSAGE = t.extra.passwordMismatch;
 
 /**
  * Form validation for screens with a "repeat the password" field.

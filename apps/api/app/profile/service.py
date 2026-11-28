@@ -50,9 +50,18 @@ def get_profile(db: DbSession, user: User) -> ProfileOut:
         full_name=user.full_name,
         email=user.email,
         phone=user.phone,
+        photo_url=f"/images/{user.photo_id}" if user.photo_id else None,
+        language=user.language,
         password_changed_at=_as_utc(user.password_changed_at),
         buildings=overview(db, user).buildings,
     )
+
+
+def set_language(db: DbSession, user: User, language: str) -> None:
+    """Only a preference: no password, the e-mails that follow are just in this language."""
+    user = _lock_user(db, user)
+    user.language = language
+    db.commit()
 
 
 def set_phone(db: DbSession, user: User, data: PhoneIn) -> None:
@@ -90,7 +99,7 @@ def request_change(db: DbSession, mail: MailService, user: User, data: ChangeIn)
     )
     db.add(record)
     db.flush()  # gives the record its id, which is part of the code hash
-    _send_new_code(db, mail, record)
+    _send_new_code(db, mail, record, user.language)
     return _challenge_out(record)
 
 
@@ -101,7 +110,7 @@ def resend_code(db: DbSession, mail: MailService, user: User, change_id: uuid.UU
     if record.created_at > utcnow() - RESEND_AFTER:
         raise ApiError(429, ErrorCode.RATE_LIMITED, "Wait before sending again")
     record.created_at = utcnow()
-    _send_new_code(db, mail, record)
+    _send_new_code(db, mail, record, user.language)
     return _challenge_out(record)
 
 
@@ -135,7 +144,7 @@ def confirm_change(
     if record.kind == "email":
         # Every device signs in again with the new address; the old one is told about it.
         sessions.revoke_all_for_user(db, user.id)
-        mail.send(email_changed_mail(old_email))
+        mail.send(email_changed_mail(old_email, user.language))
     return ConfirmOut(sign_in_required=record.kind == "email")
 
 
@@ -155,7 +164,7 @@ def change_password(db: DbSession, mail: MailService, user: User, data: Password
     db.commit()
     # Same as a forgotten-password reset: whoever knew the old password is signed out everywhere.
     sessions.revoke_all_for_user(db, user.id)
-    mail.send(password_changed_mail(user.email))
+    mail.send(password_changed_mail(user.email, user.language))
 
 
 def get_preferences(db: DbSession, user: User, building_id: uuid.UUID) -> Preferences:
@@ -239,12 +248,12 @@ def _live_change(db: DbSession, user: User, change_id: uuid.UUID) -> ProfileChan
     return record
 
 
-def _send_new_code(db: DbSession, mail: MailService, record: ProfileChange) -> None:
+def _send_new_code(db: DbSession, mail: MailService, record: ProfileChange, lang: str) -> None:
     """Gives the change a new code, e-mails it and commits. If the mail fails, nothing is saved."""
     code = random_digits(CODE_LENGTH)
     record.code_hash = _code_hash(record, code)
     try:
-        mail.send(profile_code_mail(record.target, code), strict=True)
+        mail.send(profile_code_mail(record.target, code, lang), strict=True)
     except (OSError, smtplib.SMTPException):
         db.rollback()
         raise ApiError(503, ErrorCode.INTERNAL, "Could not deliver verification code") from None

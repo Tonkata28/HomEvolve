@@ -78,8 +78,14 @@ class ProfileOut(CamelModel):
     full_name: str
     email: str
     phone: str | None
+    photo_url: str | None = None
+    language: str = "bg"
     password_changed_at: datetime | None
     buildings: list[MyBuildingOut]
+
+
+class LanguageIn(CamelModel):
+    language: Literal["bg", "en"]
 
 
 class ChallengeOut(CamelModel):

@@ -55,6 +55,17 @@ class IntentionIn(CamelModel):
     going: bool
 
 
+Majority = Literal["ALL_100", "MIN_75", "MIN_51", "OVER_50_ALL", "OVER_50_PRESENT"]
+Vote = Literal["FOR", "AGAINST", "ABSTAIN"]
+
+
+class AttendanceIn(CamelModel):
+    """A unit represented at the meeting (ЗУЕС чл. 16, ал. 5): by its owner, a proxy, or online."""
+
+    unit_id: uuid.UUID
+    mode: Literal["IN_PERSON", "PROXY", "ONLINE"]
+
+
 class ProtocolItemIn(CamelModel):
     """The answers for one agenda item (MEET03: discussed? proposal? voted?)."""
 
@@ -68,6 +79,9 @@ class ProtocolItemIn(CamelModel):
     votes_abstain: int | None = Field(default=None, ge=0, le=100000)
     result: Result
     follow_up: str | None = Field(default=None, max_length=1000)
+    # By ideal parts (ЗУЕС чл. 17): which majority this decision needs, and how each unit voted.
+    majority: Majority = "OVER_50_PRESENT"
+    unit_votes: dict[str, Vote] = {}
 
     @model_validator(mode="after")
     def consistent(self) -> "ProtocolItemIn":
@@ -95,6 +109,9 @@ class ProtocolIn(CamelModel):
     proxies_note: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=2000)
     items: list[ProtocolItemIn]
+    # Optional: the units represented, for the quorum by ideal parts (чл. 15).
+    attendance: list[AttendanceIn] = []
+    round: Literal["FIRST", "AFTER_HOUR", "NEXT_DAY"] = "FIRST"
 
 
 class AgendaItemOut(CamelModel):
@@ -139,8 +156,31 @@ class MeetingOut(CamelModel):
     can_intend: bool
 
 
+class MeetingUnitOut(CamelModel):
+    id: uuid.UUID
+    number: str
+    entrance: str
+    ideal_parts: float | None
+
+
 class ProtocolOut(CamelModel):
     meeting: MeetingOut
     info: ProtocolInfoOut | None
     answers: ProtocolIn | None
     total_units: int
+    units: list[MeetingUnitOut] = []  # for the manager's attendance list
+    dominant_owner: bool = False  # one owner holds over 51 %: the quorum is 75 % (чл. 15, ал. 4)
+
+
+class AiSuggestionOut(CamelModel):
+    """One reworded text. The manager accepts or ignores it; nothing is saved by the server."""
+
+    field: Literal["summary", "proposal", "followUp", "notes"]
+    agenda_item_id: uuid.UUID | None  # None for the general notes
+    original: str
+    suggestion: str
+
+
+class AiSuggestionsOut(CamelModel):
+    suggestions: list[AiSuggestionOut]
+    dropped: int  # suggestions that failed the checks (an invented number, a decision...)

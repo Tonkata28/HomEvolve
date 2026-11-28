@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight, Wrench } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { communityKey, fetchPolls, fetchSummary, Poll } from '../community/community-api';
 import { fetchMeetings, meetingsKey } from '../community/meetings-api';
 import {
@@ -50,27 +50,32 @@ function DueCard({ buildingId }: { buildingId: string }) {
     0,
   );
   const first = units.find((u) => u.dueCents > 0);
-  const firstMonth = first?.months.find((m) => m.dueCents > 0);
+  // Months come newest first: the date to show is the oldest unpaid one (it may already be late).
+  const firstMonth = first?.months.filter((m) => m.dueCents > 0).at(-1);
   const label = t.home.dueFor(monthName(currentMonth(), true));
 
   return (
     <section className="flex flex-col rounded-xl bg-action-soft p-3.5" aria-label={label}>
-      <h2 className="type-caption text-text-muted">{label}</h2>
-      <p className="type-title-1 mt-1 text-action">{finance.data ? euro(total) : '…'}</p>
-      {finance.data && (
-        <p className="type-micro mt-0.5 text-text-muted">
-          {first && firstMonth
-            ? t.home.dueDate(dayMonth(firstMonth.dueDate), first.unitLabel.split(' · ')[0]!)
-            : t.home.nothingDueText}
-        </p>
-      )}
-      {overdue > 0 && (
-        <>
-          <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
-          <p className="type-title-3 text-danger">{euro(overdue)}</p>
-        </>
-      )}
-      <div className={`mt-auto grid gap-1.5 pt-3 ${first ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {/* The card is as tall as the poll beside it. Without overdue months the text would leave a
+          gap above the buttons, so it is centred in the free space instead. */}
+      <div className="flex flex-1 flex-col justify-center">
+        <h2 className="type-caption text-text-muted">{label}</h2>
+        <p className="type-title-1 mt-1 text-action">{finance.data ? euro(total) : '…'}</p>
+        {finance.data && (
+          <p className="type-micro mt-0.5 text-text-muted">
+            {first && firstMonth
+              ? t.home.dueDate(dayMonth(firstMonth.dueDate), first.unitLabel.split(' · ')[0]!)
+              : t.home.nothingDueText}
+          </p>
+        )}
+        {overdue > 0 && (
+          <>
+            <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
+            <p className="type-title-3 text-danger">{euro(overdue)}</p>
+          </>
+        )}
+      </div>
+      <div className={`grid gap-1.5 pt-3 ${first ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {first && (
           <Link
             to={`/buildings/${buildingId}/finance/pay?unit=${first.unitId}`}
@@ -192,7 +197,7 @@ export function UpcomingCard({
       <ul className="mt-2 divide-y divide-border">
         {next.map((meeting) => {
           const when = new Date(meeting.startsAt);
-          const weekday = when.toLocaleDateString('bg-BG', { weekday: 'long' });
+          const weekday = when.toLocaleDateString(locale, { weekday: 'long' });
           return (
             <li key={meeting.id} className="flex items-center gap-3.5 py-2.5">
               <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-action-soft py-1 text-action">
@@ -205,7 +210,7 @@ export function UpcomingCard({
                 </p>
                 <p className="type-caption truncate text-text-muted">
                   {weekday[0]!.toUpperCase() + weekday.slice(1)} ·{' '}
-                  {when.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })} ·{' '}
+                  {when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} ·{' '}
                   {meeting.place}
                 </p>
               </div>

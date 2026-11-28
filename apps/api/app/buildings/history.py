@@ -57,8 +57,11 @@ def history(db: DbSession, user: User, building_id: uuid.UUID) -> HistoryOut:
     if building is None or not access.in_building(db, user, building_id):
         raise ApiError(404, ErrorCode.NOT_FOUND, "Not found")
     condominiums = db.scalars(select(Condominium.id).where(Condominium.building_id == building_id))
-    if not any(access.is_manager(db, user, cid) for cid in condominiums):
-        raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager")
+    # The controller has access to all the documentation (ЗУЕС чл. 24, ал. 4).
+    if not any(
+        access.is_manager(db, user, cid) or access.is_controller(db, user, cid) for cid in condominiums
+    ):
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager or the controller")
     rows = db.scalars(
         select(ChangeLog)
         .where(ChangeLog.building_id == building_id)

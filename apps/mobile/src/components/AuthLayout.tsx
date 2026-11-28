@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import logo from '../assets/brand/logo.png';
-import { t } from '../strings/bg';
+import { t } from '../strings';
 import { PhotoBand } from './PhotoBand';
 
 interface AuthLayoutProps {

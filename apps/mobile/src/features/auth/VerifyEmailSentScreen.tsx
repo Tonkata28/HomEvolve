@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextLink } from '../../components/TextLink';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { completeRegistration, resendVerification } from './auth-api';
 import { clearPendingRegistration, loadPendingRegistration } from './pending-registration';
 

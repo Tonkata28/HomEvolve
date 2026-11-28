@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import {
   closePoll,
@@ -102,8 +102,15 @@ function PollCard({
                 {chip.text}
               </span>
             )}
-            <span>· {t.polls.count(poll.votedUnits, poll.totalUnits)}</span>
-            {!poll.closed && <span>· {remaining(poll.closesAt)}</span>}
+            {/* One piece of text, so a wrapped line never starts with a lone "·". */}
+            <span className="text-[12px]">
+              {[
+                t.polls.count(poll.votedUnits, poll.totalUnits),
+                !poll.closed && remaining(poll.closesAt),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </span>
         </span>
         <ChevronDown
@@ -221,7 +228,7 @@ export function NewPollScreen() {
   ];
   const [condominiumId, setCondominiumId] = useState<string | undefined>();
   const [question, setQuestion] = useState('');
-  const [options, setOptions] = useState(['Да', 'Не']);
+  const [options, setOptions] = useState<string[]>([...t.extra.pollDefaults]);
   const [days, setDays] = useState(7);
   const create = useMutation({
     mutationFn: () =>

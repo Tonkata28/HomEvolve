@@ -7,9 +7,11 @@ import {
 } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Ban,
   Bell,
   BellOff,
   Camera,
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -22,10 +24,13 @@ import {
   MessageCircle,
   MoreVertical,
   Phone,
+  Pin,
   Plus,
   Search,
   SendHorizontal,
   X,
+  LogOut,
+  Trash2,
 } from 'lucide-react';
 import {
   ChangeEvent,
@@ -41,16 +46,19 @@ import {
 import { createPortal } from 'react-dom';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
+import backdrop from '../../assets/brand/chat-backdrop.jpg';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import {
   Attachment,
   attachmentUrl,
   chatKey,
   clearConversation,
+  Contact,
   ConversationDetail,
   conversationKey,
   fetchAttachments,
+  fetchContacts,
   fetchConversation,
   fetchDirect,
   fetchMessages,
@@ -66,7 +74,9 @@ import {
   setBlocked,
   updateState,
   uploadAttachment,
+  setGroupPhoto,
 } from './chat-api';
+import { ContactSheet } from './ContactsScreens';
 import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
 
 const PAGE = 50;
@@ -104,8 +114,20 @@ export function ConversationScreen() {
   );
 }
 
+/**
+ * The chat is exactly one screen tall: the header and the composer stay where they are and only
+ * the messages scroll (like Viber and WhatsApp). The background is the design's light picture with
+ * buildings at the bottom (Figma 600:16810, already blended at its 75 % on white).
+ */
 function Frame({ children }: { children: ReactNode }) {
-  return <div className="app-column flex min-h-dvh flex-col bg-bg">{children}</div>;
+  return (
+    <div
+      className="app-column relative flex h-dvh min-h-0 flex-col overflow-hidden bg-bg bg-cover bg-bottom"
+      style={{ backgroundImage: `url(${backdrop})` }}
+    >
+      {children}
+    </div>
+  );
 }
 
 function Conversation({
@@ -182,7 +204,7 @@ function Conversation({
 
   return (
     <Frame>
-      <header className="sticky top-0 z-20 px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-2">
+      <header className="relative z-20 shrink-0 px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-2">
         {searchOpen && conversationId ? (
           <SearchBar
             conversationId={conversationId}
@@ -225,7 +247,7 @@ function Conversation({
                 aria-haspopup="menu"
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
-                  setMenu({ x: rect.right - 240, y: rect.bottom + 6 });
+                  setMenu({ x: rect.right, y: rect.bottom + 6 });
                 }}
                 className="p-1.5 text-action"
               >
@@ -234,6 +256,7 @@ function Conversation({
             )}
           </div>
         )}
+        {!searchOpen && <PinnedAnnouncement messages={messages} />}
       </header>
 
       <MessageList
@@ -315,7 +338,7 @@ function OverflowMenu({
     fn();
   };
   return (
-    <Popover anchor={anchor} onClose={onClose} label={t.chat.more}>
+    <Popover anchor={anchor} onClose={onClose} label={t.chat.more} align="end">
       {durations ? (
         <div className="motion-safe:animate-[fade-in_120ms_ease-out]">
           <button
@@ -489,46 +512,115 @@ function MessageList({
   onModerate?: (message: Message) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // Whether the reader is at the newest message. While they are, the list stays glued to the
+  // bottom, also when its size changes (the pinned notice appears, the keyboard opens, an image
+  // loads). Someone reading older messages is never pulled down.
+  const atBottom = useRef(true);
   const lastId = messages.at(-1)?.id;
-  // New messages scroll into view; loading older ones keeps the place.
   useLayoutEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
+    atBottom.current = true;
   }, [lastId]);
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const glue = () => {
+      if (atBottom.current) element.scrollTop = element.scrollHeight;
+    };
+    const observer = new ResizeObserver(glue);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto px-[18px] pb-3" aria-live="polite">
-      {hasOlder && (
-        <div className="flex justify-center py-2">
-          <button
-            type="button"
-            disabled={loadingOlder}
-            onClick={onOlder}
-            className="type-caption-strong rounded-pill bg-surface px-3 py-1.5 text-action"
-          >
-            {loadingOlder ? t.common.loading : t.chat.olderMessages}
-          </button>
-        </div>
-      )}
-      {empty && <p className="type-caption mt-10 text-center text-text-muted">{t.chat.dayStart}</p>}
-      {messages.map((message, i) => {
-        const previous = messages[i - 1];
-        const newDay =
-          !previous ||
-          new Date(previous.createdAt).toDateString() !==
-            new Date(message.createdAt).toDateString();
-        const firstOfRun =
-          newDay ||
-          !previous ||
-          previous.senderId !== message.senderId ||
-          previous.kind !== message.kind;
-        return (
-          <Fragment key={message.id}>
-            {newDay && <DaySeparator iso={message.createdAt} />}
-            <Bubble message={message} group={group} showName={firstOfRun} onModerate={onModerate} />
-          </Fragment>
-        );
-      })}
-      <div ref={end} />
+    <div
+      ref={box}
+      onScroll={(event) => {
+        const el = event.currentTarget;
+        atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      }}
+      className="relative min-h-0 flex-1 overflow-y-auto px-[18px] pb-3"
+      aria-live="polite"
+    >
+      <div>
+        {hasOlder && (
+          <div className="flex justify-center py-2">
+            <button
+              type="button"
+              disabled={loadingOlder}
+              onClick={onOlder}
+              className="type-caption-strong rounded-pill bg-surface px-3 py-1.5 text-action"
+            >
+              {loadingOlder ? t.common.loading : t.chat.olderMessages}
+            </button>
+          </div>
+        )}
+        {empty && (
+          <p className="type-caption mt-10 text-center text-text-muted">{t.chat.dayStart}</p>
+        )}
+        {messages.map((message, i) => {
+          const previous = messages[i - 1];
+          const newDay =
+            !previous ||
+            new Date(previous.createdAt).toDateString() !==
+              new Date(message.createdAt).toDateString();
+          const firstOfRun =
+            newDay ||
+            !previous ||
+            previous.senderId !== message.senderId ||
+            previous.kind !== message.kind;
+          return (
+            <Fragment key={message.id}>
+              {newDay && <DaySeparator iso={message.createdAt} />}
+              <Bubble
+                message={message}
+                group={group}
+                showName={firstOfRun}
+                onModerate={onModerate}
+              />
+            </Fragment>
+          );
+        })}
+        <div ref={end} />
+      </div>
+    </div>
+  );
+}
+
+/** The newest announcement of the management, pinned under the header (tap: jump to it). */
+function PinnedAnnouncement({ messages }: { messages: Message[] }) {
+  const [closed, setClosed] = useState<string | null>(null);
+  const latest = [...messages].reverse().find((m) => m.kind === 'ANNOUNCEMENT' && !m.hidden);
+  if (!latest || closed === latest.id) return null;
+  return (
+    <div className="mt-2 flex items-center gap-2.5 rounded-[16px] bg-surface/95 px-3 py-2 shadow-sm">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-action-soft text-action">
+        <Pin size={16} aria-hidden="true" />
+      </span>
+      <button
+        type="button"
+        onClick={() =>
+          document
+            .getElementById(`m-${latest.id}`)
+            ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
+        className="min-w-0 flex-1 text-left"
+      >
+        <span className="type-micro block font-semibold text-action">
+          {t.chat.pinnedAnnouncement}
+        </span>
+        <span className="block truncate text-[13px] text-text">{latest.text}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setClosed(latest.id)}
+        aria-label={t.chat.close}
+        className="p-1 text-text-muted"
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -543,8 +635,14 @@ function DaySeparator({ iso }: { iso: string }) {
       ? t.chat.today
       : date.toDateString() === yesterday.toDateString()
         ? t.chat.yesterday
-        : date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
-  return <p className="type-caption my-3 text-center text-text-muted">{label}</p>;
+        : date.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  return (
+    <p className="my-3 text-center">
+      <span className="type-caption rounded-pill bg-surface/80 px-2.5 py-0.5 text-text-muted">
+        {label}
+      </span>
+    </p>
+  );
 }
 
 function Bubble({
@@ -574,7 +672,7 @@ function Bubble({
           onPointerLeave: () => window.clearTimeout(press.current),
         }
       : {};
-  const time = new Date(message.createdAt).toLocaleTimeString('bg-BG', {
+  const time = new Date(message.createdAt).toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -582,14 +680,15 @@ function Bubble({
     return (
       <div
         id={`m-${message.id}`}
-        className="my-3 rounded-xl bg-warning-bg p-3.5 data-[hit=current]:ring-2 data-[hit=current]:ring-action"
+        className="mx-auto my-2.5 max-w-[88%] rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action"
       >
-        <p className="type-caption-strong flex items-center gap-1.5 text-warning">
-          <Megaphone size={15} aria-hidden="true" />
-          {t.chat.announcement} · {message.senderName}
+        <p className="type-micro flex items-center justify-center gap-1 font-semibold text-action">
+          <Megaphone size={12} aria-hidden="true" />
+          {t.chat.announcement} · {message.senderName} · {time}
         </p>
-        <p className="type-body mt-1 whitespace-pre-wrap text-text">{message.text}</p>
-        <p className="mt-1 text-right text-[11px] text-text-muted">{time}</p>
+        <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
+          {message.text}
+        </p>
       </div>
     );
   }
@@ -615,23 +714,27 @@ function Bubble({
         <div
           id={`m-${message.id}`}
           {...moderation}
-          className={`rounded-[18px] px-3.5 py-2.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
+          className={`relative rounded-[16px] px-3 pt-1.5 pb-1.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
             mine
               ? 'rounded-br-[6px] bg-action text-action-text'
               : 'rounded-bl-[6px] bg-surface text-text'
           }`}
         >
           {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
-          {message.text && (
-            <p className="text-[15px] leading-[21px] break-words whitespace-pre-wrap">
+          {message.text ? (
+            <p className="text-[15px] leading-[20px] break-words whitespace-pre-wrap">
               {message.text}
+              {/* Room for the time on the last line; the time itself is placed over it. */}
+              <span className="inline-block w-11" aria-hidden="true" />
             </p>
+          ) : (
+            <span className="block h-3" aria-hidden="true" />
           )}
-          <p
-            className={`mt-0.5 text-right text-[11px] ${mine ? 'text-action-text/75' : 'text-text-muted'}`}
+          <span
+            className={`absolute right-2.5 bottom-1 text-[11px] leading-none ${mine ? 'text-action-text/75' : 'text-text-muted'}`}
           >
             {time}
-          </p>
+          </span>
         </div>
       </div>
     </div>
@@ -760,7 +863,7 @@ function Composer({
   }
 
   return (
-    <div className="sticky bottom-0 z-10 px-[18px] pt-2 pb-[max(14px,env(safe-area-inset-bottom))]">
+    <div className="relative z-10 shrink-0 px-[18px] pt-2 pb-[max(14px,env(safe-area-inset-bottom))]">
       {(attachment || upload.isPending) && (
         <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-surface p-2.5">
           <FileText size={20} className="text-action" aria-hidden="true" />
@@ -918,11 +1021,21 @@ function InfoPanel({
   const conversation = detail.conversation;
   const [confirm, setConfirm] = useState<'clear' | 'leave' | null>(null);
   const [allMembers, setAllMembers] = useState(false);
+  const [showMute, setShowMute] = useState(false);
   const touch = useRef<number | null>(null);
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
     queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
   };
+  const groupFile = useRef<HTMLInputElement>(null);
+  const groupPhoto = useMutation({
+    mutationFn: async (picked: File | null) =>
+      setGroupPhoto(
+        conversation.id,
+        picked ? (await uploadAttachment(buildingId, picked)).id : null,
+      ),
+    onSuccess: refresh,
+  });
   const change = useMutation({
     mutationFn: (body: Parameters<typeof updateState>[1]) => updateState(conversation.id, body),
     onSuccess: refresh,
@@ -952,6 +1065,13 @@ function InfoPanel({
   const isGroup = conversation.kind !== 'DIRECT';
   const muteValue: Mute = !conversation.muted ? 'off' : conversation.mutedUntil ? '8h' : 'forever';
   const members = allMembers ? detail.members : detail.members.slice(0, 5);
+  // A member opens the same contact card as in „Контакти“ (only what they chose to share).
+  const neighbours = useQuery({
+    queryKey: ['contacts', buildingId, 'all'],
+    queryFn: () => fetchContacts(buildingId),
+    enabled: isGroup,
+  });
+  const [openMember, setOpenMember] = useState<Contact | null>(null);
 
   return createPortal(
     <div className="fixed inset-0 z-40">
@@ -961,186 +1081,315 @@ function InfoPanel({
         className="absolute inset-0 bg-scrim/60"
         onClick={onClose}
       />
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.chat.info}
-        onTouchStart={(event) => (touch.current = event.touches[0]!.clientX)}
-        onTouchEnd={(event) => {
-          // Swiping the panel to the right closes it.
-          if (touch.current !== null && event.changedTouches[0]!.clientX - touch.current > 70)
-            onClose();
-          touch.current = null;
-        }}
-        className="absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg px-5 pt-[max(20px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t.chat.close}
-          className="self-start p-1 text-action"
+      {/* The drawer lines up with the app column, not the window edge (on a wide screen). */}
+      <div className="pointer-events-none relative mx-auto h-full max-w-(--app-max-width)">
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.chat.info}
+          onTouchStart={(event) => (touch.current = event.touches[0]!.clientX)}
+          onTouchEnd={(event) => {
+            // Swiping the panel to the right closes it.
+            if (touch.current !== null && event.changedTouches[0]!.clientX - touch.current > 70)
+              onClose();
+            touch.current = null;
+          }}
+          style={{ backgroundImage: `url(${backdrop})` }}
+          className="pointer-events-auto absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg bg-cover bg-local bg-bottom px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
         >
-          <ArrowLeft size={22} />
-        </button>
-        <div className="mt-2 flex flex-col items-center text-center">
-          <Avatar
-            name={conversation.title}
-            photoId={conversation.photoId}
-            group={isGroup}
-            size={80}
-          />
-          <h2 className="type-title-2 mt-3 text-text">{conversation.title}</h2>
-          {isGroup && (
-            <p className="type-caption text-text-muted">
-              {t.chat.members(conversation.memberCount)}
-            </p>
-          )}
-          {conversation.kind === 'BUILDING' && (
-            <p className="type-micro mt-1 text-action">{t.chat.officialChat}</p>
-          )}
-        </div>
-
-        {contact ? (
-          <div className="mt-4 flex justify-center gap-6">
-            <Quick
-              icon={<MessageCircle size={20} />}
-              label={t.chat.messageAction}
+          {/* Figma 600:16756: the title on the left and X on the right. */}
+          <div className="flex items-center justify-between">
+            <h2 className="type-body-strong text-text">{t.chat.infoShort}</h2>
+            <button
+              type="button"
               onClick={onClose}
-            />
-            {contact.phone && (
-              <Quick icon={<Phone size={20} />} label={t.chat.call} href={`tel:${contact.phone}`} />
+              aria-label={t.chat.close}
+              className="-mr-1 p-1 text-text-muted"
+            >
+              <X size={22} />
+            </button>
+          </div>
+          <div className="mt-4 flex flex-col items-center text-center">
+            {conversation.kind === 'GROUP' ? (
+              <>
+                {/* Any member may change the group's picture (Figma 600:16756 shows the circle). */}
+                <button
+                  type="button"
+                  onClick={() => groupFile.current?.click()}
+                  aria-label={conversation.photoId ? t.chat.changePhoto : t.chat.addPhoto}
+                  className="relative rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]"
+                >
+                  <Avatar
+                    name={conversation.title}
+                    photoId={conversation.photoId}
+                    group
+                    size={104}
+                  />
+                  <span className="absolute right-1 bottom-2 flex size-8 items-center justify-center rounded-pill bg-surface text-action shadow-speed-dial">
+                    <Camera size={16} aria-hidden="true" />
+                  </span>
+                </button>
+                <input
+                  ref={groupFile}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    const picked = event.target.files?.[0];
+                    event.target.value = '';
+                    if (picked) groupPhoto.mutate(picked);
+                  }}
+                />
+                <div className="mt-2 flex gap-4">
+                  <button
+                    type="button"
+                    onClick={() => groupFile.current?.click()}
+                    className="type-caption-strong text-action"
+                  >
+                    {groupPhoto.isPending
+                      ? t.chat.uploading
+                      : conversation.photoId
+                        ? t.chat.changePhoto
+                        : t.chat.addPhoto}
+                  </button>
+                  {conversation.photoId && !groupPhoto.isPending && (
+                    <button
+                      type="button"
+                      onClick={() => groupPhoto.mutate(null)}
+                      className="type-caption-strong text-danger"
+                    >
+                      {t.chat.removePhoto}
+                    </button>
+                  )}
+                </div>
+                {groupPhoto.isError && (
+                  <FormMessage kind="error">{fieldErrorMessage(groupPhoto.error)}</FormMessage>
+                )}
+              </>
+            ) : (
+              <span className="rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]">
+                <Avatar
+                  name={conversation.title}
+                  photoId={conversation.photoId}
+                  group={isGroup}
+                  size={104}
+                />
+              </span>
             )}
-            {contact.email && (
-              <Quick
-                icon={<Mail size={20} />}
-                label={t.chat.email}
-                href={`mailto:${contact.email}`}
-              />
+            <h3 className="type-title-2 mt-4 text-text">{conversation.title}</h3>
+            {isGroup && (
+              <p className="type-caption text-text-muted">
+                {t.chat.members(conversation.memberCount)}
+              </p>
+            )}
+            {conversation.kind === 'BUILDING' && (
+              <p className="type-micro mt-1 text-action">{t.chat.officialChat}</p>
             )}
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onClose}
-            className="type-link mt-3 self-center text-action"
-          >
-            {t.chat.toConversation}
-          </button>
-        )}
 
-        {contact && (contact.phone || contact.email) && (
-          <Card>
-            {contact.phone && (
-              <CopyRow icon={<Phone size={18} />} value={contact.phone} onToast={onToast} />
-            )}
-            {contact.email && (
-              <CopyRow icon={<Mail size={18} />} value={contact.email} onToast={onToast} />
-            )}
-          </Card>
-        )}
-
-        <Files conversationId={conversation.id} />
-
-        {contact && contact.units.length > 0 && (
-          <Card title={t.chat.units}>
-            {contact.units.map((unit) => (
-              <p key={unit} className="type-body py-1 text-text">
-                {unit}
-              </p>
-            ))}
-          </Card>
-        )}
-
-        <Card title={t.chat.notifications}>
-          <select
-            value={muteValue}
-            onChange={(event) => change.mutate({ mute: event.target.value as Mute })}
-            aria-label={t.chat.notifications}
-            className="type-body h-11 w-full rounded-md bg-bg px-3 text-text"
-          >
-            {(['off', '8h', '1w', 'forever'] as const).map((value) => (
-              <option key={value} value={value}>
-                {t.chat.muteOptions[value]}
-              </option>
-            ))}
-          </select>
-          {conversation.mutedUntil && (
-            <p className="type-micro mt-1 text-text-muted">
-              {t.chat.mutedUntil(
-                new Date(conversation.mutedUntil).toLocaleString('bg-BG', {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                }),
+          {contact ? (
+            <div className="mt-4 flex justify-center gap-6">
+              <Quick
+                icon={<MessageCircle size={20} />}
+                label={t.chat.messageAction}
+                onClick={onClose}
+              />
+              {contact.phone && (
+                <Quick
+                  icon={<Phone size={20} />}
+                  label={t.chat.call}
+                  href={`tel:${contact.phone}`}
+                />
               )}
-            </p>
+              {contact.email && (
+                <Quick
+                  icon={<Mail size={20} />}
+                  label={t.chat.email}
+                  href={`mailto:${contact.email}`}
+                />
+              )}
+            </div>
+          ) : null}
+
+          {contact && (contact.phone || contact.email) && (
+            <Card>
+              {contact.phone && (
+                <CopyRow icon={<Phone size={18} />} value={contact.phone} onToast={onToast} />
+              )}
+              {contact.email && (
+                <CopyRow icon={<Mail size={18} />} value={contact.email} onToast={onToast} />
+              )}
+            </Card>
           )}
+
+          {!isGroup && <Files conversationId={conversation.id} />}
+
+          {contact && contact.units.length > 0 && (
+            <Card title={t.chat.units}>
+              {contact.units.map((unit) => (
+                <p key={unit} className="type-body py-1 text-text">
+                  {unit}
+                </p>
+              ))}
+            </Card>
+          )}
+
+          {/* One row each, as in Figma; the four choices open under the row only when asked. */}
+          <section className="mt-4 rounded-xl bg-surface">
+            <button
+              type="button"
+              aria-expanded={showMute}
+              onClick={() => setShowMute((v) => !v)}
+              className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left"
+            >
+              {muteValue === 'off' ? (
+                <Bell size={20} className="text-action" aria-hidden="true" />
+              ) : (
+                <BellOff size={20} className="text-action" aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="type-body-strong block text-text">{t.chat.notifications}</span>
+                <span className="type-caption block text-text-muted">
+                  {t.chat.muteOptions[muteValue]}
+                </span>
+              </span>
+              <ChevronRight
+                size={20}
+                className={`text-action transition-transform ${showMute ? 'rotate-90' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {showMute && (
+              <div
+                role="radiogroup"
+                aria-label={t.chat.notifications}
+                className="flex flex-col border-t border-border px-2 py-2"
+              >
+                {(['off', '8h', '1w', 'forever'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={muteValue === value}
+                    disabled={change.isPending}
+                    onClick={() => muteValue !== value && change.mutate({ mute: value })}
+                    className="type-body flex min-h-11 items-center justify-between rounded-md px-3 text-left text-text aria-checked:bg-action-soft aria-checked:text-action"
+                  >
+                    {t.chat.muteOptions[value]}
+                    {muteValue === value && <Check size={18} aria-hidden="true" />}
+                  </button>
+                ))}
+                {conversation.mutedUntil && (
+                  <p className="type-micro mt-1 px-3 text-text-muted">
+                    {t.chat.mutedUntil(
+                      new Date(conversation.mutedUntil).toLocaleString(locale, {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      }),
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
           <button
             type="button"
             onClick={() => change.mutate({ pinned: !conversation.pinned })}
-            className="type-body-strong mt-2 py-2 text-action"
+            className="mt-3 flex min-h-13 w-full items-center gap-3 rounded-xl bg-surface px-4 text-left"
           >
-            {conversation.pinned ? t.chat.unpinConversation : t.chat.pinConversation}
+            <Pin size={20} className="text-action" aria-hidden="true" />
+            <span className="type-body-strong text-text">
+              {conversation.pinned ? t.chat.unpinConversation : t.chat.pinConversation}
+            </span>
           </button>
           {change.isError && (
             <FormMessage kind="error">{fieldErrorMessage(change.error)}</FormMessage>
           )}
-        </Card>
 
-        {isGroup && (
-          <Card title={`${t.chat.participants} (${detail.members.length})`}>
-            <ul>
-              {members.map((member) => (
-                <li key={member.userId} className="flex items-center gap-3 py-1.5">
-                  <Avatar name={member.fullName} size={32} />
-                  <span className="type-body text-text">
-                    {member.fullName}
-                    {member.me ? ` (${t.chat.you})` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {detail.members.length > 5 && !allMembers && (
+          {isGroup && <Files conversationId={conversation.id} />}
+
+          {isGroup && (
+            <Card title={`${t.chat.participants} (${detail.members.length})`}>
+              <ul>
+                {members.map((member) => {
+                  const card =
+                    !member.me && neighbours.data?.find((c) => c.userId === member.userId);
+                  const body = (
+                    <>
+                      <Avatar name={member.fullName} size={32} />
+                      <span className="type-body flex-1 text-left text-text">
+                        {member.fullName}
+                        {member.me ? ` (${t.chat.you})` : ''}
+                      </span>
+                      {card && (
+                        <ChevronRight size={18} className="text-action" aria-hidden="true" />
+                      )}
+                    </>
+                  );
+                  return (
+                    <li key={member.userId}>
+                      {card ? (
+                        <button
+                          type="button"
+                          onClick={() => setOpenMember(card)}
+                          className="flex w-full items-center gap-3 py-1.5"
+                        >
+                          {body}
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-3 py-1.5">{body}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {detail.members.length > 5 && !allMembers && (
+                <button
+                  type="button"
+                  onClick={() => setAllMembers(true)}
+                  className="type-link mt-1 text-action"
+                >
+                  {t.chat.seeAllParticipants}
+                </button>
+              )}
+            </Card>
+          )}
+
+          <div className="mt-3 flex flex-col">
+            {contact && (
               <button
                 type="button"
-                onClick={() => setAllMembers(true)}
-                className="type-link mt-1 text-action"
+                onClick={() => block.mutate(!contact.blockedByMe)}
+                className="type-body-strong flex items-center gap-3 px-4 py-3 text-left text-danger"
               >
-                {t.chat.seeAllParticipants}
+                <Ban size={20} aria-hidden="true" />
+                {contact.blockedByMe ? t.chat.unblock : t.chat.block}
               </button>
             )}
-          </Card>
-        )}
-
-        <div className="mt-4 flex flex-col gap-1">
-          {contact && (
-            <button
-              type="button"
-              onClick={() => block.mutate(!contact.blockedByMe)}
-              className="type-body-strong py-2.5 text-left text-danger"
-            >
-              {contact.blockedByMe ? t.chat.unblock : t.chat.block}
-            </button>
-          )}
-          {detail.canClear && (
-            <button
-              type="button"
-              onClick={() => setConfirm('clear')}
-              className="type-body-strong py-2.5 text-left text-danger"
-            >
-              {t.chat.removeChat}
-            </button>
-          )}
-          {detail.canLeave && (
-            <button
-              type="button"
-              onClick={() => setConfirm('leave')}
-              className="type-body-strong py-2.5 text-left text-danger"
-            >
-              {t.chat.leave}
-            </button>
-          )}
-        </div>
-      </aside>
+            {detail.canClear && (
+              <button
+                type="button"
+                onClick={() => setConfirm('clear')}
+                className="type-body-strong flex items-center gap-3 px-4 py-3 text-left text-danger"
+              >
+                <Trash2 size={20} aria-hidden="true" />
+                {t.chat.removeChat}
+              </button>
+            )}
+            {detail.canLeave && (
+              <button
+                type="button"
+                onClick={() => setConfirm('leave')}
+                className="type-body-strong flex items-center gap-3 px-4 py-3 text-left text-danger"
+              >
+                <LogOut size={20} aria-hidden="true" />
+                {t.chat.leave}
+              </button>
+            )}
+          </div>
+        </aside>
+      </div>
       {confirm && (
         <ConfirmDialog
           title={confirm === 'leave' ? t.chat.leaveTitle : t.chat.deleteTitle}
@@ -1149,6 +1398,13 @@ function InfoPanel({
           busy={remove.isPending}
           onConfirm={() => remove.mutate()}
           onCancel={() => setConfirm(null)}
+        />
+      )}
+      {openMember && (
+        <ContactSheet
+          buildingId={buildingId}
+          contact={openMember}
+          onClose={() => setOpenMember(null)}
         />
       )}
     </div>,

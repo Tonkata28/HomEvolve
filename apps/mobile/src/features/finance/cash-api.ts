@@ -195,3 +195,32 @@ export async function openDocument(documentId: string): Promise<void> {
 }
 
 export const receiptNumber = (n: number) => `№ ${String(n).padStart(6, '0')}`;
+
+// ── „Проверка на касата“ by the controller (ЗУЕС чл. 24, ал. 5) ──
+
+export interface CashCheck {
+  id: string;
+  checkedOn: string;
+  countedCents: number;
+  bookCents: number;
+  differenceCents: number;
+  result: 'OK' | 'VIOLATION';
+  findings: string | null;
+  authorName: string;
+  createdAt: string;
+}
+
+export const fetchCashChecks = (condominiumId: string) =>
+  api<{ checks: CashCheck[]; canCheck: boolean; bookCents: number }>(
+    'GET',
+    `/condominiums/${condominiumId}/cash-checks`,
+  );
+export const addCashCheck = (
+  condominiumId: string,
+  body: {
+    checkedOn: string;
+    countedCents: number;
+    result: 'OK' | 'VIOLATION';
+    findings: string | null;
+  },
+) => api<CashCheck>('POST', `/condominiums/${condominiumId}/cash-checks`, body);

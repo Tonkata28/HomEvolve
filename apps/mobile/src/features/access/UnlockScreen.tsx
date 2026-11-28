@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Info, Lock, LockOpen, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Building2, Info, Lock, LockOpen, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import logo from '../../assets/brand/logo.png';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { BottomSheet } from '../community/ui';
 import { useHoldToUnlock } from './use-hold-to-unlock';
 import {
@@ -80,9 +80,15 @@ export function UnlockScreen() {
     <div className="app-column flex min-h-dvh flex-col bg-linear-to-b from-bg to-action-soft">
       <main className="flex flex-1 flex-col px-[18px] pt-[max(24px,calc(env(safe-area-inset-top)+12px))] pb-[max(24px,calc(env(safe-area-inset-bottom)+16px))]">
         <header className="flex items-center gap-3">
-          <Link to={`/buildings/${buildingId}`} aria-label={t.common.back}>
-            <img src={logo} alt="" width={40} height={40} className="size-10" />
+          {/* An arrow says "back" plainly; the logo next to it is only the brand. */}
+          <Link
+            to={`/buildings/${buildingId}`}
+            aria-label={t.common.back}
+            className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-surface text-action shadow-sm"
+          >
+            <ArrowLeft size={22} strokeWidth={2} aria-hidden="true" />
           </Link>
+          <img src={logo} alt="" width={36} height={36} className="size-9" />
           <div className="min-w-0 flex-1">
             <h1 className="type-title-2 text-action">{t.access.title}</h1>
             <p className="type-caption text-text-muted">{t.brand}</p>
@@ -162,7 +168,14 @@ export function UnlockScreen() {
             <UnlockButton
               key={entrance.entranceId}
               phase={phase}
-              disabled={entrance.deviceName === null || phase === 'sending' || phase === 'done'}
+              // An offline controller cannot get the command: the button says so by being off,
+              // instead of letting the person hold it and wait for a failure.
+              disabled={
+                entrance.deviceName === null ||
+                !entrance.online ||
+                phase === 'sending' ||
+                phase === 'done'
+              }
               onPress={() => press.mutate(entrance.entranceId)}
             />
 
@@ -171,7 +184,9 @@ export function UnlockScreen() {
               <p className="type-body mt-2 text-text-muted">
                 {entrance.deviceName === null
                   ? t.access.reasons.NO_DEVICE
-                  : textOf(phase, request.data, press.isError ? errorMessage(press.error) : null)}
+                  : !entrance.online && phase === 'idle'
+                    ? t.access.reasons.DEVICE_OFFLINE
+                    : textOf(phase, request.data, press.isError ? errorMessage(press.error) : null)}
               </p>
             </div>
 
@@ -263,7 +278,9 @@ function UnlockButton({
         ) : (
           <Lock size={56} strokeWidth={1.6} aria-hidden="true" />
         )}
-        <span className="type-caption-strong tracking-wider uppercase">{holding ? t.access.holding : label}</span>
+        <span className="type-caption-strong tracking-wider uppercase">
+          {holding ? t.access.holding : label}
+        </span>
       </button>
     </div>
   );

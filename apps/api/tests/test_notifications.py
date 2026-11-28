@@ -106,8 +106,10 @@ def test_join_requests_and_announcements_cannot_be_switched_off(client, b):
     assert kinds(client, b, "ivan") == []  # manages the other entrance
 
     client.post(f"/api/join-requests/{asked.json()[0]['id']}/approve", headers=b["maria"])
-    [decided] = bell(client, b, "newcomer")["items"]
+    due, decided = bell(client, b, "newcomer")["items"]  # newest first
     assert decided["kind"] == "JOIN_DECIDED" and decided["params"]["approved"] is True
+    # ЗУЕС чл. 7, ал. 3: 15 days to give the data for the house book.
+    assert due["kind"] == "HOUSE_BOOK_DUE" and due["params"]["unitId"] == b["a3"]
 
     switch_off_everything(client, b, "petar")
     sent = client.post(

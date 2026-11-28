@@ -1,4 +1,5 @@
 import type { BookEntry } from './house-book-parser';
+import { t } from '../../../strings';
 
 /**
  * The "create a building" wizard as plain data and pure functions.
@@ -89,7 +90,10 @@ export function generateUnits(entrance: EntranceDraft): UnitDraft[] {
   const units = parseCount(entrance.units, 500);
   if (floors === null || units === null) return [];
   const perFloor = Math.ceil(units / floors);
-  return Array.from({ length: units }, (_, i) => ({ number: String(i + 1), floor: Math.floor(i / perFloor) + 1 }));
+  return Array.from({ length: units }, (_, i) => ({
+    number: String(i + 1),
+    floor: Math.floor(i / perFloor) + 1,
+  }));
 }
 
 export function totalUnits(entrances: EntranceDraft[]): number {
@@ -108,14 +112,21 @@ export function splitOwners(text: string | undefined): string[] {
 export function ownerCount(entrances: EntranceDraft[]): number {
   return entrances.reduce(
     (sum, entrance) =>
-      sum + generateUnits(entrance).reduce((n, unit) => n + splitOwners(entrance.owners[unit.number]).length, 0),
+      sum +
+      generateUnits(entrance).reduce(
+        (n, unit) => n + splitOwners(entrance.owners[unit.number]).length,
+        0,
+      ),
     0,
   );
 }
 
 export function unitsWithOwner(state: WizardState): number {
   return state.entrances.reduce(
-    (sum, entrance) => sum + generateUnits(entrance).filter((unit) => splitOwners(entrance.owners[unit.number]).length > 0).length,
+    (sum, entrance) =>
+      sum +
+      generateUnits(entrance).filter((unit) => splitOwners(entrance.owners[unit.number]).length > 0)
+        .length,
     0,
   );
 }
@@ -128,13 +139,19 @@ export function needsReview(state: WizardState, entrance: EntranceDraft, number:
 
 export function reviewCount(state: WizardState): number {
   return state.entrances.reduce(
-    (sum, entrance) => sum + generateUnits(entrance).filter((unit) => needsReview(state, entrance, unit.number)).length,
+    (sum, entrance) =>
+      sum +
+      generateUnits(entrance).filter((unit) => needsReview(state, entrance, unit.number)).length,
     0,
   );
 }
 
 /** Puts the recognized rows into the apartments of the building. */
-export function applyBook(state: WizardState, entries: BookEntry[], book: NonNullable<WizardState['book']>): WizardState {
+export function applyBook(
+  state: WizardState,
+  entries: BookEntry[],
+  book: NonNullable<WizardState['book']>,
+): WizardState {
   const owners: Record<string, Record<string, string>> = {};
   const flagged: Record<string, string[]> = {};
   const unmatched: string[] = [];
@@ -143,12 +160,14 @@ export function applyBook(state: WizardState, entries: BookEntry[], book: NonNul
     const entrance = state.entrances.find((e) => e.name === entry.entrance);
     const exists = entrance && generateUnits(entrance).some((unit) => unit.number === entry.number);
     if (!entrance || !exists) {
-      const where = entry.entrance ? `, вх. ${entry.entrance}` : '';
-      unmatched.push(`Ап. ${entry.number}${where}${entry.owners.length ? ` — ${entry.owners.join(', ')}` : ''}`);
+      unmatched.push(
+        t.extra.unmatchedUnit(entry.number, entry.entrance ?? null, entry.owners.join(', ')),
+      );
       continue;
     }
     (owners[entrance.name] ??= {})[entry.number] = entry.owners.join(', ');
-    if (!entry.certain || entry.owners.length === 0) (flagged[entrance.name] ??= []).push(entry.number);
+    if (!entry.certain || entry.owners.length === 0)
+      (flagged[entrance.name] ??= []).push(entry.number);
   }
 
   return {
@@ -186,17 +205,35 @@ export function ibanIsValid(value: string): boolean {
 
 /** Groups of four, the way IBANs are printed. */
 export function formatIban(value: string): string {
-  return normalizeIban(value).replace(/(.{4})/g, '$1 ').trim();
+  return normalizeIban(value)
+    .replace(/(.{4})/g, '$1 ')
+    .trim();
 }
 
-const ORGANISATION_WORDS = ['ЕС', 'ЕТАЖНА', 'СОБСТВЕНОСТ', 'СДРУЖЕНИЕ', 'ООД', 'ЕООД', 'АД', 'ЕТ', 'ВХ', 'БЛ', 'УЛ', 'БУЛ'];
+const ORGANISATION_WORDS = [
+  'ЕС',
+  'ЕТАЖНА',
+  'СОБСТВЕНОСТ',
+  'СДРУЖЕНИЕ',
+  'ООД',
+  'ЕООД',
+  'АД',
+  'ЕТ',
+  'ВХ',
+  'БЛ',
+  'УЛ',
+  'БУЛ',
+];
 
 /**
  * "Иван Петров Иванов" looks like a person; "ЕС бул. Пещерско шосе 100" does not.
  * Only a hint for the warning in the design (747:2725); the person decides.
  */
 export function looksPersonal(holder: string): boolean {
-  const words = holder.trim().split(/[\s,.]+/).filter(Boolean);
+  const words = holder
+    .trim()
+    .split(/[\s,.]+/)
+    .filter(Boolean);
   if (words.length < 2 || words.length > 3) return false;
   if (words.some((word) => ORGANISATION_WORDS.includes(word.toUpperCase()))) return false;
   return words.every((word) => /^[А-ЯA-Z][а-яa-z-]+$/.test(word));
@@ -208,7 +245,11 @@ export interface CreateBuildingPayload {
   address: string;
   postalCode: string | null;
   managementMode: ManagementMode;
-  entrances: { name: string; floors: number; units: { number: string; floor: number; owners: string[] }[] }[];
+  entrances: {
+    name: string;
+    floors: number;
+    units: { number: string; floor: number; owners: string[] }[];
+  }[];
   managedEntrances: string[];
   myUnit: { entrance: string; number: string } | null;
   bankAccount: { holder: string; iban: string; bankName: string };
@@ -224,10 +265,20 @@ export function toPayload(state: WizardState): CreateBuildingPayload {
     entrances: state.entrances.map((entrance) => ({
       name: entrance.name,
       floors: parseCount(entrance.floors, 100) ?? 1,
-      units: generateUnits(entrance).map((unit) => ({ ...unit, owners: splitOwners(entrance.owners[unit.number]) })),
+      units: generateUnits(entrance).map((unit) => ({
+        ...unit,
+        owners: splitOwners(entrance.owners[unit.number]),
+      })),
     })),
     managedEntrances: state.mode === 'SEPARATE' ? state.managed : [],
-    myUnit: state.myEntrance && state.myNumber ? { entrance: state.myEntrance, number: state.myNumber } : null,
-    bankAccount: { holder: state.holder.trim(), iban: normalizeIban(state.iban), bankName: state.bankName.trim() },
+    myUnit:
+      state.myEntrance && state.myNumber
+        ? { entrance: state.myEntrance, number: state.myNumber }
+        : null,
+    bankAccount: {
+      holder: state.holder.trim(),
+      iban: normalizeIban(state.iban),
+      bankName: state.bankName.trim(),
+    },
   };
 }
