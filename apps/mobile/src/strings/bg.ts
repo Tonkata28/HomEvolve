@@ -957,6 +957,7 @@ export const bg = {
     unpaidTitle: 'Не са платили',
     historyTitle: 'История и фондове',
     fundsTitle: 'Наличности по фондове',
+    noChargesMonth: 'Няма начислени такси за този месец.',
     whereTitle: 'Къде са парите',
     inCash: 'В брой (касата)',
     onAccount: 'По сметка (плащания с карта)',

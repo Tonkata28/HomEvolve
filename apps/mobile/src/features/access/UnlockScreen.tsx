@@ -168,7 +168,14 @@ export function UnlockScreen() {
             <UnlockButton
               key={entrance.entranceId}
               phase={phase}
-              disabled={entrance.deviceName === null || phase === 'sending' || phase === 'done'}
+              // An offline controller cannot get the command: the button says so by being off,
+              // instead of letting the person hold it and wait for a failure.
+              disabled={
+                entrance.deviceName === null ||
+                !entrance.online ||
+                phase === 'sending' ||
+                phase === 'done'
+              }
               onPress={() => press.mutate(entrance.entranceId)}
             />
 
@@ -177,7 +184,9 @@ export function UnlockScreen() {
               <p className="type-body mt-2 text-text-muted">
                 {entrance.deviceName === null
                   ? t.access.reasons.NO_DEVICE
-                  : textOf(phase, request.data, press.isError ? errorMessage(press.error) : null)}
+                  : !entrance.online && phase === 'idle'
+                    ? t.access.reasons.DEVICE_OFFLINE
+                    : textOf(phase, request.data, press.isError ? errorMessage(press.error) : null)}
               </p>
             </div>
 

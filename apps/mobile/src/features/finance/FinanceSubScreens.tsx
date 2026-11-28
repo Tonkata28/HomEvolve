@@ -255,6 +255,9 @@ export function ReportsScreen() {
               </ul>
             )}
             <p className="type-caption-strong mt-4 text-action">{t.finance.byCategory}</p>
+            {report.categories.length === 0 && (
+              <p className="type-body py-1.5 text-text-muted">{t.finance.noChargesMonth}</p>
+            )}
             <ul className="mt-1">
               {report.categories.map((c) => (
                 <li key={c.category} className="type-body flex justify-between py-1.5 text-text">

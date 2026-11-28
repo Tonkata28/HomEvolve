@@ -81,6 +81,7 @@ export const en3 = {
     unpaidTitle: 'Have not paid',
     historyTitle: 'History and funds',
     fundsTitle: 'Fund balances',
+    noChargesMonth: 'No fees charged for this month.',
     whereTitle: 'Where the money is',
     inCash: 'In cash (cash book)',
     onAccount: 'On the account (card payments)',

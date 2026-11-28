@@ -142,7 +142,7 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
             <FeeChart history={unit.history} unitLabel={unit.unitLabel} />
           )}
           <DueCard buildingId={buildingId} unit={unit} />
-          {unit.collection.totalUnits > 0 && (
+          {unit.collection.totalUnits > 0 && unit.months.length > 0 && (
             <CollectionCard paid={unit.collection.paidUnits} total={unit.collection.totalUnits} />
           )}
           <PaymentsCard unit={unit} />
