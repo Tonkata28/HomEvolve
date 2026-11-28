@@ -1,5 +1,6 @@
 import { UserDto } from '@homevolve/shared';
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onSessionChange, refreshSession } from '../../lib/api-client';
 
 type AuthState =
@@ -18,6 +19,10 @@ const MIN_SPLASH_MS = 500;
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading', user: null });
+  const queryClient = useQueryClient();
+  // Whose data the cache holds. On a shared phone the next person must never see the last one's
+  // buildings, chats or fees, not even for the moment before the screens reload.
+  const cachedFor = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,6 +30,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     onSessionChange((session) => {
       if (cancelled) return;
+      const userId = session?.user.id ?? null;
+      if (userId !== cachedFor.current) {
+        queryClient.clear();
+        cachedFor.current = userId;
+      }
       setState(
         session ? { status: 'signedIn', user: session.user } : { status: 'signedOut', user: null },
       );
@@ -40,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       onSessionChange(() => {});
     };
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(() => state, [state]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
