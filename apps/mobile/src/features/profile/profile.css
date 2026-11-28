@@ -54,7 +54,9 @@
   background: var(--color-surface);
   border-radius: 50%;
   color: var(--color-action);
-  font-size: 20px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 .profile-logout {
   color: var(--color-danger);

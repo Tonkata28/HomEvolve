@@ -41,7 +41,8 @@ export function Avatar({
     return <img src={src} alt="" style={style} className="shrink-0 rounded-pill object-cover" />;
   return (
     <span
-      style={style}
+      // The initials grow with the circle: tiny letters in a large avatar look lost.
+      style={{ ...style, fontSize: size >= 56 ? Math.round(size * 0.36) : undefined }}
       aria-hidden="true"
       className="type-caption-strong flex shrink-0 items-center justify-center rounded-pill bg-action-soft text-action"
     >
