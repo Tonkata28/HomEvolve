@@ -116,3 +116,70 @@ def test_a_company_owns_a_unit_and_its_representative_acts_for_it(client, b):  #
     url = _url(b, f"companies/{company['id']}/representative")
     assert client.put(url, json={"email": None}, headers=b["maria"]).status_code == 200
     assert client.get(_url(b), headers=b["petar"]).status_code == 404
+
+
+def _charges(db, b, rule_id):  # noqa: F811
+    import uuid
+
+    from sqlalchemy import select
+
+    from app.buildings.models import Unit
+    from app.finance.models import Charge
+
+    db.expire_all()
+    rows = db.execute(
+        select(Charge.unit_id, Charge.amount_cents).where(Charge.fee_rule_id == uuid.UUID(rule_id))
+    )
+    by_unit = {str(u): c for u, c in rows}
+    a5 = next(u for u in db.get(Unit, uuid.UUID(b["a2"])).entrance.units if u.number == "5")
+    return by_unit, by_unit.get(b["a2"], 0), by_unit.get(str(a5.id), 0)
+
+
+def _rule_url(db, b):  # noqa: F811
+    import uuid
+
+    from app.buildings.models import Unit
+
+    condominium_id = db.get(Unit, uuid.UUID(b["a2"])).entrance.condominium_id
+    return f"/api/condominiums/{condominium_id}/fee-rules"
+
+
+def test_a_fee_split_by_people_counts_animals_only_for_the_five_costs(client, db, b):  # noqa: F811
+    from app.finance.charges import this_month
+
+    client.post(_url(b, "animals"), json={"kind": "DOG"}, headers=b["georgi"])
+    body = {"basis": "PER_PERSON", "amountCents": 90000, "dueDay": 10, "starts": this_month().isoformat()}
+    # ап. 2: three people (and a dog); ап. 5: nobody, so it pays as one person.
+    light = client.post(
+        _rule_url(db, b),
+        json={**body, "category": "ELECTRICITY", "decision": "ОС 12.03.2026"},
+        headers=b["maria"],
+    ).json()
+    assert light["countsAnimals"] is True and light["decision"] == "ОС 12.03.2026"
+    by_unit, a2, a5 = _charges(db, b, light["id"])
+    assert sum(by_unit.values()) == 90000 and abs(a2 - 4 * a5) <= 3
+    management = client.post(
+        _rule_url(db, b), json={**body, "category": "MANAGEMENT"}, headers=b["maria"]
+    ).json()
+    assert management["countsAnimals"] is False
+    by_unit, a2, a5 = _charges(db, b, management["id"])
+    assert sum(by_unit.values()) == 90000 and abs(a2 - 3 * a5) <= 3
+
+
+def test_a_custom_plan_sets_each_units_amount(client, db, b):  # noqa: F811
+    from app.finance.charges import this_month
+
+    body = {
+        "category": "EXTRA",
+        "basis": "CUSTOM",
+        "amountCents": 1,
+        "dueDay": 10,
+        "starts": this_month().isoformat(),
+        "unitAmounts": [{"unitId": b["a2"], "amountCents": 2500}, {"unitId": b["a4"], "amountCents": 1000}],
+    }
+    rule = client.post(_rule_url(db, b), json=body, headers=b["maria"]).json()
+    assert rule["amountCents"] == 3500 and rule["unitAmounts"][b["a2"]] == 2500
+    by_unit, a2, _ = _charges(db, b, rule["id"])
+    assert by_unit == {b["a2"]: 2500, b["a4"]: 1000}
+    empty = {**body, "category": "MAINTENANCE", "unitAmounts": []}
+    assert client.post(_rule_url(db, b), json=empty, headers=b["maria"]).status_code == 400

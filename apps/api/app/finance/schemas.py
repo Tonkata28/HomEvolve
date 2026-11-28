@@ -18,6 +18,8 @@ class FeeRuleIn(CamelModel):
     amount_cents: int = Field(gt=0, le=MAX_AMOUNT_CENTS)
     due_day: int = Field(default=10, ge=1, le=28)  # 28: every month has that day
     starts: date
+    decision: str | None = Field(default=None, max_length=200)  # the general meeting's decision
+    unit_amounts: list["UnitAmountIn"] | None = None  # for CUSTOM: every unit's monthly amount
 
     @field_validator("starts")
     @classmethod
@@ -25,6 +27,11 @@ class FeeRuleIn(CamelModel):
         if value.day != 1:
             raise PydanticCustomError("invalid", "Правилото започва от първо число на месеца")
         return value
+
+
+class UnitAmountIn(CamelModel):
+    unit_id: uuid.UUID
+    amount_cents: int = Field(ge=0, le=MAX_AMOUNT_CENTS)
 
 
 class FeeRuleOut(CamelModel):
@@ -35,6 +42,9 @@ class FeeRuleOut(CamelModel):
     due_day: int
     starts: date
     ends: date | None
+    decision: str | None = None
+    unit_amounts: dict[str, int] = {}  # unit id → cents, for CUSTOM
+    counts_animals: bool = False  # PER_PERSON in a category of ЗУЕС чл. 51, ал. 7
 
 
 class GenerateIn(CamelModel):
@@ -183,3 +193,6 @@ class ReportOut(CamelModel):
     expenses_cents: int
     expenses: list[ExpenseTotalOut]  # by category; reversed expenses do not count
     periods: list[date]  # months that have charges, for the month picker
+
+
+FeeRuleIn.model_rebuild()

@@ -12,13 +12,23 @@ from datetime import date, timedelta
 from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import object_session
 
 from app.auth.models import User
 from app.buildings import access
+from app.buildings.dossier import headcount
 from app.buildings.models import Building, Condominium, CondominiumStatus, Entrance, Unit
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
-from app.finance.models import Charge, FeeBasis, FeeRule, JournalEntry, JournalKind
+from app.finance.models import (
+    Charge,
+    FeeBasis,
+    FeeCategory,
+    FeeRule,
+    FeeRuleAmount,
+    JournalEntry,
+    JournalKind,
+)
 from app.finance.schemas import FeeRuleIn, FeeRuleOut
 
 logger = logging.getLogger("homevolve.finance")
@@ -57,7 +67,7 @@ def amounts_for(rule: FeeRule, unit_count: int, shares: list[float] | None = Non
     """
     if rule.basis == FeeBasis.PER_UNIT:
         return [rule.amount_cents] * unit_count
-    if rule.basis == FeeBasis.BY_IDEAL_PARTS:
+    if rule.basis in (FeeBasis.BY_IDEAL_PARTS, FeeBasis.PER_PERSON):
         weights = [max(s or 0.0, 0.0) for s in (shares or [0.0] * unit_count)]
         whole = sum(weights)
         if whole <= 0:
@@ -70,6 +80,32 @@ def amounts_for(rule: FeeRule, unit_count: int, shares: list[float] | None = Non
         return amounts
     base, leftover = divmod(rule.amount_cents, unit_count)
     return [base + 1 if i < leftover else base for i in range(unit_count)]
+
+
+# ЗУЕС чл. 51, ал. 7: an animal that is walked outside pays as one person for electricity, water,
+# heating, cleaning and the lift. Of our categories these are the three below.
+ANIMAL_CATEGORIES = {FeeCategory.ELECTRICITY, FeeCategory.CLEANING, FeeCategory.ELEVATOR}
+
+
+def shares_for(db: DbSession, rule: FeeRule, units: list[Unit], month: date) -> list[float] | None:
+    """The weight of each unit for a split rule: its ideal parts, or how many people it counts as."""
+    if rule.basis == FeeBasis.BY_IDEAL_PARTS:
+        return [float(u.ideal_parts or 0) for u in units]
+    if rule.basis == FeeBasis.PER_PERSON:
+        with_animals = rule.category in ANIMAL_CATEGORIES
+        return [headcount(db, u, month)[1 if with_animals else 0] for u in units]
+    return None
+
+
+def custom_amounts(db: DbSession, rule: FeeRule, units: list[Unit]) -> list[int]:
+    set_ = dict(
+        db.execute(
+            select(FeeRuleAmount.unit_id, FeeRuleAmount.amount_cents).where(
+                FeeRuleAmount.fee_rule_id == rule.id
+            )
+        ).all()
+    )
+    return [set_.get(u.id, 0) for u in units]
 
 
 def active_rules(db: DbSession, condominium_id: uuid.UUID, month: date) -> list[FeeRule]:
@@ -111,7 +147,9 @@ def generate_month(db: DbSession, condominium_id: uuid.UUID, month: date) -> int
             }
             for unit, amount in zip(
                 units,
-                amounts_for(rule, len(units), [float(u.ideal_parts or 0) for u in units]),
+                custom_amounts(db, rule, units)
+                if rule.basis == FeeBasis.CUSTOM
+                else amounts_for(rule, len(units), shares_for(db, rule, units, month)),
                 strict=True,
             )
             if amount > 0
@@ -211,6 +249,12 @@ def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRul
         if missing:
             shown = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")
             raise _invalid("basis", f"Попълни идеалните части на всички обекти. Липсват за ап. {shown}")
+    amounts: dict[uuid.UUID, int] = {}
+    if data.basis == FeeBasis.CUSTOM:
+        units = {u.id for u in units_of(db, condominium_id)}
+        amounts = {a.unit_id: a.amount_cents for a in data.unit_amounts or [] if a.unit_id in units}
+        if sum(amounts.values()) <= 0:
+            raise _invalid("unitAmounts", "Въведи сумата поне за един обект")
     rule = FeeRule(
         condominium_id=condominium_id,
         category=data.category,
@@ -219,8 +263,14 @@ def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRul
         due_day=data.due_day,
         starts=starts,
         created_by_id=user.id,
+        decision=(data.decision or "").strip() or None,
     )
+    if data.basis == FeeBasis.CUSTOM:
+        rule.amount_cents = sum(amounts.values())  # the total, for the overview
     db.add(rule)
+    db.flush()
+    for unit_id, cents in amounts.items():
+        db.add(FeeRuleAmount(fee_rule_id=rule.id, unit_id=unit_id, amount_cents=cents))
     db.flush()
     if starts == this_month():
         # A rule for the current month is charged right away, not at the next restart.
@@ -293,4 +343,14 @@ def _rule_out(rule: FeeRule) -> FeeRuleOut:
         due_day=rule.due_day,
         starts=rule.starts,
         ends=rule.ends,
+        decision=rule.decision,
+        unit_amounts={
+            str(a.unit_id): a.amount_cents
+            for a in object_session(rule).scalars(  # type: ignore[union-attr]
+                select(FeeRuleAmount).where(FeeRuleAmount.fee_rule_id == rule.id)
+            )
+        }
+        if rule.basis == FeeBasis.CUSTOM
+        else {},
+        counts_animals=rule.basis == FeeBasis.PER_PERSON and rule.category in ANIMAL_CATEGORIES,
     )
