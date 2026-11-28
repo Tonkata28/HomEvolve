@@ -211,6 +211,24 @@ def create_group(db: DbSession, user: User, building_id: uuid.UUID, data: GroupI
     return _row(db, user, conv)
 
 
+def set_group_photo(
+    db: DbSession, user: User, conversation_id: uuid.UUID, photo_id: uuid.UUID | None
+) -> ConversationOut:
+    """Any member changes or removes the group's photo: a group has no roles (see create_group)."""
+    conv = _open(db, user, conversation_id)
+    if conv.kind != ConversationKind.GROUP:
+        raise _invalid("photoId", "Снимка се сменя само на група")
+    photo = None
+    if photo_id:
+        photo = db.get(ChatAttachment, photo_id)
+        if photo is None or photo.uploaded_by_id != user.id or photo.kind != AttachmentKind.IMAGE:
+            raise _invalid("photoId", "Снимката не е намерена")
+    conv.photo_id = photo.id if photo else None
+    db.commit()
+    hub.publish(_member_ids(db, conv), _event(conv))
+    return _row(db, user, conv)
+
+
 def update_state(db: DbSession, user: User, conversation_id: uuid.UUID, data: StateIn) -> ConversationOut:
     """Pin, mark unread, hide or mute: only for me (CHAT04)."""
     conv = _open(db, user, conversation_id)

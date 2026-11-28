@@ -161,3 +161,7 @@ class SharingIn(CamelModel):
 
 class SharingOut(SharingIn):
     phone: str | None  # so the screen can say "add a phone first"
+
+
+class GroupPhotoIn(CamelModel):
+    photo_id: uuid.UUID | None = None  # None removes it; the group shows the people icon again

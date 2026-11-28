@@ -23,6 +23,7 @@ from app.chat.schemas import (
     DirectMessageOut,
     DirectOut,
     GroupIn,
+    GroupPhotoIn,
     MessageIn,
     MessageOut,
     SearchHitOut,
@@ -73,6 +74,13 @@ def read(conversation_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
 @router.patch("/chat/conversations/{conversation_id}/state")
 def state(conversation_id: uuid.UUID, body: StateIn, user: CurrentUser, db: Db) -> ConversationOut:
     return service.update_state(db, user, conversation_id, body)
+
+
+@router.put("/chat/conversations/{conversation_id}/photo")
+def set_group_photo(
+    conversation_id: uuid.UUID, body: GroupPhotoIn, user: CurrentUser, db: Db
+) -> ConversationOut:
+    return service.set_group_photo(db, user, conversation_id, body.photo_id)
 
 
 @router.post("/chat/conversations/{conversation_id}/clear", status_code=204)
