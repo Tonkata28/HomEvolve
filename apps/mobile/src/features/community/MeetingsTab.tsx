@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import { fetchMeetings, Meeting, meetingsKey, openPdf, Result, setIntention } from './meetings-api';
 import { BottomSheet } from './ui';
@@ -13,8 +13,8 @@ import { BottomSheet } from './ui';
 export function meetingDate(iso: string): { date: string; time: string } {
   const when = new Date(iso);
   return {
-    date: when.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long', year: 'numeric' }),
-    time: when.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' }),
+    date: when.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
+    time: when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
   };
 }
 

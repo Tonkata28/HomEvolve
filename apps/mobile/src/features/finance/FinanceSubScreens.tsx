@@ -6,7 +6,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { apiFile } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { BackButton, Group } from '../home/HelpScreen';
 import {
   currentMonth,

@@ -21,7 +21,7 @@ import { RoundButton } from '../../components/RoundButton';
 import { TextField } from '../../components/TextField';
 import { apiFile } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { BottomSheet, ConfirmDialog } from '../community/ui';
 import { receiptNumber, uploadDocument } from '../finance/cash-api';
 import { dayMonth, euro, parseEuro } from '../finance/finance-api';
@@ -332,7 +332,7 @@ export function ShelfScreen() {
 
 function itemTitle(item: LibraryItem): string {
   if (item.shelf === 'PROTOCOLS' && item.meetingKind && item.meetingStartsAt) {
-    const date = new Date(item.meetingStartsAt).toLocaleDateString('bg-BG', {
+    const date = new Date(item.meetingStartsAt).toLocaleDateString(locale, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',

@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { BottomSheet } from '../community/ui';
 import { areaText, editUnitBook, UnitDetail, UnitPurpose } from './building-api';
 
@@ -44,7 +44,7 @@ export function BookChips({
         <span className="type-caption flex items-center gap-1.5 rounded-pill bg-action-soft px-3 py-1.5 text-text">
           <PieChart size={14} className="text-action" aria-hidden="true" />
           {t.building.idealParts(
-            idealParts.toLocaleString('bg-BG', {
+            idealParts.toLocaleString(locale, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 3,
             }) + '%',

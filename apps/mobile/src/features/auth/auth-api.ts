@@ -5,6 +5,7 @@ import {
   SessionDto,
 } from '@homevolve/shared';
 import { adoptSession, api } from '../../lib/api-client';
+import { lang } from '../../strings';
 
 /** Thin, typed wrappers around the /auth endpoints. Screens never build URLs themselves. */
 
@@ -18,7 +19,8 @@ export async function login(input: LoginInput): Promise<void> {
 }
 
 export function register(input: RegisterInput): Promise<RegistrationResult> {
-  return api<RegistrationResult>('POST', '/auth/register', input);
+  // The confirmation e-mail goes out in the language the app is shown in.
+  return api<RegistrationResult>('POST', '/auth/register', { ...input, language: lang });
 }
 
 export function resendVerification(email: string): Promise<void> {

@@ -13,7 +13,7 @@ import { TextLink } from '../../components/TextLink';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { passwordRepeatResolver } from '../../lib/password-repeat-resolver';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { register as registerAccount } from './auth-api';
 import { savePendingRegistration } from './pending-registration';
 

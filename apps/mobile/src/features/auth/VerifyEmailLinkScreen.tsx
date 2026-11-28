@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Button } from '../../components/Button';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { verifyEmail } from './auth-api';
 import { clearPendingRegistration } from './pending-registration';
 

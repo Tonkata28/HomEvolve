@@ -1,6 +1,8 @@
 import { ApiErrorBody, ErrorCode, SessionDto } from '@homevolve/shared';
 import { config } from '../config';
 import { tokenStore } from './token-store';
+import { lang } from '../strings';
+import { englishLabels } from './server-labels';
 
 /** Thrown for every failed API call, so screens handle one error type. */
 export class ApiRequestError extends Error {
@@ -149,7 +151,8 @@ async function rawRequest<T>(
 
   if (response.ok) {
     const text = await response.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+    const data = text ? JSON.parse(text) : undefined;
+    return (lang === 'en' ? englishLabels(data) : data) as T;
   }
 
   const errorBody = (await response.json().catch(() => null)) as ApiErrorBody | null;

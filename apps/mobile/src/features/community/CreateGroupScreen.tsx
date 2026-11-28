@@ -17,7 +17,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { TextField } from '../../components/TextField';
 import { fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import {
   Attachment,
   attachmentUrl,

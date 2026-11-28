@@ -7,7 +7,7 @@ the server checks for real. JSON uses camelCase (fullName), Python uses snake_ca
 
 import re
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from email_validator import EmailNotValidError, validate_email
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, StringConstraints
@@ -100,6 +100,8 @@ class RegisterIn(CamelModel):
     email: Email
     password: NewPassword
     accepted_terms: Annotated[object, AfterValidator(_check_accepted)]
+    # The app's language at sign-up, so the confirmation e-mail is already in it.
+    language: Literal["bg", "en"] = "bg"
 
 
 class LoginIn(CamelModel):

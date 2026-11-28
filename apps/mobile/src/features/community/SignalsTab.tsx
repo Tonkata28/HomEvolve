@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { attachmentUrl, fetchContactFilters, uploadAttachment } from './chat-api';
 import {
   addIssueNote,
@@ -150,7 +150,7 @@ function IssueCard({ issue, buildingId }: { issue: Issue; buildingId: string }) 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="type-caption flex items-center gap-1.5 text-text-muted">
               <CalendarDays size={16} aria-hidden="true" />
-              {new Date(issue.createdAt).toLocaleDateString('bg-BG', {
+              {new Date(issue.createdAt).toLocaleDateString(locale, {
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',

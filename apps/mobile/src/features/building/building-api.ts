@@ -1,4 +1,5 @@
 import { api } from '../../lib/api-client';
+import { locale, t } from '../../strings';
 
 /** Shapes from the "Сграда" endpoints (apps/api/app/buildings/units.py). */
 
@@ -96,9 +97,9 @@ export const editUnitBook = (unitId: string, body: UnitBookInput) =>
 
 /** 3.8 → "3,80 %", 78.4 → "78,4 м²" (Bulgarian decimal comma). */
 export const idealPartsText = (value: number) =>
-  `${value.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %`;
+  `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %`;
 export const areaText = (value: number) =>
-  `${value.toLocaleString('bg-BG', { maximumFractionDigits: 2 })} м²`;
+  `${value.toLocaleString(locale, { maximumFractionDigits: 2 })} ${t.extra.squareMetres}`;
 
 export interface BuildingPerson {
   name: string;

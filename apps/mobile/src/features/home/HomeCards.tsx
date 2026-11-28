@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight, Wrench } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { communityKey, fetchPolls, fetchSummary, Poll } from '../community/community-api';
 import { fetchMeetings, meetingsKey } from '../community/meetings-api';
 import {
@@ -196,7 +196,7 @@ export function UpcomingCard({
       <ul className="mt-2 divide-y divide-border">
         {next.map((meeting) => {
           const when = new Date(meeting.startsAt);
-          const weekday = when.toLocaleDateString('bg-BG', { weekday: 'long' });
+          const weekday = when.toLocaleDateString(locale, { weekday: 'long' });
           return (
             <li key={meeting.id} className="flex items-center gap-3.5 py-2.5">
               <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-action-soft py-1 text-action">
@@ -209,7 +209,7 @@ export function UpcomingCard({
                 </p>
                 <p className="type-caption truncate text-text-muted">
                   {weekday[0]!.toUpperCase() + weekday.slice(1)} ·{' '}
-                  {when.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })} ·{' '}
+                  {when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} ·{' '}
                   {meeting.place}
                 </p>
               </div>

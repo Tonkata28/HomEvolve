@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { BackButton } from '../home/HelpScreen';
 import { fetchSharing, saveSharing, Sharing } from './chat-api';
 

@@ -29,7 +29,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { joinLink } from '../../config';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { accessKey, fetchAccess } from '../access/access-api';
 import { ContactSheet } from '../community/ContactsScreens';
 import { Contact, fetchContacts } from '../community/chat-api';
@@ -397,7 +397,7 @@ export function UnitPeopleScreen() {
           <People
             title={t.building.tenants}
             people={data.tenants}
-            line={(p) => t.building.tenantSince(new Date(p.since).toLocaleDateString('bg-BG'))}
+            line={(p) => t.building.tenantSince(new Date(p.since).toLocaleDateString(locale))}
           />
           {data.isOwner && data.joinCode && (
             <div className="mt-5">

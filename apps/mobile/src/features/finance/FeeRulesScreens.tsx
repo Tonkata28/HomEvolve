@@ -8,7 +8,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { BackButton, Group } from '../home/HelpScreen';
 import {
   CATEGORIES,

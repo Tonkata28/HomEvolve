@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 
 /**
  * Public pages that Google Play requires: privacy policy, terms and how to delete an account.

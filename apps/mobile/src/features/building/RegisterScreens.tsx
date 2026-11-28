@@ -21,7 +21,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { BottomSheet } from '../community/ui';
 import { BackTitle, IconTile, List, ManagerRows, Section } from './BuildingScreens';
 import {
@@ -407,7 +407,7 @@ export function ChangeHistoryScreen() {
     queryFn: () => fetchHistory(buildingId),
   });
   const changes = history.data?.changes ?? [];
-  const when = new Intl.DateTimeFormat('bg-BG', {
+  const when = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

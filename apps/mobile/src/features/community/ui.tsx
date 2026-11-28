@@ -1,7 +1,7 @@
 import { Users } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { imageSrc } from '../../lib/photos';
 import { attachmentUrl, initials } from './chat-api';
 
@@ -272,12 +272,12 @@ export function shortTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   }
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return t.chat.yesterday;
-  return date.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit' });
+  return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
 }
 
 /**

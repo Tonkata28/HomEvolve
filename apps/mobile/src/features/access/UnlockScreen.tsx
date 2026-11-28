@@ -6,7 +6,7 @@ import logo from '../../assets/brand/logo.png';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { BottomSheet } from '../community/ui';
 import { useHoldToUnlock } from './use-hold-to-unlock';
 import {

@@ -3,7 +3,7 @@ import { Camera, Trash2 } from 'lucide-react';
 import { ChangeEvent, useRef } from 'react';
 import { fieldErrorMessage } from '../lib/error-message';
 import { uploadPhoto } from '../lib/photos';
-import { t } from '../strings/bg';
+import { t } from '../strings';
 
 /**
  * "Смени снимката" / "Премахни": picks a photo, shrinks and uploads it, then hands its id to

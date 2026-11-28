@@ -1,5 +1,5 @@
 import { api } from '../../lib/api-client';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 
 /** Shapes and calls of the finance endpoints (apps/api/app/finance). Money is always whole cents. */
 
@@ -160,7 +160,7 @@ export const fetchPayment = (paymentId: string) =>
 export function euro(cents: number): string {
   // A real minus sign (−), as in the cash book design, not a hyphen.
   if (cents < 0) return `−${euro(-cents)}`;
-  return `${(cents / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  return `${(cents / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 
 /** "2026-11-01" → a Date at local midnight (no time-zone shift). */
@@ -195,7 +195,7 @@ export function currentMonth(): string {
 
 /** Whole euros without decimals when they are round: "810 / 1 080 €" as in the design. */
 export function euroShort(cents: number): string {
-  return cents % 100 === 0 ? `${(cents / 100).toLocaleString('bg-BG')} €` : euro(cents);
+  return cents % 100 === 0 ? `${(cents / 100).toLocaleString(locale)} €` : euro(cents);
 }
 
 export function percent(part: number, whole: number): number {

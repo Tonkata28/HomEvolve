@@ -18,7 +18,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { imageSrc } from '../../lib/photos';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { Contact, fetchContacts, initials } from './chat-api';
 import { Avatar } from './ui';
 

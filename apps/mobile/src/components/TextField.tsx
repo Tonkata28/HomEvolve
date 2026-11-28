@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { forwardRef, InputHTMLAttributes, useId, useState } from 'react';
-import { t } from '../strings/bg';
+import { t } from '../strings';
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;

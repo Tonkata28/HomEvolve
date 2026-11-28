@@ -1,4 +1,5 @@
 import { api } from '../../lib/api-client';
+import { t } from '../../strings';
 
 /** Shapes and calls of signals and polls (apps/api/app/community). */
 
@@ -109,20 +110,19 @@ export const closePoll = (id: string) => api<Poll>('POST', `/polls/${id}/close`)
 /** "Преди един час", "Преди 3 дни", "Вчера" … for the signal cards. */
 export function ago(iso: string): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return 'Току-що';
-  if (minutes < 60) return minutes === 1 ? 'Преди минута' : `Преди ${minutes} минути`;
+  if (minutes < 1) return t.time.justNow;
+  if (minutes < 60) return t.time.minutesAgo(minutes);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return hours === 1 ? 'Преди един час' : `Преди ${hours} часа`;
+  if (hours < 24) return t.time.hoursAgo(hours);
   const days = Math.round(hours / 24);
-  return days === 1 ? 'Вчера' : `Преди ${days} дни`;
+  return days === 1 ? t.time.yesterday : t.time.daysAgo(days);
 }
 
 /** "Остават 3 дни" / "Остават 5 часа" until a poll closes. */
 export function remaining(iso: string): string {
   const hours = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 3_600_000));
-  if (hours < 24) return hours === 1 ? 'Остава 1 час' : `Остават ${hours} часа`;
-  const days = Math.round(hours / 24);
-  return days === 1 ? 'Остава 1 ден' : `Остават ${days} дни`;
+  if (hours < 24) return t.time.hoursLeft(hours);
+  return t.time.daysLeft(Math.round(hours / 24));
 }
 
 export interface CommunitySummary {

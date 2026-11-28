@@ -17,7 +17,7 @@ import { KeyboardEvent, PointerEvent, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import {
   chatKey,
   clearConversation,

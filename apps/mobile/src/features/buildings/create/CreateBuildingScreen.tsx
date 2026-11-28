@@ -9,7 +9,7 @@ import { TextField } from '../../../components/TextField';
 import { ApiRequestError } from '../../../lib/api-client';
 import { errorMessage } from '../../../lib/error-message';
 import { MAX_FILE_BYTES, OcrProgress, readHouseBook } from '../../../lib/ocr';
-import { t } from '../../../strings/bg';
+import { locale, t } from '../../../strings';
 import { overviewKey } from '../buildings-api';
 import { createBuilding } from './create-api';
 import { parseHouseBook } from './house-book-parser';
@@ -179,7 +179,7 @@ function validate(step: Step, state: WizardState): Errors {
     for (const field of ['name', 'city', 'address'] as const) {
       if (state[field].trim().length < 2) errors[field] = t.create.required;
     }
-    if (state.postalCode.trim() && !/^\d{4}$/.test(state.postalCode.trim())) errors.postalCode = 'Пощенският код е 4 цифри';
+    if (state.postalCode.trim() && !/^\d{4}$/.test(state.postalCode.trim())) errors.postalCode = t.extra.postalCode;
   }
   if (step === 'entrances' && !state.entrances.every(entranceIsValid)) errors.entrances = t.create.countError;
   if (step === 'book' && !state.book) errors.book = t.create.uploadFirst;
@@ -605,7 +605,7 @@ function BookReviewStep({ state, update, onReplace }: { state: WizardState; upda
           <div className="min-w-0 flex-1">
             <p className="type-body-strong truncate text-text">{state.book.fileName}</p>
             <p className="type-caption mt-0.5 text-text-muted">
-              {t.create.processed(new Date(state.book.processedAt).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' }))}
+              {t.create.processed(new Date(state.book.processedAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }))}
             </p>
           </div>
           <button type="button" onClick={onReplace} className="type-link text-action">
@@ -751,7 +751,7 @@ function ReviewStep({ state, onEdit }: { state: WizardState; onEdit: (step: Step
       <ReviewCard
         label={t.create.reviewEntrances}
         onEdit={() => onEdit('entrances')}
-        title={t.create.total(state.entrances.length, units).replace('Общо: ', '')}
+        title={t.create.total(state.entrances.length, units).replace(/^[^:]+: /, '')}
       >
         {state.mode === 'TOGETHER' ? t.create.together : t.create.separate}
       </ReviewCard>

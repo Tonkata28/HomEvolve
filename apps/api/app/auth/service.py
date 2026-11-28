@@ -37,13 +37,16 @@ def register(db: DbSession, mail: MailService, data: RegisterIn) -> Registration
 
     password_hash = hash_password(data.password)
     if user is None:
-        user = User(email=data.email, full_name=data.full_name, password_hash=password_hash)
+        user = User(
+            email=data.email, full_name=data.full_name, password_hash=password_hash, language=data.language
+        )
         db.add(user)
     else:
         # An unconfirmed earlier attempt proves nothing about who owns the address,
         # so a new registration simply replaces it.
         user.full_name = data.full_name
         user.password_hash = password_hash
+        user.language = data.language
     user.terms_accepted_at = utcnow()
     db.flush()  # gives the new user an id before tokens point to it
 
@@ -114,7 +117,7 @@ def request_password_reset(db: DbSession, mail: MailService, email: str) -> None
         db, user.id, EmailTokenType.RESET_PASSWORD, _hash_reset_code(user.id, code), RESET_CODE_TTL
     )
     db.commit()
-    mail.send(reset_password_mail(user.email, code))
+    mail.send(reset_password_mail(user.email, code, user.language))
 
 
 def reset_password(db: DbSession, data: ResetPasswordIn) -> None:
@@ -177,7 +180,7 @@ def _new_verification_mail(db: DbSession, user: User) -> OutgoingMail:
     token = random_token()
     _replace_token(db, user.id, EmailTokenType.VERIFY_EMAIL, sha256(token), VERIFY_LINK_TTL)
     link = f"{get_settings().app_web_url}/verify-email?token={quote(token)}"
-    return verify_email_mail(user.email, user.full_name, link)
+    return verify_email_mail(user.email, user.full_name, link, user.language)
 
 
 def _replace_token(

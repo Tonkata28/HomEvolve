@@ -8,7 +8,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { JoinRole, LookupResult, overviewKey, sendJoinRequest } from './buildings-api';
 
 interface Pick {

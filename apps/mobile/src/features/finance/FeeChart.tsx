@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { euro, monthName } from './finance-api';
 
 /**

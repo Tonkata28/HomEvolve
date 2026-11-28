@@ -14,7 +14,7 @@ import { TextLink } from '../../components/TextLink';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { clearSignOutNotice } from '../../lib/return-to';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { login, resendVerification } from './auth-api';
 
 /** Sign-in screen (Figma 714:3508; wrong-password state 722:6423). */

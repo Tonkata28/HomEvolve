@@ -6,7 +6,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { BackButton, Group } from '../home/HelpScreen';
 import {
   decideExpense,
@@ -90,7 +90,7 @@ export function ExpenseScreen() {
                 <InfoRow label={t.cash.rows.document}>
                   {t.cash.document(
                     expense.documentNo,
-                    day(expense.spentOn).toLocaleDateString('bg-BG'),
+                    day(expense.spentOn).toLocaleDateString(locale),
                   )}
                 </InfoRow>
               )}

@@ -45,7 +45,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import {
   Attachment,
   attachmentUrl,
@@ -629,7 +629,7 @@ function DaySeparator({ iso }: { iso: string }) {
       ? t.chat.today
       : date.toDateString() === yesterday.toDateString()
         ? t.chat.yesterday
-        : date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+        : date.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
   return (
     <p className="my-3 text-center">
       <span className="type-caption rounded-pill bg-surface/80 px-2.5 py-0.5 text-text-muted">
@@ -666,7 +666,7 @@ function Bubble({
           onPointerLeave: () => window.clearTimeout(press.current),
         }
       : {};
-  const time = new Date(message.createdAt).toLocaleTimeString('bg-BG', {
+  const time = new Date(message.createdAt).toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -1183,7 +1183,7 @@ function InfoPanel({
             {conversation.mutedUntil && (
               <p className="type-micro mt-1 text-text-muted">
                 {t.chat.mutedUntil(
-                  new Date(conversation.mutedUntil).toLocaleString('bg-BG', {
+                  new Date(conversation.mutedUntil).toLocaleString(locale, {
                     dateStyle: 'short',
                     timeStyle: 'short',
                   }),

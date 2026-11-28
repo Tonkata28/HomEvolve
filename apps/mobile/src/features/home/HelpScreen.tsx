@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { AppLayout } from '../../components/AppLayout';
 import { RoundButton } from '../../components/RoundButton';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 
 /** "Помощ" from the "Още" menu (Figma 724:7665). Answers open in place. */
 export function HelpScreen() {

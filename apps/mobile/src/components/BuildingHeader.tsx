@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import logo from '../assets/brand/logo.png';
 import { fetchOverview, overviewKey } from '../features/buildings/buildings-api';
-import { t } from '../strings/bg';
+import { t } from '../strings';
 import { NotificationsButton } from '../features/notifications/NotificationsScreen';
 import { ProfileButton } from './ProfileMenu';
 

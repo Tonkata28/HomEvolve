@@ -8,7 +8,7 @@ function documentsCount(n: number): string {
   return n === 1 ? '1 документ' : `${n} документа`;
 }
 
-export const t = {
+export const bg = {
   brand: 'HomEvolve',
   copyright: (year: number) => `© ${year} HomEvolve`,
 
@@ -1489,6 +1489,7 @@ export const t = {
     addPhone: 'Добави номер',
     language: 'Език',
     bulgarian: 'Български',
+    english: 'English',
     notifications: 'Известия',
     byBuilding: 'По сгради',
     privacy: 'Поверителност и сигурност',
@@ -1497,7 +1498,7 @@ export const t = {
     signOut: 'Изход от профила',
     languageTitle: 'Език на приложението',
     languageSelected: 'Избран',
-    languageOnlyBulgarian: 'Засега приложението е достъпно само на български.',
+    languageHint: 'Езикът важи и за имейлите, които ти изпращаме.',
     understood: 'Разбрах',
     currentPassword: 'Текуща парола',
     sendCode: 'Изпрати код',
@@ -1651,6 +1652,30 @@ export const t = {
     footer: 'HomEvolve · Личен достъп до твоя вход',
   },
 
+  /** Relative times on cards and polls. */
+  time: {
+    justNow: 'Току-що',
+    minutesAgo: (n: number) => (n === 1 ? 'Преди минута' : `Преди ${n} минути`),
+    hoursAgo: (n: number) => (n === 1 ? 'Преди един час' : `Преди ${n} часа`),
+    yesterday: 'Вчера',
+    daysAgo: (n: number) => `Преди ${n} дни`,
+    hoursLeft: (n: number) => (n === 1 ? 'Остава 1 час' : `Остават ${n} часа`),
+    daysLeft: (n: number) => (n === 1 ? 'Остава 1 ден' : `Остават ${n} дни`),
+  },
+
+  /** Small texts that screens used to build in code. */
+  extra: {
+    managerRole: 'домоуправител',
+    managerRoleOf: (entrances: string) => `домоуправител на Вход ${entrances}`,
+    controllerOf: (controller: string, entrance: string) => `${controller} · Вход ${entrance}`,
+    postalCode: 'Пощенският код е 4 цифри',
+    passwordMismatch: 'Паролите не съвпадат',
+    unmatchedUnit: (number: string, entrance: string | null, owners: string) =>
+      `Ап. ${number}${entrance ? `, вх. ${entrance}` : ''}${owners ? ` — ${owners}` : ''}`,
+    squareMetres: 'м²',
+    pollDefaults: ['Да', 'Не'],
+  },
+
   /** Messages for API error codes that are not tied to a specific field. */
   errors: {
     [ErrorCode.RATE_LIMITED]: 'Твърде много опити. Изчакай минута и опитай отново.',
@@ -1668,3 +1693,5 @@ export const t = {
     unknown: 'Нещо се обърка. Опитай отново.',
   },
 } as const;
+
+export type Texts = typeof bg;

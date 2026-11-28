@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import { ChatSubLayout } from './ContactsScreens';
 import { ConfirmDialog } from './ui';

@@ -19,7 +19,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { receiptNumber } from '../finance/cash-api';
 import { euro } from '../finance/finance-api';
 import { BackButton } from '../home/HelpScreen';
@@ -291,21 +291,21 @@ function isToday(iso: string): boolean {
 }
 
 function dateOf(iso: string): string {
-  return parse(iso).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+  return parse(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 }
 
 function dateTimeOf(iso: string): string {
   const date = parse(iso);
-  return `${date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' })}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${date.toLocaleDateString(locale, { day: 'numeric', month: 'long' })}, ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function when(iso: string): string {
   const date = parse(iso);
-  if (isToday(iso)) return date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+  if (isToday(iso)) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return t.notifications.yesterday;
-  return date.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 }
 
 /** The bell at the top of a building's screens, with a dot while something is unread. */

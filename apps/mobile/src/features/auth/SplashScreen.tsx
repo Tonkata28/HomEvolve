@@ -1,5 +1,5 @@
 import logo from '../../assets/brand/logo.png';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 
 /** Shown while the stored session is being restored (Figma 714:3605). */
 export function SplashScreen() {

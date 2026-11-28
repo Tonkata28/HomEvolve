@@ -228,10 +228,26 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.profile-languages {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .profile-language {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.profile-language[aria-checked='true'] {
   color: var(--color-action);
+  background: color-mix(in srgb, var(--color-action) 8%, transparent);
 }
 
 .profile-main {

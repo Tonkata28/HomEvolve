@@ -9,7 +9,7 @@ import { FormMessage } from '../../components/FormMessage';
 import { ProfileButton } from '../../components/ProfileMenu';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { t } from '../../strings';
 import {
   cancelJoinRequest,
   fetchOverview,

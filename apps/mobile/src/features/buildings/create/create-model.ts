@@ -1,4 +1,5 @@
 import type { BookEntry } from './house-book-parser';
+import { t } from '../../../strings';
 
 /**
  * The "create a building" wizard as plain data and pure functions.
@@ -143,8 +144,7 @@ export function applyBook(state: WizardState, entries: BookEntry[], book: NonNul
     const entrance = state.entrances.find((e) => e.name === entry.entrance);
     const exists = entrance && generateUnits(entrance).some((unit) => unit.number === entry.number);
     if (!entrance || !exists) {
-      const where = entry.entrance ? `, вх. ${entry.entrance}` : '';
-      unmatched.push(`Ап. ${entry.number}${where}${entry.owners.length ? ` — ${entry.owners.join(', ')}` : ''}`);
+      unmatched.push(t.extra.unmatchedUnit(entry.number, entry.entrance ?? null, entry.owners.join(', ')));
       continue;
     }
     (owners[entrance.name] ??= {})[entry.number] = entry.owners.join(', ');

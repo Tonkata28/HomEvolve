@@ -9,7 +9,7 @@ import { PhotoBand } from '../../components/PhotoBand';
 import { TextField } from '../../components/TextField';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
-import { t } from '../../strings/bg';
+import { locale, t } from '../../strings';
 import { shareOrCopy } from '../buildings/create/create-api';
 import {
   BookEntry,
@@ -355,7 +355,7 @@ export function ReceiptScreen() {
 
   const number = receiptNumber(receipt.number);
   const date = new Date(receipt.createdAt);
-  const when = `${date.toLocaleDateString('bg-BG')}, ${date.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}`;
+  const when = `${date.toLocaleDateString(locale)}, ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
   async function share() {
     const result = await shareOrCopy(
       t.cash.shareText(

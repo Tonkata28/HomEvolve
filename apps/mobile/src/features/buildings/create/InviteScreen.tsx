@@ -9,7 +9,7 @@ import { FormMessage } from '../../../components/FormMessage';
 import { RoundButton } from '../../../components/RoundButton';
 import { errorMessage } from '../../../lib/error-message';
 import { clearReturnTo, rememberReturnTo } from '../../../lib/return-to';
-import { t } from '../../../strings/bg';
+import { t } from '../../../strings';
 import { useAuth } from '../../auth/auth-context';
 import { overviewKey } from '../buildings-api';
 import { acceptManagerInvite, getManagerInvite } from './create-api';
