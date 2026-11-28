@@ -56,7 +56,11 @@ def my_units(db: DbSession, user: User, building_id: uuid.UUID) -> MyUnitsOut:
             .join(table, table.unit_id == Unit.id)
             .join(Person, Person.id == table.person_id)
             .join(Entrance, Entrance.id == Unit.entrance_id)
-            .where(Entrance.building_id == building_id, Person.user_id == user.id, table.ended_at.is_(None))
+            .where(
+                Entrance.building_id == building_id,
+                Person.id.in_(access.acting_as(user)),
+                table.ended_at.is_(None),
+            )
         )
         for unit, link in rows:
             relation = "OWNER" if isinstance(link, Ownership) else link.kind.value

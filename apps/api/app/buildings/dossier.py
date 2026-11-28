@@ -39,10 +39,12 @@ from app.buildings.schemas import (
     AbsenceOut,
     AnimalIn,
     AnimalOut,
+    CompanyIn,
     DossierOut,
     DossierPersonOut,
     HouseholdIn,
     PersonBookIn,
+    RepresentativeIn,
     UsageIn,
 )
 from app.db import utcnow
@@ -105,7 +107,8 @@ def headcount(db: DbSession, unit: Unit, month: date) -> tuple[float, float]:
     counted = sum(
         1
         for person, relation, link in _people(db, unit.id)
-        if not (relation == "OWNER" and not link.lives_here)  # type: ignore[union-attr]
+        if person.kind != "COMPANY"
+        and not (relation == "OWNER" and not link.lives_here)  # type: ignore[union-attr]
         and not under_six(person.birth_month, month)
         and person.id not in away
     )
@@ -133,7 +136,12 @@ def dossier(db: DbSession, user: User, unit_id: uuid.UUID) -> DossierOut:
                 since=link.started_at.date(),
                 birth_month=person.birth_month.strftime("%Y-%m") if person.birth_month else None,
                 under_six=under_six(person.birth_month, today),
-                lives_here=link.lives_here if relation == "OWNER" else True,  # type: ignore[union-attr]
+                lives_here=(link.lives_here if relation == "OWNER" else True)  # type: ignore[union-attr]
+                and person.kind != "COMPANY",
+                kind=person.kind,  # type: ignore[arg-type]
+                eik=person.eik,
+                email=person.email,
+                representative=_representative_name(db, person),
             )
         )
     counted, with_animals = headcount(db, found, today)
@@ -159,6 +167,7 @@ def dossier(db: DbSession, user: User, unit_id: uuid.UUID) -> DossierOut:
         counted_people=counted,
         counted_with_animals=with_animals,
         can_edit=_can_edit(db, user, found),
+        can_manage=access.is_manager(db, user, found.entrance.condominium_id),
     )
 
 
@@ -279,6 +288,38 @@ def set_usage(db: DbSession, user: User, unit_id: uuid.UUID, data: UsageIn) -> D
     return dossier(db, user, unit_id)
 
 
+def add_company(db: DbSession, user: User, unit_id: uuid.UUID, data: CompanyIn) -> DossierOut:
+    """A company as an owner. Only the manager: owners are checked against the house book."""
+    found = _manager_only(db, user, unit_id)
+    company = Person(
+        full_name=" ".join(data.name.split()),
+        kind="COMPANY",
+        eik=data.eik,
+        email=data.email,
+        representative_id=_representative_id(db, data.representative_email),
+    )
+    db.add(company)
+    db.flush()
+    db.add(Ownership(unit_id=found.id, person_id=company.id, lives_here=False))
+    _record(db, user, found, ChangeAction.COMPANY_OWNER_ADDED, data.reason)
+    db.commit()
+    return dossier(db, user, unit_id)
+
+
+def set_representative(
+    db: DbSession, user: User, unit_id: uuid.UUID, person_id: uuid.UUID, data: RepresentativeIn
+) -> DossierOut:
+    found = _manager_only(db, user, unit_id)
+    _link(db, unit_id, person_id)
+    company = db.get(Person, person_id)
+    if company is None or company.kind != "COMPANY":
+        raise _not_found()
+    company.representative_id = _representative_id(db, data.email)
+    _record(db, user, found, ChangeAction.REPRESENTATIVE_CHANGED, data.reason)
+    db.commit()
+    return dossier(db, user, unit_id)
+
+
 # --- helpers ---------------------------------------------------------------------------------------
 
 
@@ -306,6 +347,30 @@ def _editable(db: DbSession, user: User, unit_id: uuid.UUID) -> Unit:
     if not _can_edit(db, user, found):
         raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager or an owner")
     return found
+
+
+def _manager_only(db: DbSession, user: User, unit_id: uuid.UUID) -> Unit:
+    found = _visible(db, user, unit_id)
+    if not access.is_manager(db, user, found.entrance.condominium_id):
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Only the manager")
+    return found
+
+
+def _representative_id(db: DbSession, email: str | None) -> uuid.UUID | None:
+    """The person record of the account with this e-mail. It must already be registered."""
+    if email is None:
+        return None
+    account = db.scalar(select(User).where(User.email == email))
+    if account is None:
+        raise _invalid("representativeEmail", "Няма профил с този имейл")
+    return access.person_for(db, account).id
+
+
+def _representative_name(db: DbSession, person: Person) -> str | None:
+    if person.representative_id is None:
+        return None
+    representative = db.get(Person, person.representative_id)
+    return representative.full_name if representative else None
 
 
 def _link(db: DbSession, unit_id: uuid.UUID, person_id: uuid.UUID) -> Ownership | Occupancy:

@@ -87,3 +87,32 @@ def test_under_six_turns_off_in_the_month_of_the_sixth_birthday():
     assert under_six(born, date(2026, 4, 1)) is True
     assert under_six(born, date(2026, 5, 1)) is False
     assert under_six(None, date(2026, 5, 1)) is False
+
+
+def test_a_company_owns_a_unit_and_its_representative_acts_for_it(client, b):  # noqa: F811
+    body = {"name": "Липа Имоти ЕООД", "eik": "204 567 890", "email": "office@lipa.example"}
+    # Only the manager writes owners into the house book.
+    assert client.post(_url(b, "companies"), json=body, headers=b["georgi"]).status_code == 403
+    assert (
+        client.post(_url(b, "companies"), json={**body, "eik": "12345"}, headers=b["maria"]).status_code
+        == 400
+    )
+    unknown = {**body, "representativeEmail": "nobody@example.com"}
+    assert client.post(_url(b, "companies"), json=unknown, headers=b["maria"]).status_code == 400
+
+    d = client.post(
+        _url(b, "companies"),
+        json={**body, "representativeEmail": "petar.units@example.com"},
+        headers=b["maria"],
+    ).json()
+    company = next(p for p in d["people"] if p["kind"] == "COMPANY")
+    assert (company["eik"], company["representative"]) == ("204567890", "Петър Николов")
+    assert d["countedPeople"] == 3  # a company does not live anywhere
+    # Петър now sees the unit as its owner, for the company.
+    assert client.get(_url(b), headers=b["petar"]).status_code == 200
+    mine = client.get(f"/api/buildings/{b['building']}/my-units", headers=b["petar"]).json()["units"]
+    assert {u["number"] for u in mine} == {"2", "4"}
+
+    url = _url(b, f"companies/{company['id']}/representative")
+    assert client.put(url, json={"email": None}, headers=b["maria"]).status_code == 200
+    assert client.get(_url(b), headers=b["petar"]).status_code == 404

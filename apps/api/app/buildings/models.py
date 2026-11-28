@@ -173,6 +173,7 @@ class Person(Base):
     """Someone who owns or lives in a unit. Linked to an account only if they registered."""
 
     __tablename__ = "people"
+    __table_args__ = (Index("people_representative_idx", "representative_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     user_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -182,6 +183,14 @@ class Person(Base):
     # First day of the birth month. Only month and year are kept: enough to know who is under 6
     # (ЗУЕС чл. 51, ал. 2) without storing a full date of birth.
     birth_month: Mapped[date | None] = mapped_column(Date)
+    # A company that owns a unit (ЗУЕС чл. 7, ал. 2, т. 3): name in full_name, ЕИК/БУЛСТАТ, e-mail.
+    kind: Mapped[str] = mapped_column(String, default="PERSON", server_default="PERSON")
+    eik: Mapped[str | None] = mapped_column(String)
+    email: Mapped[str | None] = mapped_column(String)
+    # For a company: the person with an account who acts for it (чл. 14, ал. 2).
+    representative_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("people.id", ondelete="SET NULL"), index=False
+    )
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -419,6 +428,8 @@ class ChangeAction(enum.StrEnum):
     ABSENCE_ADDED = "ABSENCE_ADDED"
     ABSENCE_REMOVED = "ABSENCE_REMOVED"
     UNIT_USAGE_CHANGED = "UNIT_USAGE_CHANGED"
+    COMPANY_OWNER_ADDED = "COMPANY_OWNER_ADDED"
+    REPRESENTATIVE_CHANGED = "REPRESENTATIVE_CHANGED"
 
 
 class ChangeLog(Base):

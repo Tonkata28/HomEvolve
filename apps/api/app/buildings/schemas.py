@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field
 
-from app.auth.schemas import CamelModel, _fail, _require_text
+from app.auth.schemas import CamelModel, Email, _fail, _require_text
 from app.buildings.models import JoinRole, ManagementMode, RequestStatus, SupportCategory
 
 JOIN_CODE_LENGTH = 8
@@ -506,6 +506,10 @@ class DossierPersonOut(CamelModel):
     birth_month: str | None  # "2019-04"; None = not entered yet (counted as an adult)
     under_six: bool
     lives_here: bool  # an owner who rents the flat out: False
+    kind: Literal["PERSON", "COMPANY"] = "PERSON"
+    eik: str | None = None
+    email: str | None = None
+    representative: str | None = None  # for a company: who acts for it
 
 
 class AnimalOut(CamelModel):
@@ -535,6 +539,7 @@ class DossierOut(CamelModel):
     counted_people: float
     counted_with_animals: float
     can_edit: bool
+    can_manage: bool = False  # the manager: may add a company owner and its representative
 
 
 class HouseholdIn(CamelModel):
@@ -569,4 +574,28 @@ class UsageIn(CamelModel):
     # ЗУЕС чл. 51, ал. 5: three to five times, by a reasoned decision of the general meeting.
     usage_multiplier: float | None = Field(default=None, ge=3, le=5)
     agreements: str | None = Field(default=None, max_length=1000)
+    reason: Reason = None
+
+
+def _eik(value: object) -> str:
+    """ЕИК/БУЛСТАТ: 9 digits, or 13 for a branch."""
+    text = "".join(str(value or "").split())
+    if not re.fullmatch(r"\d{9}|\d{13}", text):
+        raise _fail("ЕИК е 9 или 13 цифри")
+    return text
+
+
+class CompanyIn(CamelModel):
+    """A company that owns the unit: what the house book holds (чл. 7, ал. 2, т. 3)."""
+
+    name: Annotated[str, _require_text("Въведи наименование"), Field(min_length=2, max_length=160)]
+    eik: Annotated[str, BeforeValidator(_eik)]
+    email: Email | None = None
+    # The account of the company's manager or of the person it authorised (чл. 14, ал. 2).
+    representative_email: Email | None = None
+    reason: Reason = None
+
+
+class RepresentativeIn(CamelModel):
+    email: Email | None = None  # None: nobody acts for the company in the app
     reason: Reason = None

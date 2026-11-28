@@ -14,6 +14,7 @@ from app.buildings.schemas import (
     AnimalIn,
     BuildingHomeOut,
     BuildingPeopleOut,
+    CompanyIn,
     CreateBuildingIn,
     CreatedBuildingOut,
     DecisionIn,
@@ -33,6 +34,7 @@ from app.buildings.schemas import (
     OverviewOut,
     PersonBookIn,
     RegisterOut,
+    RepresentativeIn,
     SupportContactIn,
     SupportContactOut,
     SupportContactsOut,
@@ -178,6 +180,19 @@ def remove_absence(
     unit_id: uuid.UUID, absence_id: uuid.UUID, user: CurrentUser, db: Db, reason: str | None = None
 ) -> DossierOut:
     return dossier.remove_absence(db, user, unit_id, absence_id, reason)
+
+
+@router.post("/units/{unit_id}/companies")
+def add_company(unit_id: uuid.UUID, body: CompanyIn, user: CurrentUser, db: Db) -> DossierOut:
+    """A company as an owner (only the manager)."""
+    return dossier.add_company(db, user, unit_id, body)
+
+
+@router.put("/units/{unit_id}/companies/{person_id}/representative")
+def set_representative(
+    unit_id: uuid.UUID, person_id: uuid.UUID, body: RepresentativeIn, user: CurrentUser, db: Db
+) -> DossierOut:
+    return dossier.set_representative(db, user, unit_id, person_id, body)
 
 
 @router.put("/units/{unit_id}/usage")

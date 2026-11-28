@@ -7,8 +7,9 @@ from the database on every request, so taking a role away works immediately.
 
 import uuid
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import aliased
 
 from app.auth.models import User
 from app.buildings.models import (
@@ -35,6 +36,12 @@ def person_for(db: DbSession, user: User) -> Person:
     return person
 
 
+def acting_as(user: User):
+    """The people an account acts as: itself, and the companies it represents (ЗУЕС чл. 14, ал. 2)."""
+    mine = select(Person.id).where(Person.user_id == user.id)
+    return select(Person.id).where(or_(Person.user_id == user.id, Person.representative_id.in_(mine)))
+
+
 def is_manager(db: DbSession, user: User, condominium_id: uuid.UUID) -> bool:
     return bool(
         db.scalar(
@@ -58,8 +65,7 @@ def owns_unit(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:
                 exists().where(
                     Ownership.unit_id == unit_id,
                     Ownership.ended_at.is_(None),
-                    Ownership.person_id == Person.id,
-                    Person.user_id == user.id,
+                    Ownership.person_id.in_(acting_as(user)),
                 )
             )
         )
@@ -161,8 +167,7 @@ def _linked_in(
                     Unit.entrance_id == Entrance.id,
                     Entrance.condominium_id == condominium_id,
                     table.ended_at.is_(None),
-                    table.person_id == Person.id,
-                    Person.user_id == user.id,
+                    table.person_id.in_(acting_as(user)),
                 )
             )
         )
@@ -190,8 +195,18 @@ def building_user_ids(db: DbSession, building_id: uuid.UUID) -> set[uuid.UUID]:
             Condominium.building_id == building_id, Membership.ended_at.is_(None), Person.user_id.is_not(None)
         )
     )
+    # The representative of a company that owns a unit here (ЗУЕС чл. 14, ал. 2).
+    company = aliased(Person)
+    representatives = (
+        select(Person.user_id)
+        .join(company, company.representative_id == Person.id)
+        .join(Ownership, Ownership.person_id == company.id)
+        .join(Unit, Unit.id == Ownership.unit_id)
+        .join(Entrance, Entrance.id == Unit.entrance_id)
+        .where(Entrance.building_id == building_id, Ownership.ended_at.is_(None), Person.user_id.is_not(None))
+    )
     ids: set[uuid.UUID] = set()
-    for query in (*in_units, roles):
+    for query in (*in_units, roles, representatives):
         ids.update(db.scalars(query))
     return ids
 
