@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
@@ -91,6 +92,12 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def rate_limit_and_headers(request: Request, call_next):
+        # Heroku ends HTTPS in its router and tells us the original scheme in X-Forwarded-Proto.
+        # A plain http:// visit would send the password unencrypted, so it is sent to https://
+        # first (308 keeps the method and body). HSTS then keeps the browser on https for a year.
+        if settings.app_env == "production" and request.headers.get("x-forwarded-proto") == "http":
+            target = request.url.replace(scheme="https")
+            return RedirectResponse(str(target), status_code=308, headers=SECURITY_HEADERS)
         # The health check is called by uptime monitors and must never be throttled.
         if request.url.path != "/api/health" and request.method != "OPTIONS":
             try:

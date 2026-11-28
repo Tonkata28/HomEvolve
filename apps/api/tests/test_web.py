@@ -80,3 +80,32 @@ def test_rate_limit_ignores_the_header_outside_production(monkeypatch):
     monkeypatch.setattr(rate_limit, "get_settings", lambda: SimpleNamespace(app_env="development"))
     request = SimpleNamespace(headers={"x-forwarded-for": "1.2.3.4"}, client=SimpleNamespace(host="10.0.0.1"))
     assert rate_limit.client_address(request) == "10.0.0.1"
+
+
+@pytest.fixture
+def production_app(monkeypatch):
+    from app.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("APP_ENV", "production")
+    get_settings.cache_clear()
+    try:
+        yield TestClient(create_app(), base_url="http://homevolve.example")
+    finally:
+        get_settings.cache_clear()
+
+
+def test_plain_http_is_sent_to_https_in_production(production_app):
+    response = production_app.get(
+        "/login?next=1", headers={"x-forwarded-proto": "http"}, follow_redirects=False
+    )
+    assert response.status_code == 308  # keeps the method: a POST stays a POST
+    assert response.headers["location"] == "https://homevolve.example/login?next=1"
+    assert "max-age" in response.headers["strict-transport-security"]
+
+
+def test_https_requests_are_not_redirected(production_app):
+    response = production_app.get(
+        "/api/nothing-here", headers={"x-forwarded-proto": "https"}, follow_redirects=False
+    )
+    assert response.status_code == 404
