@@ -12,6 +12,8 @@ from app.db import get_db
 from app.finance import charges, payments, reports
 from app.finance.payments import Gateway, get_gateway
 from app.finance.schemas import (
+    BasisChangeIn,
+    BasisChangeOut,
     CheckoutOut,
     FeeRuleIn,
     FeeRuleOut,
@@ -92,6 +94,12 @@ def fee_rules(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> list[FeeR
 @router.post("/condominiums/{condominium_id}/fee-rules", status_code=201)
 def save_fee_rule(condominium_id: uuid.UUID, body: FeeRuleIn, user: CurrentUser, db: Db) -> FeeRuleOut:
     return charges.save_rule(db, user, condominium_id, body)
+
+
+@router.post("/condominiums/{condominium_id}/fee-rules/basis")
+def change_basis(condominium_id: uuid.UUID, body: BasisChangeIn, user: CurrentUser, db: Db) -> BasisChangeOut:
+    """„Общо правило“: preview or apply one way of splitting for many categories."""
+    return charges.change_basis(db, user, condominium_id, body)
 
 
 @router.delete("/fee-rules/{rule_id}", status_code=204)

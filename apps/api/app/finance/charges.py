@@ -29,7 +29,14 @@ from app.finance.models import (
     JournalEntry,
     JournalKind,
 )
-from app.finance.schemas import FeeRuleIn, FeeRuleOut
+from app.finance.schemas import (
+    BasisChangeIn,
+    BasisChangeOut,
+    BasisChangeRowOut,
+    FeeRuleIn,
+    FeeRuleOut,
+    UnitAmountOut,
+)
 
 logger = logging.getLogger("homevolve.finance")
 
@@ -219,8 +226,14 @@ def list_rules(db: DbSession, user: User, condominium_id: uuid.UUID) -> list[Fee
     return [_rule_out(rule) for rule in rules]
 
 
-def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRuleIn) -> FeeRuleOut:
-    """Adds a rule or changes one. A change is a new version: the old rule ends where the new one starts."""
+def save_rule(
+    db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRuleIn, *, finish: bool = True
+) -> FeeRuleOut:
+    """Adds a rule or changes one. A change is a new version: the old rule ends where the new one starts.
+
+    `finish=False` (several rules at once) leaves charging the month and the commit to the caller,
+    so one rule's charges never make another rule's month look "already charged".
+    """
     _require_manager(db, user, condominium_id)
     starts = data.starts
     earliest = _earliest_change(db, condominium_id, data.category)
@@ -272,11 +285,96 @@ def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRul
     for unit_id, cents in amounts.items():
         db.add(FeeRuleAmount(fee_rule_id=rule.id, unit_id=unit_id, amount_cents=cents))
     db.flush()
-    if starts == this_month():
-        # A rule for the current month is charged right away, not at the next restart.
-        generate_month(db, condominium_id, starts)
-    db.commit()
+    if finish:
+        if starts == this_month():
+            # A rule for the current month is charged right away, not at the next restart.
+            generate_month(db, condominium_id, starts)
+        db.commit()
     return _rule_out(rule)
+
+
+# --- „Общо правило“: one way of splitting for many categories at once --------------------------------
+
+
+def change_basis(db: DbSession, user: User, condominium_id: uuid.UUID, data: BasisChangeIn) -> BasisChangeOut:
+    """Shows (apply=False) or makes (apply=True) the same split for the chosen categories.
+
+    The general meeting decides one way of splitting the costs of management and maintenance
+    (ЗУЕС чл. 51, ал. 9). Each chosen category gets a new version from its first month not charged
+    yet, exactly as a change by hand would. The amount keeps its meaning: 5 € per apartment becomes
+    5 € × the apartments as a total, and back. The repair fund always goes by ideal parts (чл. 50,
+    ал. 2, т. 1) and a plan set per unit cannot be turned into a formula, so both are refused.
+    """
+    _require_manager(db, user, condominium_id)
+    units = units_of(db, condominium_id)
+    if not units:
+        raise _invalid("categories", "Няма обекти")
+    if data.basis == FeeBasis.BY_IDEAL_PARTS:
+        missing = [u.number for u in units if not u.ideal_parts]
+        if missing:
+            raise _invalid("basis", "Попълни идеалните части на всички обекти")
+    changes: list[BasisChangeRowOut] = []
+    plans: list[FeeRuleIn] = []
+    for category in dict.fromkeys(data.categories):
+        if category == FeeCategory.REPAIR_FUND:
+            raise _invalid("categories", "Фонд „Ремонт и обновяване“ е винаги по идеални части (ЗУЕС чл. 50)")
+        starts = _earliest_change(db, condominium_id, category)
+        current = db.scalar(
+            select(FeeRule)
+            .where(
+                FeeRule.condominium_id == condominium_id,
+                FeeRule.category == category,
+                FeeRule.starts <= starts,
+                (FeeRule.ends.is_(None)) | (FeeRule.ends > starts),
+            )
+            .order_by(FeeRule.starts.desc())
+        )
+        if current is None:
+            raise _invalid("categories", f"Няма такса за категория {category.value}")
+        if current.basis == FeeBasis.CUSTOM:
+            raise _invalid("categories", "Ръчно зададените суми се сменят поотделно")
+        amount = _converted(current.amount_cents, current.basis, data.basis, len(units))
+        preview = FeeRule(basis=data.basis, amount_cents=amount, category=category)
+        per_unit = amounts_for(preview, len(units), shares_for(db, preview, units, starts))
+        changes.append(
+            BasisChangeRowOut(
+                category=category,
+                old_basis=current.basis,
+                old_amount_cents=current.amount_cents,
+                new_amount_cents=amount,
+                starts=starts,
+                units=[
+                    UnitAmountOut(unit=f"Ап. {u.number} · Вход {u.entrance.name}", amount_cents=cents)
+                    for u, cents in zip(units, per_unit, strict=True)
+                ],
+            )
+        )
+        plans.append(
+            FeeRuleIn(
+                category=category,
+                basis=data.basis,
+                amount_cents=amount,
+                due_day=current.due_day,
+                starts=starts,
+                decision=data.decision,
+            )
+        )
+    if data.apply:
+        for plan in plans:
+            save_rule(db, user, condominium_id, plan, finish=False)
+        if any(plan.starts == this_month() for plan in plans):
+            generate_month(db, condominium_id, this_month())
+        db.commit()
+    return BasisChangeOut(changes=changes, applied=data.apply)
+
+
+def _converted(cents: int, old: FeeBasis, new: FeeBasis, unit_count: int) -> int:
+    """Per apartment ↔ a total for the building, so nobody's monthly sum jumps by surprise."""
+    if old == FeeBasis.PER_UNIT and new != FeeBasis.PER_UNIT:
+        return cents * unit_count
+    if old != FeeBasis.PER_UNIT and new == FeeBasis.PER_UNIT:
+        return max(1, round(cents / unit_count))
+    return cents
 
 
 def stop_rule(db: DbSession, user: User, rule_id: uuid.UUID) -> None:

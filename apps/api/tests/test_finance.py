@@ -278,3 +278,42 @@ def test_a_fee_rule_needs_the_general_meetings_decision(client, building):
         url, headers=building["manager"], json={**body, "decision": "Протокол от 12.03.2026, т. 3"}
     )
     assert saved.status_code == 201 and saved.json()["decision"] == "Протокол от 12.03.2026, т. 3"
+
+
+def test_one_general_rule_changes_the_chosen_categories_and_keeps_the_sums(client, building):
+    """„Общо правило“ (ЗУЕС чл. 51, ал. 9): preview first, then one change for many categories."""
+    add_rule(client, building, "CLEANING", 500)
+    add_rule(client, building, "ELEVATOR", 800)
+    add_rule(client, building, "REPAIR_FUND", 300, basis="SPLIT_EQUALLY")
+    url = f"/api/condominiums/{building['condo'].id}/fee-rules/basis"
+    body = {"basis": "SPLIT_EQUALLY", "categories": ["CLEANING", "ELEVATOR"], "decision": "ОС 12.03.2026"}
+
+    preview = client.post(url, headers=building["manager"], json=body).json()
+    assert preview["applied"] is False
+    cleaning = preview["changes"][0]
+    units = len(cleaning["units"])
+    # 5 € per apartment becomes the same money as a total, so each apartment still pays 5 €.
+    assert cleaning["newAmountCents"] == 500 * units
+    assert {u["amountCents"] for u in cleaning["units"]} == {500}
+    rules = client.get(
+        f"/api/condominiums/{building['condo'].id}/fee-rules", headers=building["manager"]
+    ).json()
+    assert {r["basis"] for r in rules if r["category"] == "CLEANING"} == {"PER_UNIT"}  # nothing changed yet
+
+    done = client.post(url, headers=building["manager"], json={**body, "apply": True}).json()
+    assert done["applied"] is True
+    rules = client.get(
+        f"/api/condominiums/{building['condo'].id}/fee-rules", headers=building["manager"]
+    ).json()
+    newest = {r["category"]: r for r in sorted(rules, key=lambda r: r["starts"])}
+    assert (
+        newest["CLEANING"]["basis"] == "SPLIT_EQUALLY" and newest["CLEANING"]["decision"] == "ОС 12.03.2026"
+    )
+    assert newest["ELEVATOR"]["amountCents"] == 800 * units
+
+    fund = {**body, "categories": ["REPAIR_FUND"]}
+    refused = client.post(url, headers=building["manager"], json=fund)
+    assert refused.status_code == 400 and "идеални части" in refused.text
+    no_decision = {k: v for k, v in body.items() if k != "decision"}
+    assert client.post(url, headers=building["manager"], json=no_decision).status_code == 400
+    assert client.post(url, headers=building["owner"], json=body).status_code == 404

@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field, field_validator
 from pydantic_core import PydanticCustomError
@@ -205,6 +205,34 @@ class ReportOut(CamelModel):
     expenses_cents: int
     expenses: list[ExpenseTotalOut]  # by category; reversed expenses do not count
     periods: list[date]  # months that have charges, for the month picker
+
+
+class BasisChangeIn(CamelModel):
+    """„Общо правило“: one way of splitting for the chosen categories (ЗУЕС чл. 51, ал. 9)."""
+
+    basis: Literal["PER_UNIT", "SPLIT_EQUALLY", "PER_PERSON", "BY_IDEAL_PARTS"]
+    categories: list[FeeCategory] = Field(min_length=1)
+    decision: Annotated[str, BeforeValidator(_decision)]
+    apply: bool = False  # False: only show what would change
+
+
+class UnitAmountOut(CamelModel):
+    unit: str
+    amount_cents: int
+
+
+class BasisChangeRowOut(CamelModel):
+    category: FeeCategory
+    old_basis: FeeBasis
+    old_amount_cents: int
+    new_amount_cents: int
+    starts: date
+    units: list[UnitAmountOut]
+
+
+class BasisChangeOut(CamelModel):
+    changes: list[BasisChangeRowOut]
+    applied: bool
 
 
 FeeRuleIn.model_rebuild()
