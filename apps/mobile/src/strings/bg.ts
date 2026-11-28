@@ -108,6 +108,8 @@ export const bg = {
     createButton: 'Създай сграда',
     addMenuJoin: 'Присъедини се към сграда',
     addMenuCreate: 'Създай сграда',
+    addMenuJoinText: 'С кода от домоуправителя',
+    addMenuCreateText: 'Ставаш домоуправител на нова сграда',
     joinButton: 'Присъедини се към сграда',
     requestsTitle: 'Заявки',
     pending: 'Очаква одобрение',
@@ -1152,6 +1154,7 @@ export const bg = {
   },
 
   chat: {
+    infoShort: 'Информация',
     conversations: 'Разговори',
     contacts: 'Контакти',
     filters: { ALL: 'Всички', GROUPS: 'Групи', DIRECT: 'Лични' },

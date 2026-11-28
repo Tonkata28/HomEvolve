@@ -277,6 +277,7 @@ export const en3 = {
   },
 
   chat: {
+    infoShort: 'Info',
     conversations: 'Conversations',
     contacts: 'Contacts',
     filters: { ALL: 'All', GROUPS: 'Groups', DIRECT: 'Direct' },

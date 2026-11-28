@@ -103,6 +103,8 @@ export const en1 = {
     createButton: 'Create building',
     addMenuJoin: 'Join a building',
     addMenuCreate: 'Create building',
+    addMenuJoinText: 'With the code from the manager',
+    addMenuCreateText: 'You become the manager of a new building',
     joinButton: 'Join a building',
     requestsTitle: 'Requests',
     pending: 'Waiting for approval',

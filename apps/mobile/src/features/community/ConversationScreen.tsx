@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Ban,
   Bell,
   BellOff,
   Camera,
@@ -28,6 +29,8 @@ import {
   Search,
   SendHorizontal,
   X,
+  LogOut,
+  Trash2,
 } from 'lucide-react';
 import {
   ChangeEvent,
@@ -43,7 +46,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
-import { PhotoBand } from '../../components/PhotoBand';
+import backdrop from '../../assets/brand/chat-backdrop.jpg';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import {
@@ -112,13 +115,15 @@ export function ConversationScreen() {
 
 /**
  * The chat is exactly one screen tall: the header and the composer stay where they are and only
- * the messages scroll (like Viber and WhatsApp). The background is the design's soft gradient
- * with the building photo faded in at the top (Figma 503:4251).
+ * the messages scroll (like Viber and WhatsApp). The background is the design's light picture with
+ * buildings at the bottom (Figma 600:16810, already blended at its 75 % on white).
  */
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="app-column relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[linear-gradient(180deg,var(--color-action-soft)_0%,var(--color-bg)_45%,var(--color-bg)_100%)]">
-      <PhotoBand />
+    <div
+      className="app-column relative flex h-dvh min-h-0 flex-col overflow-hidden bg-bg bg-cover bg-bottom"
+      style={{ backgroundImage: `url(${backdrop})` }}
+    >
       {children}
     </div>
   );
@@ -1015,6 +1020,7 @@ function InfoPanel({
   const conversation = detail.conversation;
   const [confirm, setConfirm] = useState<'clear' | 'leave' | null>(null);
   const [allMembers, setAllMembers] = useState(false);
+  const [showMute, setShowMute] = useState(false);
   const touch = useRef<number | null>(null);
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
@@ -1078,24 +1084,31 @@ function InfoPanel({
               onClose();
             touch.current = null;
           }}
-          className="pointer-events-auto absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg px-5 pt-[max(20px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
+          style={{ backgroundImage: `url(${backdrop})` }}
+          className="pointer-events-auto absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg bg-cover bg-bottom px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
         >
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.chat.close}
-            className="self-start p-1 text-action"
-          >
-            <ArrowLeft size={22} />
-          </button>
-          <div className="mt-2 flex flex-col items-center text-center">
-            <Avatar
-              name={conversation.title}
-              photoId={conversation.photoId}
-              group={isGroup}
-              size={80}
-            />
-            <h2 className="type-title-2 mt-3 text-text">{conversation.title}</h2>
+          {/* Figma 600:16756: the title on the left and X on the right. */}
+          <div className="flex items-center justify-between">
+            <h2 className="type-body-strong text-text">{t.chat.infoShort}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.chat.close}
+              className="-mr-1 p-1 text-text-muted"
+            >
+              <X size={22} />
+            </button>
+          </div>
+          <div className="mt-4 flex flex-col items-center text-center">
+            <span className="rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]">
+              <Avatar
+                name={conversation.title}
+                photoId={conversation.photoId}
+                group={isGroup}
+                size={104}
+              />
+            </span>
+            <h3 className="type-title-2 mt-4 text-text">{conversation.title}</h3>
             {isGroup && (
               <p className="type-caption text-text-muted">
                 {t.chat.members(conversation.memberCount)}
@@ -1128,15 +1141,7 @@ function InfoPanel({
                 />
               )}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onClose}
-              className="type-link mt-3 self-center text-action"
-            >
-              {t.chat.toConversation}
-            </button>
-          )}
+          ) : null}
 
           {contact && (contact.phone || contact.email) && (
             <Card>
@@ -1149,7 +1154,7 @@ function InfoPanel({
             </Card>
           )}
 
-          <Files conversationId={conversation.id} />
+          {!isGroup && <Files conversationId={conversation.id} />}
 
           {contact && contact.units.length > 0 && (
             <Card title={t.chat.units}>
@@ -1161,46 +1166,79 @@ function InfoPanel({
             </Card>
           )}
 
-          <Card title={t.chat.notifications}>
-            {/* The app's own choice list instead of the browser's <select>: the system popup of a
-              select is drawn by the OS, wider than the field and outside the panel on a PC. */}
-            <div role="radiogroup" aria-label={t.chat.notifications} className="flex flex-col">
-              {(['off', '8h', '1w', 'forever'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={muteValue === value}
-                  disabled={change.isPending}
-                  onClick={() => muteValue !== value && change.mutate({ mute: value })}
-                  className="type-body flex min-h-11 items-center justify-between rounded-md px-3 text-left text-text aria-checked:bg-action-soft aria-checked:text-action"
-                >
-                  {t.chat.muteOptions[value]}
-                  {muteValue === value && <Check size={18} aria-hidden="true" />}
-                </button>
-              ))}
-            </div>
-            {conversation.mutedUntil && (
-              <p className="type-micro mt-1 text-text-muted">
-                {t.chat.mutedUntil(
-                  new Date(conversation.mutedUntil).toLocaleString(locale, {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                  }),
-                )}
-              </p>
-            )}
+          {/* One row each, as in Figma; the four choices open under the row only when asked. */}
+          <section className="mt-4 rounded-xl bg-surface">
             <button
               type="button"
-              onClick={() => change.mutate({ pinned: !conversation.pinned })}
-              className="type-body-strong mt-2 py-2 text-action"
+              aria-expanded={showMute}
+              onClick={() => setShowMute((v) => !v)}
+              className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left"
             >
-              {conversation.pinned ? t.chat.unpinConversation : t.chat.pinConversation}
+              {muteValue === 'off' ? (
+                <Bell size={20} className="text-action" aria-hidden="true" />
+              ) : (
+                <BellOff size={20} className="text-action" aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="type-body-strong block text-text">{t.chat.notifications}</span>
+                <span className="type-caption block text-text-muted">
+                  {t.chat.muteOptions[muteValue]}
+                </span>
+              </span>
+              <ChevronRight
+                size={20}
+                className={`text-action transition-transform ${showMute ? 'rotate-90' : ''}`}
+                aria-hidden="true"
+              />
             </button>
-            {change.isError && (
-              <FormMessage kind="error">{fieldErrorMessage(change.error)}</FormMessage>
+            {showMute && (
+              <div
+                role="radiogroup"
+                aria-label={t.chat.notifications}
+                className="flex flex-col border-t border-border px-2 py-2"
+              >
+                {(['off', '8h', '1w', 'forever'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={muteValue === value}
+                    disabled={change.isPending}
+                    onClick={() => muteValue !== value && change.mutate({ mute: value })}
+                    className="type-body flex min-h-11 items-center justify-between rounded-md px-3 text-left text-text aria-checked:bg-action-soft aria-checked:text-action"
+                  >
+                    {t.chat.muteOptions[value]}
+                    {muteValue === value && <Check size={18} aria-hidden="true" />}
+                  </button>
+                ))}
+                {conversation.mutedUntil && (
+                  <p className="type-micro mt-1 px-3 text-text-muted">
+                    {t.chat.mutedUntil(
+                      new Date(conversation.mutedUntil).toLocaleString(locale, {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      }),
+                    )}
+                  </p>
+                )}
+              </div>
             )}
-          </Card>
+          </section>
+          <button
+            type="button"
+            onClick={() => change.mutate({ pinned: !conversation.pinned })}
+            className="mt-3 flex min-h-13 w-full items-center gap-3 rounded-xl bg-surface px-4 text-left"
+          >
+            <Pin size={20} className="text-action" aria-hidden="true" />
+            <span className="type-body-strong text-text">
+              {conversation.pinned ? t.chat.unpinConversation : t.chat.pinConversation}
+            </span>
+          </button>
+          {change.isError && (
+            <FormMessage kind="error">{fieldErrorMessage(change.error)}</FormMessage>
+          )}
+
+          {isGroup && <Files conversationId={conversation.id} />}
 
           {isGroup && (
             <Card title={`${t.chat.participants} (${detail.members.length})`}>
@@ -1249,13 +1287,14 @@ function InfoPanel({
             </Card>
           )}
 
-          <div className="mt-4 flex flex-col gap-1">
+          <div className="mt-3 flex flex-col">
             {contact && (
               <button
                 type="button"
                 onClick={() => block.mutate(!contact.blockedByMe)}
-                className="type-body-strong py-2.5 text-left text-danger"
+                className="type-body-strong flex items-center gap-3 px-4 py-3 text-left text-danger"
               >
+                <Ban size={20} aria-hidden="true" />
                 {contact.blockedByMe ? t.chat.unblock : t.chat.block}
               </button>
             )}
@@ -1263,8 +1302,9 @@ function InfoPanel({
               <button
                 type="button"
                 onClick={() => setConfirm('clear')}
-                className="type-body-strong py-2.5 text-left text-danger"
+                className="type-body-strong flex items-center gap-3 px-4 py-3 text-left text-danger"
               >
+                <Trash2 size={20} aria-hidden="true" />
                 {t.chat.removeChat}
               </button>
             )}
@@ -1272,8 +1312,9 @@ function InfoPanel({
               <button
                 type="button"
                 onClick={() => setConfirm('leave')}
-                className="type-body-strong py-2.5 text-left text-danger"
+                className="type-body-strong flex items-center gap-3 px-4 py-3 text-left text-danger"
               >
+                <LogOut size={20} aria-hidden="true" />
                 {t.chat.leave}
               </button>
             )}
