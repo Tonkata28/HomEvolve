@@ -206,6 +206,7 @@ export const bg = {
   },
 
   building: {
+    controllerTitle: 'Като контрольор',
     myUnits: 'Моите обекти',
     apartment: (number: string) => `Апартамент ${number}`,
     entranceFloor: (entrance: string, floor: number) => `Вход ${entrance} · Етаж ${floor}`,
@@ -997,6 +998,20 @@ export const bg = {
   },
 
   cash: {
+    checksTitle: 'Проверки на касата',
+    checksHint:
+      'Контрольорът брои касата поне веднъж годишно и докладва на общото събрание (ЗУЕС чл. 24, ал. 5).',
+    noChecks: 'Още няма проверка на касата.',
+    newCheck: 'Нова проверка',
+    checkResult: { OK: 'Без нарушения', VIOLATION: 'Установено нарушение' },
+    checkNumbers: (counted: string, book: string, difference: string) =>
+      `Преброени ${counted} · по книгата ${book} · разлика ${difference}`,
+    bookNow: (amount: string) => `По касовата книга сега: ${amount}`,
+    checkDate: 'Дата на проверката',
+    counted: 'Преброени пари в касата (€)',
+    checkOutcome: 'Резултат',
+    findings: 'Бележки (по желание)',
+    findingsRequired: 'Какво е установено (констативен протокол)',
     card: 'Каса · в брой',
     income: 'Приход',
     expense: 'Разход',

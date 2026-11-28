@@ -137,6 +137,20 @@ export const en3 = {
   },
 
   cash: {
+    checksTitle: 'Cash checks',
+    checksHint:
+      'The controller counts the cash at least once a year and reports to the general meeting (Condominium Act, art. 24(5)).',
+    noChecks: 'No cash check yet.',
+    newCheck: 'New check',
+    checkResult: { OK: 'No problems', VIOLATION: 'Problem found' },
+    checkNumbers: (counted: string, book: string, difference: string) =>
+      `Counted ${counted} · in the book ${book} · difference ${difference}`,
+    bookNow: (amount: string) => `In the cash book now: ${amount}`,
+    checkDate: 'Date of the check',
+    counted: 'Cash counted in the box (€)',
+    checkOutcome: 'Result',
+    findings: 'Notes (optional)',
+    findingsRequired: 'What was found (findings report)',
     card: 'Cash book',
     income: 'Income',
     expense: 'Expense',

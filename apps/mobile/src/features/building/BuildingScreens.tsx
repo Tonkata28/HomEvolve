@@ -74,7 +74,10 @@ export function BuildingScreen() {
       {home.data && hasPersonal && hasManagement && <ViewTabs value={current} onChange={setTab} />}
       {home.data &&
         (current === 'personal' ? (
-          <PersonalBuilding buildingId={buildingId} buildingName={home.data.building.name} />
+          <>
+            <PersonalBuilding buildingId={buildingId} buildingName={home.data.building.name} />
+            {!hasManagement && <ControllerRegisters buildingId={buildingId} />}
+          </>
         ) : (
           <>
             <h1 className="type-title-2 mt-5 text-action">{t.building.manageTitle}</h1>
@@ -189,6 +192,38 @@ function PersonalBuilding({
           icon={Building2}
           title={t.building.about}
           text={data ? t.building.aboutText(buildingName, data.unitCount) : buildingName}
+        />
+      </List>
+    </>
+  );
+}
+
+/**
+ * The controller is not a manager but may read the register and the history (ЗУЕС чл. 7, ал. 4 и
+ * чл. 24, ал. 4). The server answers only for a controller; for everyone else nothing is shown.
+ */
+function ControllerRegisters({ buildingId }: { buildingId: string }) {
+  const register = useQuery({
+    queryKey: [...buildingKey(buildingId), 'register'],
+    queryFn: () => fetchRegister(buildingId),
+    retry: false,
+  });
+  if (!register.data) return null;
+  return (
+    <>
+      <h2 className="type-title-3 mt-5 mb-2 text-text">{t.building.controllerTitle}</h2>
+      <List>
+        <Row
+          to={`/buildings/${buildingId}/building/register`}
+          icon={Building2}
+          title={t.building.register}
+          text={t.building.registerText(register.data.units.length)}
+        />
+        <Row
+          to={`/buildings/${buildingId}/building/history`}
+          icon={Clock}
+          title={t.building.history}
+          text={t.building.historyText}
         />
       </List>
     </>

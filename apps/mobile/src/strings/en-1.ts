@@ -201,6 +201,7 @@ export const en1 = {
   },
 
   building: {
+    controllerTitle: 'As the controller',
     myUnits: 'My units',
     apartment: (number: string) => `Apartment ${number}`,
     entranceFloor: (entrance: string, floor: number) => `Entrance ${entrance} · Floor ${floor}`,

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { CashChecksSection } from './CashChecks';
 import { ChevronRight, Download, ReceiptText } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -275,6 +276,7 @@ export function ReportsScreen() {
           {downloadError ? (
             <FormMessage kind="error">{errorMessage(downloadError)}</FormMessage>
           ) : null}
+          {condominiumId && <CashChecksSection condominiumId={condominiumId} />}
         </div>
       )}
     </AppLayout>

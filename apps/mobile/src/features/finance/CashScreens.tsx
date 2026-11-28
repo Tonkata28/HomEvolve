@@ -26,6 +26,7 @@ import {
   uploadDocument,
 } from './cash-api';
 import { CATEGORIES, dayMonth, euro, FeeCategory, financeKey, parseEuro } from './finance-api';
+import { CashChecksSection } from './CashChecks';
 import { FinanceLayout, InfoRow } from './FinanceLayout';
 import { ItemizedMonth, WholeMonth } from './PaymentScreens';
 import { PromptSheet } from '../community/ui';
@@ -81,6 +82,7 @@ export function CashBookScreen() {
               </div>
             )}
           </section>
+          <CashChecksSection condominiumId={condominiumId} />
           <div className="flex flex-wrap gap-2" role="group">
             {(['ALL', 'INCOME', 'EXPENSE', 'REVERSAL'] as const).map((value) => (
               <button
