@@ -127,8 +127,8 @@ class UnitFinanceOut(CamelModel):
 
 class MyFinanceOut(CamelModel):
     units: list[UnitFinanceOut]
-    # True with Stripe test keys (or the local stand-in): the pay screen then names the test card,
-    # so whoever tries the demo knows no real money moves and what to type.
+    # True with Stripe test keys (or the local stand-in): the pay screen then says it is a test,
+    # so whoever tries the demo knows no real money moves (the test card is in the documentation).
     test_payments: bool = False
 
 
