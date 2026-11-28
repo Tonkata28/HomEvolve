@@ -98,6 +98,12 @@ export function PayScreen() {
             </div>
           )}
           {pay.isError && <FormMessage kind="error">{errorMessage(pay.error)}</FormMessage>}
+          {finance.data?.testPayments && (
+            <div className="rounded-lg bg-warning-bg px-4 py-3 text-warning">
+              <p className="type-caption-strong">{t.finance.testTitle}</p>
+              <p className="type-caption mt-1">{t.finance.testCard}</p>
+            </div>
+          )}
           <p className="type-caption px-1 text-text-muted">{t.finance.providerNote}</p>
         </div>
       </main>

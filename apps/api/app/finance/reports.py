@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.auth.models import User
 from app.buildings import access
 from app.buildings.models import Condominium, Entrance, Occupancy, Ownership, Person, Unit
+from app.config import get_settings
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import next_month, this_month, units_of
@@ -77,7 +78,11 @@ def my_finance(db: DbSession, user: User, building_id: uuid.UUID) -> MyFinanceOu
     ).all()
     if not units and not _managed(db, user, building_id):
         raise ApiError(404, ErrorCode.NOT_FOUND, "Building not found")
-    return MyFinanceOut(units=[_unit_finance(db, unit) for unit in units])
+    key = get_settings().stripe_secret_key
+    return MyFinanceOut(
+        units=[_unit_finance(db, unit) for unit in units],
+        test_payments=not key.startswith("sk_live_"),
+    )
 
 
 def management(

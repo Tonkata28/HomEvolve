@@ -924,6 +924,8 @@ export const bg = {
     remainder: (month: string) => `${month} · остатък`,
     overdueFrom: (date: string) => `Просрочено от ${date}`,
     providerNote: 'Плащането се обработва от Stripe. Не пазим данни за картата ти.',
+    testTitle: 'Тестово плащане: не се движат реални пари',
+    testCard: 'Карта 4242 4242 4242 4242, всяка бъдеща дата (напр. 12/34) и всеки CVC (напр. 123).',
     selected: 'Избрано за плащане',
     itemsMonths: (items: number, months: number) =>
       `${items} ${items === 1 ? 'категория' : 'категории'} · ${months} ${months === 1 ? 'месец' : 'месеца'}`,

@@ -153,7 +153,11 @@ export interface PaymentStatus {
 export const financeKey = (buildingId: string) => ['finance', buildingId] as const;
 
 export const fetchMyFinance = (buildingId: string) =>
-  api<{ units: UnitFinance[] }>('GET', `/buildings/${buildingId}/finance/me`);
+  // testPayments: Stripe test mode, so the pay screen names the test card.
+  api<{ units: UnitFinance[]; testPayments: boolean }>(
+    'GET',
+    `/buildings/${buildingId}/finance/me`,
+  );
 
 export const fetchManagement = (buildingId: string, condominiumId?: string) =>
   api<ManagementFinance>(

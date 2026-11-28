@@ -133,7 +133,9 @@ def test_pay_all_confirms_once_and_records_the_journal(client, db, building):
     """AT05: the webhook and the app's check may both confirm; the money is counted once."""
     add_rule(client, building)
     add_rule(client, building, "REPAIR_FUND", 1500)
-    unit = my_finance(client, building).json()["units"][0]
+    mine = my_finance(client, building).json()
+    assert mine["testPayments"] is True  # no live key: the pay screen names the test card
+    unit = mine["units"][0]
     ids = [item["id"] for item in unit["months"][0]["items"]]
     created = client.post(
         "/api/payments",
