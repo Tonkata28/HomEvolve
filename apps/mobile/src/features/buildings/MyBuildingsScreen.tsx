@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, ChevronRight, Clock, DoorOpen, MapPin, Plus, UserRound, X } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  Clock,
+  DoorOpen,
+  KeyRound,
+  MapPin,
+  Plus,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
@@ -44,19 +54,32 @@ export function MyBuildingsScreen() {
               <Plus size={28} strokeWidth={1.6} />
             </RoundButton>
             {addOpen && (
-              <div className="absolute top-full right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-lg bg-surface p-3 shadow-speed-dial">
-                <Button size="regular" onClick={() => navigate('/join')}>
-                  {t.buildings.addMenuJoin}
-                </Button>
-                <Button
-                  size="regular"
-                  variant="secondary"
-                  className="bg-action-soft"
-                  onClick={() => navigate('/buildings/new')}
+              <>
+                {/* A tap outside closes the menu. */}
+                <button
+                  type="button"
+                  aria-label={t.chat.close}
+                  className="fixed inset-0 z-10 cursor-default"
+                  onClick={() => setAddOpen(false)}
+                />
+                <div
+                  role="menu"
+                  className="absolute top-full right-0 z-20 mt-2 w-72 overflow-hidden rounded-xl bg-surface p-1.5 shadow-speed-dial"
                 >
-                  {t.buildings.addMenuCreate}
-                </Button>
-              </div>
+                  <AddMenuItem
+                    icon={KeyRound}
+                    title={t.buildings.addMenuJoin}
+                    text={t.buildings.addMenuJoinText}
+                    onClick={() => navigate('/join')}
+                  />
+                  <AddMenuItem
+                    icon={Building2}
+                    title={t.buildings.addMenuCreate}
+                    text={t.buildings.addMenuCreateText}
+                    onClick={() => navigate('/buildings/new')}
+                  />
+                </div>
+              </>
             )}
           </div>
         ) : undefined
@@ -217,5 +240,35 @@ function Chip({ icon, children }: { icon: ReactNode; children: string }) {
       </span>
       {children}
     </span>
+  );
+}
+
+/** One choice in the „+“ menu: an icon, what it does, and in one line who it is for. */
+function AddMenuItem({
+  icon: Icon,
+  title,
+  text,
+  onClick,
+}: {
+  icon: typeof Plus;
+  title: string;
+  text: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-action-soft focus-visible:bg-action-soft"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-action-soft text-action">
+        <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="type-body-strong block text-text">{title}</span>
+        <span className="type-caption block text-text-muted">{text}</span>
+      </span>
+    </button>
   );
 }
