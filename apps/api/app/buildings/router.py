@@ -3,11 +3,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import dossier, history, registers, service, setup, units
+from app.buildings import dossier, history, house_book, registers, service, setup, units
 from app.buildings.schemas import (
     AboutOut,
     AbsenceIn,
@@ -198,6 +198,17 @@ def set_representative(
 @router.put("/units/{unit_id}/usage")
 def set_usage(unit_id: uuid.UUID, body: UsageIn, user: CurrentUser, db: Db) -> DossierOut:
     return dossier.set_usage(db, user, unit_id, body)
+
+
+@router.get("/buildings/{building_id}/house-book.pdf")
+def house_book_pdf(building_id: uuid.UUID, user: CurrentUser, db: Db) -> Response:
+    """The house book as it is now, for printing (ЗУЕС чл. 7; the manager and the controller)."""
+    content, name = house_book.house_book_pdf(db, user, building_id)
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @router.get("/buildings/{building_id}/about")

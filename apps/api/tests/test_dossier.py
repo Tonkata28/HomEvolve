@@ -183,3 +183,31 @@ def test_a_custom_plan_sets_each_units_amount(client, db, b):  # noqa: F811
     assert by_unit == {b["a2"]: 2500, b["a4"]: 1000}
     empty = {**body, "category": "MAINTENANCE", "unitAmounts": []}
     assert client.post(_rule_url(db, b), json=empty, headers=b["maria"]).status_code == 400
+
+
+def test_the_house_book_pdf_is_for_the_manager_and_holds_the_book(client, db, b):  # noqa: F811
+    import uuid
+
+    from app.buildings.house_book import _unit_row
+    from app.buildings.models import Unit
+
+    client.post(
+        _url(b, "household"), json={"fullName": "Баба Петрова", "birthMonth": "1950-01"}, headers=b["maria"]
+    )
+    away = {"personId": None, "fromMonth": "2026-07", "toMonth": "2026-08"}
+    d = client.get(_url(b), headers=b["maria"]).json()
+    away["personId"] = next(p["id"] for p in d["people"] if p["name"] == "Баба Петрова")
+    client.post(_url(b, "absences"), json=away, headers=b["maria"])
+    url = f"/api/buildings/{b['building']}/house-book.pdf"
+    assert client.get(url, headers=b["georgi"]).status_code == 403
+    pdf = client.get(url, headers=b["maria"])
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    assert "domova-kniga-" in pdf.headers["content-disposition"]
+
+    db.expire_all()
+    row = _unit_row(db, db.get(Unit, uuid.UUID(b["a2"])))
+    assert "Георги Петров" in row[3] and "Ана Петрова" in row[3]
+    assert row[4] == "Баба Петрова"  # Ана also owns it, so she is listed once, as an owner
+    assert row[5] == "Баба Петрова: 07.2026 – 08.2026"
+    assert row[6].startswith("Елена Стоянова (") and "досега" in row[6]
+    assert "1950" not in " ".join(row)  # months of birth are not printed
