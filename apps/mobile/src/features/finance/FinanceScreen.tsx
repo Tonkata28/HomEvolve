@@ -24,6 +24,8 @@ import {
   ManagementFinance,
   monthName,
   PaymentRow,
+  remindedToday,
+  remindUnit,
   percent,
   UnitFinance,
 } from './finance-api';
@@ -570,6 +572,13 @@ function CashCard({ to, balance, awaiting }: { to: string; balance: number; awai
 
 export function UnpaidRow({ unit }: { unit: ManagementFinance['unpaid'][number] }) {
   const late = unit.months.length;
+  const { buildingId = '' } = useParams();
+  const queryClient = useQueryClient();
+  const remind = useMutation({
+    mutationFn: () => remindUnit(unit.unitId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: financeKey(buildingId) }),
+  });
+  const reminded = remind.isSuccess || remindedToday(unit.lastRemindedAt);
   return (
     <li className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
       <span className="type-body-strong flex size-10 shrink-0 items-center justify-center rounded-pill bg-action-soft text-action">
@@ -588,6 +597,17 @@ export function UnpaidRow({ unit }: { unit: ManagementFinance['unpaid'][number] 
         >
           {t.finance.months(late)}
         </span>
+        <button
+          type="button"
+          disabled={reminded || remind.isPending}
+          onClick={() => remind.mutate()}
+          className="type-caption-strong min-h-8 text-action disabled:text-text-muted"
+        >
+          {reminded ? t.finance.reminded : t.finance.remind}
+        </button>
+        {remind.isError && (
+          <span className="type-micro text-danger">{errorMessage(remind.error)}</span>
+        )}
       </span>
     </li>
   );

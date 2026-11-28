@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
 from app.db import get_db
-from app.finance import charges, payments, reports
+from app.finance import charges, payments, reminders, reports
 from app.finance.payments import Gateway, get_gateway
 from app.finance.schemas import (
     BasisChangeIn,
@@ -24,6 +24,7 @@ from app.finance.schemas import (
     MyFinanceOut,
     PaymentIn,
     PaymentOut,
+    RemindedOut,
     ReportOut,
 )
 from app.rate_limit import sensitive_limit
@@ -108,6 +109,12 @@ def stop_fee_rule(rule_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
 @router.post("/condominiums/{condominium_id}/charges/generate")
 def generate(condominium_id: uuid.UUID, body: GenerateIn, user: CurrentUser, db: Db) -> GeneratedOut:
     return GeneratedOut(created=charges.generate_for_manager(db, user, condominium_id, body.month))
+
+
+@router.post("/units/{unit_id}/remind")
+def remind(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> RemindedOut:
+    """„Напомни“ in the unpaid list: a notification to the unit's people, at most once a day."""
+    return RemindedOut(reminded_at=reminders.remind(db, user, unit_id))
 
 
 @router.post("/payments", status_code=201, dependencies=[Depends(sensitive_limit)])

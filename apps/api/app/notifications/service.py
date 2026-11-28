@@ -48,6 +48,7 @@ class Kind(StrEnum):
     PAYMENT = "PAYMENT"
     BUILDING_DELETED = "BUILDING_DELETED"
     HOUSE_BOOK_DUE = "HOUSE_BOOK_DUE"  # ЗУЕС чл. 7, ал. 3: 15 days to give the house book data
+    FEE_REMINDER = "FEE_REMINDER"  # the manager's „Напомни“ about unpaid fees (finance/reminders.py)
 
 
 # The switch in the settings that turns a kind off; None means it cannot be turned off.
@@ -65,6 +66,8 @@ SETTING: dict[Kind, str | None] = {
     Kind.ANNOUNCEMENT: None,
     Kind.BUILDING_DELETED: None,
     Kind.HOUSE_BOOK_DUE: None,
+    # Not switchable: a debt to the building is not a newsletter, and it comes at most once a day.
+    Kind.FEE_REMINDER: None,
 }
 
 

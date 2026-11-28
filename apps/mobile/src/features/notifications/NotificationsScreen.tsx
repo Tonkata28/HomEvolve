@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BellRing,
   Bell,
   Building2,
   CalendarDays,
@@ -133,6 +134,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   PAYMENT: CheckCircle2,
   BUILDING_DELETED: Building2,
   HOUSE_BOOK_DUE: BookUser,
+  FEE_REMINDER: BellRing,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -253,6 +255,15 @@ function describe(item: AppNotification): { title: string; detail: string | null
           new Date(text('due')).toLocaleDateString(locale),
         ),
       };
+    case 'FEE_REMINDER':
+      return {
+        title: n.feeReminder,
+        detail: n.feeReminderDetail(
+          text('unitLabel'),
+          euro(Number(p.dueCents)),
+          text('managerName'),
+        ),
+      };
     default:
       return { title: t.notifications.title, detail: null };
   }
@@ -285,6 +296,8 @@ function target(item: AppNotification): string {
       return '/home';
     case 'HOUSE_BOOK_DUE':
       return `${building}/building/units/${String(item.params.unitId)}/dossier`;
+    case 'FEE_REMINDER':
+      return `${building}/finance`;
     default:
       return building;
   }

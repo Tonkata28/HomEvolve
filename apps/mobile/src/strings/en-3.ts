@@ -33,6 +33,8 @@ export const en3 = {
     lastPayment: (amount: string, date: string) => `Last: ${amount} · ${date}`,
     noPayments: 'No payments yet',
     paidByCard: 'By card',
+    remind: 'Remind',
+    reminded: 'Reminded today',
     paidInCash: 'In cash',
     paymentFor: (months: string) => `For ${months}`,
     unit: 'Unit',

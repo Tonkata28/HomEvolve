@@ -167,6 +167,11 @@ class UnpaidUnitOut(CamelModel):
     unit_label: str
     months: list[date]
     due_cents: int
+    last_reminded_at: datetime | None = None  # „Напомни“: at most once a day
+
+
+class RemindedOut(CamelModel):
+    reminded_at: datetime
 
 
 class ManagementFinanceOut(CamelModel):

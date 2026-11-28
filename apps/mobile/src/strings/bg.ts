@@ -568,6 +568,7 @@ export const bg = {
       PAYMENT: 'Финанси',
       BUILDING_DELETED: 'Сгради',
       HOUSE_BOOK_DUE: 'Домова книга',
+      FEE_REMINDER: 'Финанси',
     },
     poll: (question: string) => `Нова анкета: ${question}`,
     pollDeadline: (date: string) => `Краен срок: ${date}`,
@@ -581,6 +582,9 @@ export const bg = {
     withdrawalRejected: 'Оттеглянето на сигнала е отказано',
     joinRequest: 'Нова заявка за присъединяване',
     houseBookDue: 'Попълни досието на обекта',
+    feeReminder: 'Напомняне за неплатени такси',
+    feeReminderDetail: (unit: string, amount: string, manager: string) =>
+      `${unit} · ${amount} · от ${manager}`,
     houseBookDueDetail: (unit: string, entrance: string, due: string) =>
       `Ап. ${unit} · Вход ${entrance}: данните за домовата книга се подават до ${due} (ЗУЕС чл. 7, ал. 3)`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>
@@ -901,6 +905,8 @@ export const bg = {
     lastPayment: (amount: string, date: string) => `Последно: ${amount} · ${date}`,
     noPayments: 'Още няма плащания',
     paidByCard: 'С карта',
+    remind: 'Напомни',
+    reminded: 'Напомнено днес',
     paidInCash: 'В брой',
     paymentFor: (months: string) => `За ${months}`,
     unit: 'Обект',

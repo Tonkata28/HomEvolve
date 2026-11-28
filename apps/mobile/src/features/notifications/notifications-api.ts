@@ -15,7 +15,8 @@ export type NotificationKind =
   | 'CASH_RECEIPT'
   | 'PAYMENT'
   | 'BUILDING_DELETED'
-  | 'HOUSE_BOOK_DUE';
+  | 'HOUSE_BOOK_DUE'
+  | 'FEE_REMINDER';
 
 export interface AppNotification {
   id: string;

@@ -22,6 +22,7 @@ from app.finance.charges import next_month, this_month, units_of
 from app.finance.labels import CATEGORY_NAMES, unit_label
 from app.finance.models import Charge, FeeCategory, FeeRule, Payment, PaymentAllocation
 from app.finance.payments import counted, paid_by_charge
+from app.finance.reminders import last_reminders
 from app.finance.schemas import (
     CategoryTotalOut,
     ChargeOut,
@@ -319,6 +320,15 @@ def _collection(db: DbSession, condominium_id: uuid.UUID) -> CollectionOut:
     )
 
 
+def unit_debt(db: DbSession, unit_id: uuid.UUID) -> int:
+    """What a unit still owes after the due dates (the same rule as the unpaid list)."""
+    charges = db.scalars(
+        select(Charge).where(Charge.unit_id == unit_id, Charge.due_date < utcnow().date())
+    ).all()
+    paid = paid_by_charge(db, [c.id for c in charges])
+    return sum(max(c.amount_cents - paid.get(c.id, 0), 0) for c in charges)
+
+
 def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitOut]:
     """Apartments with money left after the due date, largest debt first."""
     today = utcnow().date()
@@ -333,6 +343,7 @@ def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitO
         if due > 0:
             debts[charge.unit_id][charge.period] += due
             units[charge.unit_id] = charge.unit
+    reminded = last_reminders(db, list(debts))
     result = [
         UnpaidUnitOut(
             unit_id=unit_id,
@@ -340,6 +351,7 @@ def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitO
             unit_label=unit_label(units[unit_id], units[unit_id].entrance),
             months=sorted(months),
             due_cents=sum(months.values()),
+            last_reminded_at=reminded.get(unit_id),
         )
         for unit_id, months in debts.items()
     ]

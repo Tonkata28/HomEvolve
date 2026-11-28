@@ -106,6 +106,7 @@ export const en2 = {
       PAYMENT: 'Finance',
       BUILDING_DELETED: 'Buildings',
       HOUSE_BOOK_DUE: 'House book',
+      FEE_REMINDER: 'Finance',
     },
     poll: (question: string) => `New poll: ${question}`,
     pollDeadline: (date: string) => `Deadline: ${date}`,
@@ -119,6 +120,9 @@ export const en2 = {
     withdrawalRejected: 'Withdrawing the report was refused',
     joinRequest: 'New request to join',
     houseBookDue: 'Fill in the unit dossier',
+    feeReminder: 'Reminder about unpaid fees',
+    feeReminderDetail: (unit: string, amount: string, manager: string) =>
+      `${unit} · ${amount} · from ${manager}`,
     houseBookDueDetail: (unit: string, entrance: string, due: string) =>
       `Apt ${unit} · Entrance ${entrance}: the house book data is due by ${due} (Condominium Act, art. 7(3))`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>

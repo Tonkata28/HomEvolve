@@ -321,3 +321,29 @@ def test_one_general_rule_changes_the_chosen_categories_and_keeps_the_sums(clien
     no_decision = {k: v for k, v in body.items() if k != "decision"}
     assert client.post(url, headers=building["manager"], json=no_decision).status_code == 400
     assert client.post(url, headers=building["owner"], json=body).status_code == 404
+
+
+def test_manager_reminds_a_late_unit_once_a_day(client, db, building):
+    """„Напомни“: the unit's people get a notification; a second one the same day is refused."""
+    from datetime import timedelta
+
+    from app.db import utcnow
+
+    add_rule(client, building)
+    for charge in db.scalars(select(Charge)):
+        charge.due_date = utcnow().date() - timedelta(days=3)
+    db.commit()
+    unit = building["unit"]
+
+    # Only the manager, and only for a unit that owes something after its due date.
+    assert client.post(f"/api/units/{unit}/remind", headers=building["owner"]).status_code == 404
+    assert client.post(f"/api/units/{unit}/remind", headers=building["manager"]).status_code == 200
+    bell = client.get("/api/notifications", headers=building["owner"]).json()
+    reminder = next(n for n in bell["items"] if n["kind"] == "FEE_REMINDER")
+    assert reminder["params"]["dueCents"] == 500 and reminder["params"]["managerName"] == "Мария"
+    assert client.post(f"/api/units/{unit}/remind", headers=building["manager"]).status_code == 429
+
+    unpaid = client.get(
+        f"/api/buildings/{building['building_id']}/finance/manage", headers=building["manager"]
+    ).json()["unpaid"]
+    assert next(u for u in unpaid if u["unitId"] == unit)["lastRemindedAt"] is not None

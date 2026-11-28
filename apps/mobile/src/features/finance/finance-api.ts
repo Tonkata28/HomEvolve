@@ -78,6 +78,8 @@ export interface UnpaidUnit {
   unitLabel: string;
   months: string[];
   dueCents: number;
+  /** „Напомни“ works at most once a day; null when never reminded. */
+  lastRemindedAt: string | null;
 }
 
 export interface ManagementFinance {
@@ -155,6 +157,15 @@ export const fetchManagement = (buildingId: string, condominiumId?: string) =>
     'GET',
     `/buildings/${buildingId}/finance/manage${condominiumId ? `?condominiumId=${condominiumId}` : ''}`,
   );
+
+/** „Напомни“: a notification to the people of a late unit (the server allows one a day). */
+export const remindUnit = (unitId: string) =>
+  api<{ remindedAt: string }>('POST', `/units/${unitId}/remind`);
+
+/** True while the last reminder is less than a day old. */
+export function remindedToday(lastRemindedAt: string | null): boolean {
+  return lastRemindedAt !== null && Date.now() - Date.parse(lastRemindedAt) < 86_400_000;
+}
 
 // Without a condominium in the address the server takes the first one the user manages.
 export const fetchHistory = (buildingId: string, condominiumId: string) =>
