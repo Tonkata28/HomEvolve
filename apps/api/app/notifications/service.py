@@ -47,6 +47,7 @@ class Kind(StrEnum):
     CASH_RECEIPT = "CASH_RECEIPT"
     PAYMENT = "PAYMENT"
     BUILDING_DELETED = "BUILDING_DELETED"
+    HOUSE_BOOK_DUE = "HOUSE_BOOK_DUE"  # ЗУЕС чл. 7, ал. 3: 15 days to give the house book data
 
 
 # The switch in the settings that turns a kind off; None means it cannot be turned off.
@@ -63,6 +64,7 @@ SETTING: dict[Kind, str | None] = {
     Kind.JOIN_DECIDED: None,
     Kind.ANNOUNCEMENT: None,
     Kind.BUILDING_DELETED: None,
+    Kind.HOUSE_BOOK_DUE: None,
 }
 
 

@@ -1,6 +1,7 @@
 """Buildings a person belongs to, and joining a building with a code."""
 
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -51,6 +52,10 @@ from app.notifications import service as notifications
 from app.notifications.service import Kind
 
 # ── reading ──
+
+
+# ЗУЕС чл. 7, ал. 3: the declaration for the house book is due 15 days after joining.
+HOUSE_BOOK_DAYS = timedelta(days=15)
 
 
 def overview(db: DbSession, user: User) -> OverviewOut:
@@ -329,6 +334,20 @@ def decide(
             "approved": approve,
         },
     )
+    if approve:
+        # ЗУЕС чл. 7, ал. 3: a new owner or tenant has 15 days to give the data for the house book.
+        notifications.notify(
+            db,
+            [request.user_id],
+            unit.entrance.building_id,
+            Kind.HOUSE_BOOK_DUE,
+            {
+                "unit": unit.number,
+                "entrance": unit.entrance.name,
+                "unitId": str(unit.id),
+                "due": (utcnow().date() + HOUSE_BOOK_DAYS).isoformat(),
+            },
+        )
     db.commit()
 
 
