@@ -305,3 +305,51 @@ def test_wrong_entrance_permissions_still_denied(live, b):
         line.send_json({"type": "pulse"})
         line.send_json({"type": "unknown"})
         error_closed(line)
+
+
+def test_missing_feedback_expires_connection_and_reconnect_accepts_new_command(live, b, db):
+    from app.access import service
+    from app.access.models import UnlockRequest
+
+    client, registry = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        ready = init(line, b)
+        first = press(client, b).json()
+        command = line.receive_json()
+        entry = registry.lines[b["device"]]
+        # A complete 16-second movement still fits within the existing response allowance.
+        assert entry.pending_until > utcnow() + timedelta(seconds=28)
+        assert not registry.expire_pending(entry)
+        past = utcnow() - service.ANSWER_GRACE - timedelta(seconds=1)
+        db.get(UnlockRequest, uuid.UUID(first["id"])).expires_at = past
+        db.commit()
+        entry.pending_until = past + service.ANSWER_GRACE
+        # The independent watchdog works even if nobody polls the request.
+        with pytest.raises(WebSocketDisconnect) as closed:
+            line.receive_json()
+        assert closed.value.code == 4002
+    assert not registry.is_online(b["device"])
+    assert wait_status(client, b, first["id"], "EXPIRED")["reason"] == "NO_ANSWER"
+    with client.websocket_connect("/api/devices/ws") as replacement:
+        new_ready = init(replacement, b)
+        assert new_ready["connection_id"] != ready["connection_id"]
+        second = press(client, b).json()
+        new_command = replacement.receive_json()
+        assert second["status"] == "SENT"
+        assert new_command["request_id"] == second["id"] != command["request_id"]
+        replacement.send_json({"type": "feedback", "request_id": second["id"], "code": 200})
+        wait_status(client, b, second["id"], "EXECUTED")
+
+
+def test_completed_command_is_not_expired_by_its_old_deadline(live, b):
+    client, registry = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        init(line, b)
+        first = press(client, b).json()
+        line.receive_json()
+        entry = registry.lines[b["device"]]
+        line.send_json({"type": "feedback", "request_id": first["id"], "code": 200})
+        wait_status(client, b, first["id"], "EXECUTED")
+        assert entry.pending is None and entry.pending_until is None
+        assert not registry.expire_pending(entry)
+        assert registry.is_online(b["device"])

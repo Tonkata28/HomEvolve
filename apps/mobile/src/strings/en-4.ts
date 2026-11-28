@@ -453,6 +453,12 @@ export const en4 = {
     idleText: 'Hold the button for 1 second. One open-and-close cycle.',
     sendingTitle: 'Sending the command…',
     sendingText: 'Wait for confirmation from the entrance.',
+    unknown: 'No confirmation',
+    connectionLostTitle: 'Connection lost',
+    unknownTitle: 'The command outcome is unknown',
+    unknownText:
+      'The connection was lost or confirmation is delayed. We are checking the same command, without sending another one.',
+    checkStatus: 'Check status',
     doneTitle: 'The command ran',
     doneText: 'The controller confirmed the cycle.',
     failedTitle: "We couldn't unlock",

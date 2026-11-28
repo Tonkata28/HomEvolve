@@ -7,6 +7,8 @@ reports, as the general meeting would. Nothing can change or delete a check (a d
 """
 
 import uuid
+from datetime import UTC
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -38,7 +40,7 @@ def checks(db: DbSession, user: User, condominium_id: uuid.UUID) -> CashChecksOu
 def add_check(db: DbSession, user: User, condominium_id: uuid.UUID, data: CashCheckIn) -> CashCheckOut:
     if not access.is_controller(db, user, condominium_id):
         raise ApiError(403, ErrorCode.FORBIDDEN, "Only the controller checks the cash")
-    if data.checked_on > utcnow().date():
+    if data.checked_on > utcnow().replace(tzinfo=UTC).astimezone(ZoneInfo("Europe/Sofia")).date():
         raise _invalid("checkedOn", "Датата е в бъдещето")
     findings = (data.findings or "").strip() or None
     if data.result == "VIOLATION" and not findings:

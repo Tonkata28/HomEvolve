@@ -10,6 +10,7 @@ from datetime import datetime
 from fastapi import WebSocket
 
 from app.access import device_security
+from app.access.timing import ANSWER_GRACE
 from app.db import utcnow
 
 # Firmware sends a JSON pulse every second; tolerate two missed intervals.
@@ -27,6 +28,7 @@ class Connection:
     last_seen: float = field(default_factory=time.monotonic)
     outbound: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=4), repr=False)
     pending: uuid.UUID | None = None
+    pending_until: datetime | None = None
     alive: bool = True
     last_result: tuple[uuid.UUID, int] | None = None
 
@@ -50,6 +52,7 @@ class DeviceConnections:
             if self.lines.get(entry.device_id) is entry:
                 del self.lines[entry.device_id]
             request_id, entry.pending = entry.pending, None
+            entry.pending_until = None
             return request_id
 
     def is_online(self, device_id: uuid.UUID) -> bool:
@@ -73,12 +76,14 @@ class DeviceConnections:
             ):
                 return False
             entry.pending = request_id
+            entry.pending_until = expires_at + ANSWER_GRACE
             payload = device_security.command(device_id, entry.id, request_id, expires_at, entry.key)
             try:
                 # The sync access service runs in another thread. Never write to a socket there.
                 entry.loop.call_soon_threadsafe(self._enqueue, entry, payload)
             except RuntimeError:
                 entry.pending = None
+                entry.pending_until = None
                 return False
             return True
 
@@ -92,6 +97,19 @@ class DeviceConnections:
         except asyncio.QueueFull:
             asyncio.create_task(entry.socket.close(code=1013))
 
+    def expire_pending(self, entry: Connection) -> bool:
+        """Retire this connection after an unanswered cycle; never reuse or resend its command."""
+        with self.lock:
+            if (
+                self.lines.get(entry.device_id) is entry
+                and entry.pending is not None
+                and entry.pending_until is not None
+                and utcnow() > entry.pending_until
+            ):
+                entry.alive = False  # reject new work before the asynchronous close
+                return True
+            return False
+
     def touch(self, entry: Connection) -> None:
         with self.lock:
             entry.last_seen = time.monotonic()
@@ -100,6 +118,7 @@ class DeviceConnections:
         with self.lock:
             if entry.pending == request_id:
                 entry.pending = None
+                entry.pending_until = None
 
     async def close(self) -> None:
         with self.lock:

@@ -50,6 +50,16 @@ async def writer(entry: Connection) -> None:
         await fail(entry.socket, "Connection failed", 1011)
 
 
+async def watch_pending(entry: Connection, registry: DeviceConnections) -> None:
+    while True:
+        await asyncio.sleep(1)
+        if registry.expire_pending(entry):
+            # Reconnect creates a new connection_id and discards old queued work on the ESP32.
+            with suppress(RuntimeError, WebSocketDisconnect, OSError):
+                await entry.socket.close(code=4002)
+            return
+
+
 @router.websocket("/devices/ws")
 async def controller(line: WebSocket) -> None:
     await line.accept()
@@ -88,11 +98,13 @@ async def controller(line: WebSocket) -> None:
     entry = Connection(device_id, key, version, line, asyncio.get_running_loop())
     previous = registry.attach(entry)
     task = None
+    watchdog = None
     try:
         if previous:
             await previous.socket.close(code=4001)
         await line.send_json({"type": "success_init", "connection_id": entry.id})
         task = asyncio.create_task(writer(entry))
+        watchdog = asyncio.create_task(watch_pending(entry, registry))
         try:
             while True:
                 body = await read(line, HEARTBEAT_TIMEOUT)
@@ -137,6 +149,10 @@ async def controller(line: WebSocket) -> None:
         pending = registry.detach(entry)
         # Finish the saved request even if the ASGI scope is cancelled during disconnection.
         with CancelScope(shield=True):
+            if watchdog:
+                watchdog.cancel()
+                with suppress(asyncio.CancelledError):
+                    await watchdog
             if task:
                 task.cancel()
                 with suppress(asyncio.CancelledError):

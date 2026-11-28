@@ -14,7 +14,6 @@ security hole, not a feature (SEC07, AT12).
 """
 
 import uuid
-from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +22,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.access import device_link
 from app.access.models import AccessDevice, UnlockReason, UnlockRequest, UnlockStatus
 from app.access.schemas import AccessOut, EntranceAccessOut, Relation, UnlockOut
+from app.access.timing import ANSWER_GRACE, COMMAND_LIFETIME
 from app.auth.models import User
 from app.buildings import access
 from app.buildings.models import (
@@ -42,11 +42,6 @@ from app.errors import ApiError, ErrorCode
 from app.rate_limit import limiter, limiter_enabled
 from app.realtime import hub
 
-# The controller must refuse a command older than this (the clock on it is set by NTP).
-COMMAND_LIFETIME = timedelta(seconds=10)
-# Feedback follows the full 3 s open + 10 s hold + 3 s close cycle.
-# Keep the start deadline short, but allow completion and network delivery after it.
-ANSWER_GRACE = timedelta(seconds=20)
 # Presses per person per minute. Enough for a real door, too few to hammer the controller.
 UNLOCKS_PER_MINUTE = 10
 

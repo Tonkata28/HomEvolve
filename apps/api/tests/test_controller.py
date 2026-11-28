@@ -58,3 +58,27 @@ def test_cash_check_by_the_controller_is_seen_by_everyone_and_never_changes(clie
     with pytest.raises(Exception, match="append-only"):
         db.execute(text("DELETE FROM cash_checks"))
     db.rollback()
+
+
+@pytest.mark.parametrize(
+    ("instant", "local_day"),
+    [
+        ("2026-11-28T22:30:00+00:00", "2026-11-29"),
+        ("2026-06-30T21:30:00+00:00", "2026-07-01"),
+        ("2026-12-31T22:30:00+00:00", "2027-01-01"),
+        ("2026-11-28T21:30:00+00:00", "2026-11-28"),
+    ],
+)
+def test_cash_check_uses_sofia_day_instead_of_server_timezone(client, b, monkeypatch, instant, local_day):  # noqa: F811
+    from app.cash import checks
+
+    _make_controller(client, b)
+    monkeypatch.setattr(checks, "utcnow", lambda: datetime.fromisoformat(instant).replace(tzinfo=None))
+    url = f"/api/condominiums/{b['condo']}/cash-checks"
+    body = {"checkedOn": local_day, "countedCents": 0, "result": "OK"}
+    response = client.post(url, headers=b["controller"], json=body)
+    assert response.status_code == 201
+    assert response.json()["checkedOn"] == local_day
+    tomorrow = date.fromisoformat(local_day) + timedelta(days=1)
+    response = client.post(url, headers=b["controller"], json={**body, "checkedOn": tomorrow.isoformat()})
+    assert response.status_code == 400

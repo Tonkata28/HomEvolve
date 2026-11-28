@@ -22,7 +22,7 @@ import {
 /** The controller confirms after both calibrated movements have completed. */
 const RESULT_MS = 2000;
 
-type Phase = 'idle' | 'sending' | 'done' | 'failed';
+type Phase = 'idle' | 'sending' | 'done' | 'failed' | 'unknown';
 
 /**
  * "Моят вход" (Figma 540:693), opened with the lock button on the building's start screen.
@@ -43,11 +43,13 @@ export function UnlockScreen() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [waitExpired, setWaitExpired] = useState(false);
 
   const entrances = access.data?.entrances ?? [];
   const entrance = entrances.find((e) => e.entranceId === chosen) ?? entrances[0];
 
   const press = useMutation({
+    onMutate: () => setWaitExpired(false),
     mutationFn: (entranceId: string) => unlock(entranceId, crypto.randomUUID()),
     onSuccess: (request) => {
       queryClient.setQueryData(unlockKey(request.id), request);
@@ -58,10 +60,21 @@ export function UnlockScreen() {
     queryKey: unlockKey(requestId ?? ''),
     queryFn: () => fetchUnlock(requestId ?? ''),
     enabled: requestId !== null,
+    retry: false, // surface connection errors immediately; polling resumes the same GET only
     refetchInterval: (query) => (query.state.data?.status === 'SENT' ? 1000 : false),
   });
 
-  const phase = phaseOf(press.isPending, press.isError, requestId ? request.data : undefined);
+  const waiting = press.isPending || (requestId !== null && request.data?.status === 'SENT');
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setWaitExpired(true), 35_000);
+    return () => window.clearTimeout(timer);
+  }, [waiting, requestId]);
+  const connectionLost = request.isError || access.isError;
+  const uncertain = waiting && (waitExpired || connectionLost);
+  const phase: Phase = uncertain
+    ? 'unknown'
+    : phaseOf(press.isPending, press.isError, requestId ? request.data : undefined);
 
   // Briefly show confirmation after the complete open/return cycle.
   useEffect(() => {
@@ -74,6 +87,7 @@ export function UnlockScreen() {
     setChosen(entranceId);
     setRequestId(null);
     press.reset();
+    setWaitExpired(false);
   }
 
   return (
@@ -174,22 +188,43 @@ export function UnlockScreen() {
                 entrance.deviceName === null ||
                 !entrance.online ||
                 phase === 'sending' ||
-                phase === 'done'
+                phase === 'done' ||
+                phase === 'unknown'
               }
               onPress={() => press.mutate(entrance.entranceId)}
             />
 
             <div aria-live="polite" className="text-center">
-              <p className="type-title-2 text-text">{titleOf(phase)}</p>
+              <p className="type-title-2 text-text">
+                {phase === 'unknown' && connectionLost
+                  ? t.access.connectionLostTitle
+                  : titleOf(phase)}
+              </p>
               <p className="type-body mt-2 text-text-muted">
-                {entrance.deviceName === null
-                  ? t.access.reasons.NO_DEVICE
-                  : !entrance.online && phase === 'idle'
-                    ? t.access.reasons.DEVICE_OFFLINE
-                    : textOf(phase, request.data, press.isError ? errorMessage(press.error) : null)}
+                {phase === 'unknown'
+                  ? t.access.unknownText
+                  : entrance.deviceName === null
+                    ? t.access.reasons.NO_DEVICE
+                    : !entrance.online && phase === 'idle'
+                      ? t.access.reasons.DEVICE_OFFLINE
+                      : textOf(
+                          phase,
+                          request.data,
+                          press.isError ? errorMessage(press.error) : null,
+                        )}
               </p>
             </div>
 
+            {phase === 'unknown' && requestId && (
+              <button
+                type="button"
+                className="type-link mt-4 text-action"
+                disabled={request.isFetching}
+                onClick={() => void request.refetch()}
+              >
+                {t.access.checkStatus}
+              </button>
+            )}
             <div className="flex-1" />
             <RelationCard entrance={entrance} />
           </>
@@ -228,12 +263,14 @@ function titleOf(phase: Phase): string {
     sending: t.access.sendingTitle,
     done: t.access.doneTitle,
     failed: t.access.failedTitle,
+    unknown: t.access.unknownTitle,
   }[phase];
 }
 
 function textOf(phase: Phase, request: UnlockRequest | undefined, error: string | null): string {
   if (phase === 'idle') return t.access.idleText;
   if (phase === 'sending') return t.access.sendingText;
+  if (phase === 'unknown') return t.access.unknownText;
   if (phase === 'done') return t.access.doneText;
   if (error) return error;
   return request?.reason ? t.access.reasons[request.reason] : t.errors.unknown;
@@ -251,7 +288,13 @@ function UnlockButton({
 }) {
   const { holding, handlers } = useHoldToUnlock(disabled, onPress);
   const label =
-    phase === 'sending' ? t.access.sending : phase === 'done' ? t.access.unlocked : t.access.button;
+    phase === 'unknown'
+      ? t.access.unknown
+      : phase === 'sending'
+        ? t.access.sending
+        : phase === 'done'
+          ? t.access.unlocked
+          : t.access.button;
   return (
     <div className="relative mx-auto my-7 flex size-[272px] items-center justify-center">
       <span

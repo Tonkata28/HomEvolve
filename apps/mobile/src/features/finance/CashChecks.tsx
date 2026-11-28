@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardCheck, Plus } from 'lucide-react';
 import { FormEvent, useState } from 'react';
+import { businessDate } from '../../lib/business-date';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
@@ -93,7 +94,7 @@ function CheckSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [day, setDay] = useState(new Date().toISOString().slice(0, 10));
+  const [day, setDay] = useState(() => businessDate());
   const [counted, setCounted] = useState('');
   const [result, setResult] = useState<'OK' | 'VIOLATION'>('OK');
   const [findings, setFindings] = useState('');
