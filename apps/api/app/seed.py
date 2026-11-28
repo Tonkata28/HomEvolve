@@ -377,7 +377,8 @@ def seed_community(db: DbSession) -> bool:
         condominium_id=izgrev.id,
         building_id=building,
         kind=MeetingKind.GENERAL,
-        starts_at=utcnow() - timedelta(days=31),
+        # An evening, as real meetings are; utcnow() alone would give the hour the seed ran.
+        starts_at=(utcnow() - timedelta(days=31)).replace(hour=16, minute=30, second=0, microsecond=0),
         place="Фоайе, вход А",
         format=MeetingFormat.IN_PERSON,
         chair=maria.full_name,
@@ -591,6 +592,9 @@ def main() -> None:
         from app.seed_life import seed_life  # imports seed.py itself, so it is loaded here
 
         life = seed_life(db)
+        from app.seed_law import seed_law
+
+        law = seed_law(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
@@ -604,6 +608,8 @@ def main() -> None:
         print("Demo documents and offers created.")
     if life:
         print("Demo residents, chats, polls, signals and meetings created.")
+    if law:
+        print("Demo data by ЗУЕС added: " + ", ".join(law) + ".")
 
 
 if __name__ == "__main__":
