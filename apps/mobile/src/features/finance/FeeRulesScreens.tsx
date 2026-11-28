@@ -14,6 +14,7 @@ import { buildingKey, fetchRegister } from '../building/building-api';
 import {
   BASES,
   CATEGORIES,
+  changeBasis,
   currentMonth,
   euro,
   FeeBasis,
@@ -24,6 +25,7 @@ import {
   monthName,
   parseEuro,
   saveRule,
+  SplitBasis,
   stopRule,
 } from './finance-api';
 import { ConfirmDialog } from '../community/ui';
@@ -52,6 +54,9 @@ export function FeeRulesScreen() {
       description={t.finance.rulesHint}
     >
       {rules.isError && <FormMessage kind="error">{errorMessage(rules.error)}</FormMessage>}
+      {rules.data && rules.data.length > 0 && (
+        <GeneralRuleCard rules={rules.data} to={`${base}/general?condominium=${condominiumId}`} />
+      )}
       {rules.data && rules.data.length > 0 && (
         <Group title={t.finance.category}>
           {rules.data.map((rule) => (
@@ -175,6 +180,7 @@ function RuleForm({
   const customTotal = unitCents.reduce((sum, u) => sum + u.amountCents, 0);
   const custom = basis === 'CUSTOM';
   const cents = custom ? customTotal : parseEuro(amount);
+  const decisionValid = decision.trim().length >= 3;
   const day = Number(dueDay);
   const dayValid = Number.isInteger(day) && day >= 1 && day <= 28;
 
@@ -186,7 +192,7 @@ function RuleForm({
         amountCents: cents!,
         dueDay: day,
         starts,
-        decision: decision.trim() || null,
+        decision: decision.trim(),
         unitAmounts: custom ? unitCents.filter((u) => u.amountCents > 0) : undefined,
       }),
     onSuccess: onSaved,
@@ -197,7 +203,7 @@ function RuleForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    if (cents && cents > 0 && dayValid) save.mutate();
+    if (cents && cents > 0 && dayValid && decisionValid) save.mutate();
   }
 
   const error = save.error ?? stop.error;
@@ -288,6 +294,7 @@ function RuleForm({
           value={decision}
           maxLength={200}
           onChange={(event) => setDecision(event.target.value)}
+          error={checked && !decisionValid ? t.finance.decisionRequired : undefined}
         />
         <p className="type-caption -mt-3 text-text-muted">{t.finance.decisionHint}</p>
         <TextField
@@ -411,4 +418,215 @@ function fieldMessage(error: unknown): string {
     return Object.values(error.fields)[0]!;
   }
   return errorMessage(error);
+}
+
+/** The rules that apply from the first month not charged yet: the newest version of each category. */
+function currentRules(rules: FeeRule[]): FeeRule[] {
+  const newest = new Map<FeeCategory, FeeRule>();
+  for (const rule of [...rules].sort((a, b) => a.starts.localeCompare(b.starts))) {
+    newest.set(rule.category, rule);
+  }
+  return [...newest.values()];
+}
+
+/** Which categories can follow the general rule, and why the others cannot. */
+function lockedReason(rule: FeeRule): string | null {
+  if (rule.category === 'REPAIR_FUND') return t.finance.general.repairFundLocked;
+  if (rule.basis === 'CUSTOM') return t.finance.general.customLocked;
+  return null;
+}
+
+/** „Общо правило“: the split most categories use, and the way to change many at once. */
+function GeneralRuleCard({ rules, to }: { rules: FeeRule[]; to: string }) {
+  const eligible = currentRules(rules).filter((r) => !lockedReason(r));
+  if (eligible.length === 0) return null;
+  const counts = new Map<FeeBasis, number>();
+  for (const r of eligible) counts.set(r.basis, (counts.get(r.basis) ?? 0) + 1);
+  const [common, howMany] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]!;
+  return (
+    <section className="mb-5 rounded-xl bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="type-body-strong text-text">{t.finance.general.title}</h2>
+        <Link to={to} className="type-caption-strong text-action">
+          {t.finance.general.change}
+        </Link>
+      </div>
+      <p className="type-title-3 mt-1 text-action">{t.finance.bases[common]}</p>
+      <p className="type-caption mt-1 text-text-muted">
+        {t.finance.general.summary(howMany, eligible.length)}
+      </p>
+    </section>
+  );
+}
+
+/** Changing the split of many categories at once: choose, preview, apply (ЗУЕС чл. 51, ал. 9). */
+export function GeneralRuleScreen() {
+  const { buildingId = '' } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const condominiumId = params.get('condominium') ?? '';
+  const rules = useQuery({
+    queryKey: rulesKey(condominiumId),
+    queryFn: () => fetchRules(condominiumId),
+  });
+  const current = rules.data ? currentRules(rules.data) : [];
+  const [basis, setBasis] = useState<SplitBasis>('PER_PERSON');
+  const [picked, setPicked] = useState<Set<FeeCategory> | null>(null);
+  const [decision, setDecision] = useState('');
+  const [checked, setChecked] = useState(false);
+  const eligible = current.filter((r) => !lockedReason(r)).map((r) => r.category);
+  const chosen = picked ?? new Set(eligible);
+  const decisionValid = decision.trim().length >= 3;
+  const back = () =>
+    navigate(`/buildings/${buildingId}/finance/rules?condominium=${condominiumId}`);
+  const body = (apply: boolean) => ({
+    basis,
+    categories: eligible.filter((c) => chosen.has(c)),
+    decision: decision.trim(),
+    apply,
+  });
+  const preview = useMutation({ mutationFn: () => changeBasis(condominiumId, body(false)) });
+  const apply = useMutation({
+    mutationFn: () => changeBasis(condominiumId, body(true)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: financeKey(buildingId) });
+      void queryClient.invalidateQueries({ queryKey: rulesKey(condominiumId) });
+      back();
+    },
+  });
+  const toggle = (category: FeeCategory) => {
+    const next = new Set(chosen);
+    if (next.has(category)) next.delete(category);
+    else next.add(category);
+    setPicked(next);
+    preview.reset();
+  };
+  const ready = decisionValid && chosen.size > 0;
+
+  return (
+    <AppLayout
+      leading={<BackButton onClick={back} />}
+      title={t.finance.general.title}
+      description={t.finance.general.hint}
+    >
+      <div className="flex flex-1 flex-col gap-5">
+        <fieldset>
+          <legend className="type-label mb-2 text-text">{t.finance.basis}</legend>
+          <div className="flex flex-col gap-2">
+            {BASES.filter((b): b is SplitBasis => b !== 'CUSTOM').map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={basis === value}
+                onClick={() => {
+                  setBasis(value);
+                  preview.reset();
+                }}
+                className={`rounded-md px-4 py-3 text-left outline-1 -outline-offset-1 ${basis === value ? 'bg-action-soft outline-action' : 'bg-surface outline-border'}`}
+              >
+                <span className="type-body-strong block text-text">{t.finance.bases[value]}</span>
+                {basis === value && (
+                  <span className="type-caption mt-1 block text-text-muted">
+                    {t.finance.basisHelp[value]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="type-label mb-2 text-text">{t.finance.general.which}</legend>
+          <ul className="flex flex-col divide-y divide-border rounded-xl bg-surface px-4">
+            {current.map((rule) => {
+              const locked = lockedReason(rule);
+              return (
+                <li key={rule.category}>
+                  <label className="flex items-center gap-3 py-3">
+                    <input
+                      type="checkbox"
+                      disabled={Boolean(locked)}
+                      checked={!locked && chosen.has(rule.category)}
+                      onChange={() => toggle(rule.category)}
+                      className="size-5 accent-(--color-action)"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="type-body-strong block text-text">
+                        {t.finance.categories[rule.category]}
+                      </span>
+                      <span className="type-caption block text-text-muted">
+                        {locked ?? describe(rule)}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </fieldset>
+
+        <TextField
+          label={t.finance.decision}
+          placeholder={t.finance.decisionPlaceholder}
+          value={decision}
+          maxLength={200}
+          onChange={(event) => setDecision(event.target.value)}
+          error={checked && !decisionValid ? t.finance.decisionRequired : undefined}
+        />
+
+        {preview.data && (
+          <section className="flex flex-col gap-3">
+            <h2 className="type-body-strong text-text">{t.finance.general.previewTitle}</h2>
+            {preview.data.changes.map((change) => (
+              <details key={change.category} className="rounded-xl bg-surface p-4">
+                <summary className="cursor-pointer">
+                  <span className="type-body-strong text-text">
+                    {t.finance.categories[change.category]}
+                  </span>
+                  <span className="type-caption block text-text-muted">
+                    {t.finance.general.previewLine(
+                      euro(change.oldAmountCents),
+                      t.finance.bases[change.oldBasis],
+                      euro(change.newAmountCents),
+                      `${monthName(change.starts)} ${change.starts.slice(0, 4)}`,
+                    )}
+                  </span>
+                </summary>
+                <ul className="mt-2 flex flex-col">
+                  {change.units.map((u) => (
+                    <li key={u.unit} className="type-caption flex justify-between py-1 text-text">
+                      <span>{u.unit}</span>
+                      <span>{euro(u.amountCents)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </section>
+        )}
+        {(preview.error ?? apply.error) ? (
+          <FormMessage kind="error">{fieldMessage(preview.error ?? apply.error)}</FormMessage>
+        ) : null}
+
+        <div className="mt-auto flex flex-col gap-3">
+          {preview.data ? (
+            <Button loading={apply.isPending} onClick={() => apply.mutate()}>
+              {t.finance.general.apply(preview.data.changes.length)}
+            </Button>
+          ) : (
+            <Button
+              loading={preview.isPending}
+              onClick={() => {
+                setChecked(true);
+                if (ready) preview.mutate();
+              }}
+            >
+              {t.finance.general.previewButton}
+            </Button>
+          )}
+        </div>
+      </div>
+    </AppLayout>
+  );
 }

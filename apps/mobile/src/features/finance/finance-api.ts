@@ -221,3 +221,26 @@ export function euroShort(cents: number): string {
 export function percent(part: number, whole: number): number {
   return whole ? Math.round((part / whole) * 100) : 0;
 }
+
+// ── „Общо правило“: one way of splitting for many categories (ЗУЕС чл. 51, ал. 9) ──
+
+export type SplitBasis = Exclude<FeeBasis, 'CUSTOM'>;
+
+export interface BasisChange {
+  category: FeeCategory;
+  oldBasis: FeeBasis;
+  oldAmountCents: number;
+  newAmountCents: number;
+  starts: string;
+  units: { unit: string; amountCents: number }[];
+}
+
+export const changeBasis = (
+  condominiumId: string,
+  body: { basis: SplitBasis; categories: FeeCategory[]; decision: string; apply: boolean },
+) =>
+  api<{ changes: BasisChange[]; applied: boolean }>(
+    'POST',
+    `/condominiums/${condominiumId}/fee-rules/basis`,
+    body,
+  );

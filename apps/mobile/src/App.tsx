@@ -39,7 +39,11 @@ import {
   ReceiptScreen,
 } from './features/finance/CashScreens';
 import { ControllerScreen, ExpenseScreen } from './features/finance/ExpenseScreens';
-import { FeeRuleEditScreen, FeeRulesScreen } from './features/finance/FeeRulesScreens';
+import {
+  FeeRuleEditScreen,
+  FeeRulesScreen,
+  GeneralRuleScreen,
+} from './features/finance/FeeRulesScreens';
 import { HistoryScreen, ReportsScreen, UnpaidScreen } from './features/finance/FinanceSubScreens';
 import { FinanceScreen } from './features/finance/FinanceScreen';
 import { PaymentReturnScreen, PayScreen } from './features/finance/PaymentScreens';
@@ -451,6 +455,14 @@ export function App() {
         element={
           <SignedInOnly>
             <FeeRulesScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/finance/rules/general"
+        element={
+          <SignedInOnly>
+            <GeneralRuleScreen />
           </SignedInOnly>
         }
       />

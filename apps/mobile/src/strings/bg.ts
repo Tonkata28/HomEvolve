@@ -985,7 +985,22 @@ export const bg = {
       CUSTOM: 'Сумата за всеки обект, както я е решило общото събрание.',
     },
     animalsCounted: 'Животните се броят като един човек (чл. 51, ал. 7).',
-    decision: 'Решение на общото събрание (по желание)',
+    decision: 'Решение на общото събрание',
+    decisionRequired: 'Посочи решението на общото събрание',
+    general: {
+      title: 'Общо правило',
+      change: 'Промени',
+      summary: (n: number, total: number) => `Важи за ${n} от ${total} категории`,
+      hint: 'Общото събрание решава един начин на разпределяне за разходите за управление и поддръжка (ЗУЕС чл. 51, ал. 9). Тук го прилагаш наведнъж за избраните категории.',
+      which: 'За кои категории',
+      repairFundLocked: 'Винаги по идеални части (ЗУЕС чл. 50)',
+      customLocked: 'Сумите са зададени ръчно; сменят се поотделно',
+      previewButton: 'Виж какво ще се промени',
+      previewTitle: 'Какво ще се промени',
+      previewLine: (oldAmount: string, oldBasis: string, newAmount: string, from: string) =>
+        `${oldAmount} (${oldBasis.toLocaleLowerCase('bg-BG')}) → ${newAmount} общо, от ${from}`,
+      apply: (n: number) => `Приложи за ${n} ${n === 1 ? 'категория' : 'категории'}`,
+    },
     decisionPlaceholder: 'Напр. Протокол от 12.03.2026, т. 3',
     decisionHint:
       'Начинът на разпределяне го решава общото събрание. Домоуправителят само го въвежда.',
