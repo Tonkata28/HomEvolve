@@ -148,7 +148,13 @@ def test_a_fee_split_by_people_counts_animals_only_for_the_five_costs(client, db
     from app.finance.charges import this_month
 
     client.post(_url(b, "animals"), json={"kind": "DOG"}, headers=b["georgi"])
-    body = {"basis": "PER_PERSON", "amountCents": 90000, "dueDay": 10, "starts": this_month().isoformat()}
+    body = {
+        "basis": "PER_PERSON",
+        "amountCents": 90000,
+        "dueDay": 10,
+        "starts": this_month().isoformat(),
+        "decision": "ОС 12.03.2026",
+    }
     # ап. 2: three people (and a dog); ап. 5: nobody, so it pays as one person.
     light = client.post(
         _rule_url(db, b),
@@ -175,6 +181,7 @@ def test_a_custom_plan_sets_each_units_amount(client, db, b):  # noqa: F811
         "amountCents": 1,
         "dueDay": 10,
         "starts": this_month().isoformat(),
+        "decision": "ОС 12.03.2026",
         "unitAmounts": [{"unitId": b["a2"], "amountCents": 2500}, {"unitId": b["a4"], "amountCents": 1000}],
     }
     rule = client.post(_rule_url(db, b), json=body, headers=b["maria"]).json()

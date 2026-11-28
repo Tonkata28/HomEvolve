@@ -65,6 +65,7 @@ def b(client, db):
             "basis": "PER_UNIT",
             "amountCents": cents,
             "starts": this_month().isoformat(),
+            "decision": "ОС 12.03.2026",
         }
         assert (
             client.post(

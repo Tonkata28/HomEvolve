@@ -2,8 +2,9 @@
 
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.auth.schemas import CamelModel
@@ -12,13 +13,24 @@ from app.finance.models import FeeBasis, FeeCategory, PaymentStatus
 MAX_AMOUNT_CENTS = 10_000_000  # 100 000 €: far above any monthly fee, stops typing mistakes
 
 
+def _decision(value: object) -> str:
+    text = " ".join(str(value or "").split())
+    if len(text) < 3:
+        raise PydanticCustomError("invalid", "Посочи решението на общото събрание")
+    if len(text) > 200:
+        raise PydanticCustomError("invalid", "До 200 знака")
+    return text
+
+
 class FeeRuleIn(CamelModel):
     category: FeeCategory
     basis: FeeBasis
     amount_cents: int = Field(gt=0, le=MAX_AMOUNT_CENTS)
     due_day: int = Field(default=10, ge=1, le=28)  # 28: every month has that day
     starts: date
-    decision: str | None = Field(default=None, max_length=200)  # the general meeting's decision
+    # Required: how fees are split and how much they are is decided by the general meeting
+    # (ЗУЕС чл. 11, ал. 1, т. 5 и чл. 17, ал. 2, т. 8); the manager only enters that decision.
+    decision: Annotated[str, BeforeValidator(_decision)]
     unit_amounts: list["UnitAmountIn"] | None = None  # for CUSTOM: every unit's monthly amount
 
     @field_validator("starts")

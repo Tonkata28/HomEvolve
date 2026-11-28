@@ -56,7 +56,14 @@ def building(db):
 
 def add_rule(client, b, category="CLEANING", cents=500, basis="PER_UNIT", starts=None):
     starts = (starts or this_month()).isoformat()
-    body = {"category": category, "basis": basis, "amountCents": cents, "dueDay": 10, "starts": starts}
+    body = {
+        "category": category,
+        "basis": basis,
+        "amountCents": cents,
+        "dueDay": 10,
+        "starts": starts,
+        "decision": "ОС 12.03.2026",
+    }
     return client.post(f"/api/condominiums/{b['condo'].id}/fee-rules", headers=b["manager"], json=body)
 
 
@@ -104,6 +111,7 @@ def test_only_the_manager_sets_fees_and_changes_wait_for_next_month(client, buil
         "basis": "PER_UNIT",
         "amountCents": 700,
         "starts": this_month().isoformat(),
+        "decision": "ОС 12.03.2026",
     }
     assert client.post(rules, headers=building["owner"], json=body).status_code == 404
     # This month is already charged: the new price may start only next month.
@@ -253,3 +261,20 @@ def test_disputed_condominium_is_frozen(client, db, building):
     db.commit()
     assert add_rule(client, building).status_code == 409
     assert db.scalar(select(func.count()).select_from(Payment)) == 0
+
+
+def test_a_fee_rule_needs_the_general_meetings_decision(client, building):
+    """ЗУЕС чл. 11, ал. 1, т. 5 и чл. 17, ал. 2, т. 8: the manager only enters what the meeting decided."""
+    body = {
+        "category": "CLEANING",
+        "basis": "PER_UNIT",
+        "amountCents": 500,
+        "starts": this_month().isoformat(),
+    }
+    url = f"/api/condominiums/{building['condo'].id}/fee-rules"
+    assert client.post(url, headers=building["manager"], json=body).status_code == 400
+    assert client.post(url, headers=building["manager"], json={**body, "decision": "  "}).status_code == 400
+    saved = client.post(
+        url, headers=building["manager"], json={**body, "decision": "Протокол от 12.03.2026, т. 3"}
+    )
+    assert saved.status_code == 201 and saved.json()["decision"] == "Протокол от 12.03.2026, т. 3"

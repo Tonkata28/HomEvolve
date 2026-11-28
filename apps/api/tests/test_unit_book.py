@@ -49,6 +49,7 @@ def test_a_rule_by_ideal_parts_needs_them_for_every_unit(client, db, b):  # noqa
         "amountCents": 60000,
         "dueDay": 10,
         "starts": this_month().isoformat(),
+        "decision": "ОС 12.03.2026",
     }
     url = f"/api/condominiums/{condominium_id}/fee-rules"
     refused = client.post(url, json=body, headers=b["maria"])

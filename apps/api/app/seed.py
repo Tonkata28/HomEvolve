@@ -185,6 +185,7 @@ def seed_finance(db: DbSession) -> bool:
                     amount_cents=cents,
                     due_day=10,
                     starts=last_month,
+                    decision="Решение на ОС от 15.09.2026, т. 2",
                 )
             )
         db.flush()

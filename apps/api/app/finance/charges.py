@@ -263,7 +263,7 @@ def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRul
         due_day=data.due_day,
         starts=starts,
         created_by_id=user.id,
-        decision=(data.decision or "").strip() or None,
+        decision=data.decision,
     )
     if data.basis == FeeBasis.CUSTOM:
         rule.amount_cents = sum(amounts.values())  # the total, for the overview
