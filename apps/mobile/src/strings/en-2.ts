@@ -177,7 +177,7 @@ export const en2 = {
       },
       {
         q: 'How do I unlock the entrance from the app?',
-        a: "With the padlock button on the home screen. It works only for approved residents of the entrance and for the manager. The command is valid for 10 seconds and runs only once.",
+        a: 'With the padlock button on the home screen. It works only for approved residents of the entrance and for the manager. The command is valid for 10 seconds and runs only once.',
       },
     ],
   },
@@ -205,7 +205,8 @@ export const en2 = {
     bankAccount: 'Bank account',
     iban: (last4: string) => `•••• ${last4}`,
     inviteCode: 'Invitation code',
-    codeValue: (entrance: string | null, code: string) => (entrance ? `Entrance ${entrance} · ${code}` : code),
+    codeValue: (entrance: string | null, code: string) =>
+      entrance ? `Entrance ${entrance} · ${code}` : code,
     codeCopied: 'The join link was copied.',
     requestsTitle: 'Requests to join',
     noRequests: 'No pending requests.',
@@ -281,7 +282,8 @@ export const en2 = {
     bookTitle: 'House book',
     upload: 'Upload the house book',
     uploadHint: 'PDF or photo, up to 10 MB',
-    photoTips: 'For a photo: in good light, from above, the whole page in the frame, no shadows or glare.',
+    photoTips:
+      'For a photo: in good light, from above, the whole page in the frame, no shadows or glare.',
     bookExplain:
       "We fill in the units and owners from it. You'll check them in the next step. The file is read on the phone and sent nowhere.",
     reading: (percent: number) => `Reading… ${percent}%`,
@@ -290,7 +292,8 @@ export const en2 = {
     removeFile: 'Remove the file',
     fileTooBig: 'The file is over 10 MB. Take a smaller photo or split the PDF.',
     fileFailed: "We couldn't read the file. Try a clearer photo or a PDF.",
-    nothingRecognized: "We didn't find apartments in the file. Check that the photo is clear, or fill in by hand.",
+    nothingRecognized:
+      "We didn't find apartments in the file. Check that the photo is clear, or fill in by hand.",
     manual: 'No file — fill in by hand',
     uploadFirst: 'Upload a file or choose “fill in by hand”',
     reviewBookTitle: 'Check the house book',
@@ -340,11 +343,14 @@ export const en2 = {
     awaitingManager: 'Waiting for a manager',
     ready: 'Ready',
     inviteManager: 'Invite a manager',
-    inviteCopied: 'The link for the manager was copied. Send it personally; it is valid for 7 days, once.',
+    inviteCopied:
+      'The link for the manager was copied. Send it personally; it is valid for 7 days, once.',
     doneHint:
       "You can post the residents' code in the entrance's group; the manager approves every request. The manager invitation is a personal link that works once.",
     shareCode: (entrance: string | null) =>
-      entrance ? `Share the code with the residents of entrance ${entrance}` : 'Share the code with the residents',
+      entrance
+        ? `Share the code with the residents of entrance ${entrance}`
+        : 'Share the code with the residents',
     codeCopied: 'The join link was copied.',
     shareText: (building: string, link: string) => `Join ${building} on HomEvolve: ${link}`,
     toBuilding: 'Go to the building',

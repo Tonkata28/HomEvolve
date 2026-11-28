@@ -368,6 +368,7 @@ class RegisterUnitOut(CamelModel):
     confirmed_owners: int
     needs_check: bool  # nobody owns it in the house book
     ideal_parts: float | None = None
+    condominium_id: uuid.UUID | None = None
 
 
 class RegisterOut(CamelModel):

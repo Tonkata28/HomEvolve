@@ -71,6 +71,7 @@ export interface RegisterUnit {
   confirmedOwners: number;
   needsCheck: boolean;
   idealParts: number | null;
+  condominiumId: string | null;
 }
 
 export const buildingKey = (buildingId: string) => ['building', buildingId] as const;

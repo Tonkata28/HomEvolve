@@ -16,7 +16,8 @@ export const en3 = {
     today: (date: string) => `Today, ${date}`,
     noCharges: 'No charges yet',
     chartTitle: 'Monthly fees',
-    chartPeriod: (from: string, to: string, year: string, unit: string) => `${from} – ${to} ${year} · ${unit}`,
+    chartPeriod: (from: string, to: string, year: string, unit: string) =>
+      `${from} – ${to} ${year} · ${unit}`,
     chartChange: (pct: number, month: string) => `${pct}% vs ${month}`,
     breakdown: 'See breakdown',
     noChargesHint: 'When the manager sets the fees, they will appear here.',
@@ -53,7 +54,8 @@ export const en3 = {
     failedTitle: "The payment didn't go through",
     failedText: 'Nothing was charged. Try again or with another card.',
     checking: 'Checking the payment…',
-    stillProcessing: 'The payment is still being processed. It will appear in “Finance” once the bank confirms it.',
+    stillProcessing:
+      'The payment is still being processed. It will appear in “Finance” once the bank confirms it.',
     toFinance: 'Go to finance',
     financeOf: (month: string) => `Finance · ${month}`,
     fundsAndHistory: 'Funds and history',
@@ -84,7 +86,8 @@ export const en3 = {
     byCategory: 'Collected by item',
     downloadCsv: 'Download CSV (by apartment)',
     month: 'Month',
-    rulesHint: 'Amounts are charged on the 1st of every month. A change applies from the first month not yet charged.',
+    rulesHint:
+      'Amounts are charged on the 1st of every month. A change applies from the first month not yet charged.',
     addRule: 'Add item',
     perUnit: (amount: string) => `${amount} per apartment`,
     splitTotal: (amount: string) => `${amount} in total, split equally`,
@@ -99,7 +102,27 @@ export const en3 = {
       PER_UNIT: 'Per apartment',
       SPLIT_EQUALLY: 'Total, equally',
       BY_IDEAL_PARTS: 'By ideal parts',
+      PER_PERSON: 'By residents',
+      CUSTOM: 'Set per unit',
     },
+    basisHelp: {
+      PER_UNIT: 'Every unit pays the amount.',
+      SPLIT_EQUALLY:
+        'The amount is a total, split equally between the units (Condominium Act, art. 51(9)(3)).',
+      PER_PERSON:
+        "The amount is a total, split by the residents in the dossiers (art. 51(1)). Children under 6 don't pay; an empty unit pays for one; business use or short-term rent pays 3 to 5 times.",
+      BY_IDEAL_PARTS: 'The amount is a total, split by ideal parts (art. 51(9)(2)).',
+      CUSTOM: 'The amount for each unit, as the general meeting decided.',
+    },
+    animalsCounted: 'Animals count as one person (art. 51(7)).',
+    decision: "General meeting's decision (optional)",
+    decisionPlaceholder: 'E.g. Minutes of 12.03.2026, item 3',
+    decisionHint: 'The general meeting decides how fees are split. The manager only enters it.',
+    unitAmountsTitle: 'Amount for each unit',
+    unitAmountsTotal: (amount: string) => `Total: ${amount}`,
+    unitLabel: (number: string, entrance: string) => `Apt ${number} · Entrance ${entrance}`,
+    perPerson: (amount: string) => `${amount} in total, by residents`,
+    custom: (amount: string) => `${amount} in total, set per unit`,
     byIdealParts: (amount: string) => `${amount} in total, by ideal parts`,
     amount: 'Amount in euro',
     amountPlaceholder: 'E.g. 5.00',
@@ -109,7 +132,8 @@ export const en3 = {
     startsLabel: 'Applies from',
     save: 'Save',
     stop: 'Stop the item',
-    stopConfirm: 'The item stops from the first month not yet charged. What was charged stays. Continue?',
+    stopConfirm:
+      'The item stops from the first month not yet charged. What was charged stays. Continue?',
   },
 
   cash: {
@@ -156,7 +180,14 @@ export const en3 = {
     withoutProfile: 'no account',
     payerUnknown: 'not entered',
     share: 'Share the receipt',
-    shareText: (number: string, unit: string, amount: string, covers: string, by: string, date: string) =>
+    shareText: (
+      number: string,
+      unit: string,
+      amount: string,
+      covers: string,
+      by: string,
+      date: string,
+    ) =>
       `Receipt ${number} · HomEvolve\n${unit}\nFor: ${covers}\nAmount: ${amount} in cash\nReceived by: ${by}, ${date}\nThe receipt proves money was handed over; it is not an invoice.`,
     copied: 'The receipt text was copied.',
     toBook: 'Go to the cash book',
@@ -266,7 +297,8 @@ export const en3 = {
     hide: 'Hide conversation',
     leave: 'Leave group',
     deleteTitle: 'Delete conversation',
-    deleteText: "The conversation will be removed from your history. It won't delete the messages for the other person.",
+    deleteText:
+      "The conversation will be removed from your history. It won't delete the messages for the other person.",
     leaveTitle: 'Leave group',
     leaveText: "You won't get new messages from the group. The group stays for the other members.",
     cancel: 'Cancel',

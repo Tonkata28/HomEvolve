@@ -10,7 +10,9 @@ import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
 import { BackButton, Group } from '../home/HelpScreen';
+import { buildingKey, fetchRegister } from '../building/building-api';
 import {
+  BASES,
   CATEGORIES,
   currentMonth,
   euro,
@@ -150,13 +152,43 @@ function RuleForm({
   const months = nextMonths(3);
   const [starts, setStarts] = useState(months[rule ? 1 : 0]!);
   const [checked, setChecked] = useState(false);
-  const cents = parseEuro(amount);
+  const [decision, setDecision] = useState(rule?.decision ?? '');
+  const { buildingId = '' } = useParams();
+  const register = useQuery({
+    queryKey: [...buildingKey(buildingId), 'register'],
+    queryFn: () => fetchRegister(buildingId),
+    enabled: basis === 'CUSTOM',
+  });
+  const units = (register.data?.units ?? []).filter((u) => u.condominiumId === condominiumId);
+  const [perUnit, setPerUnit] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(rule?.unitAmounts ?? {}).map(([id, c]) => [
+        id,
+        (c / 100).toFixed(2).replace('.', ','),
+      ]),
+    ),
+  );
+  const unitCents = units.map((u) => ({
+    unitId: u.id,
+    amountCents: parseEuro(perUnit[u.id] ?? '') ?? 0,
+  }));
+  const customTotal = unitCents.reduce((sum, u) => sum + u.amountCents, 0);
+  const custom = basis === 'CUSTOM';
+  const cents = custom ? customTotal : parseEuro(amount);
   const day = Number(dueDay);
   const dayValid = Number.isInteger(day) && day >= 1 && day <= 28;
 
   const save = useMutation({
     mutationFn: () =>
-      saveRule(condominiumId, { category, basis, amountCents: cents!, dueDay: day, starts }),
+      saveRule(condominiumId, {
+        category,
+        basis,
+        amountCents: cents!,
+        dueDay: day,
+        starts,
+        decision: decision.trim() || null,
+        unitAmounts: custom ? unitCents.filter((u) => u.amountCents > 0) : undefined,
+      }),
     onSuccess: onSaved,
   });
   const [confirmStop, setConfirmStop] = useState(false);
@@ -192,28 +224,72 @@ function RuleForm({
         </fieldset>
         <fieldset>
           <legend className="type-label mb-2 text-text">{t.finance.basis}</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-[20px] bg-action-soft p-1">
-            {(['PER_UNIT', 'SPLIT_EQUALLY', 'BY_IDEAL_PARTS'] as const).map((value) => (
+          <div className="flex flex-col gap-2">
+            {BASES.map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={basis === value}
                 onClick={() => setBasis(value)}
-                className={`type-caption-strong min-h-[38px] rounded-[16px] px-1.5 leading-tight ${basis === value ? 'bg-surface text-text' : 'text-action'}`}
+                className={`rounded-md px-4 py-3 text-left outline-1 -outline-offset-1 ${basis === value ? 'bg-action-soft outline-action' : 'bg-surface outline-border'}`}
               >
-                {t.finance.bases[value]}
+                <span className="type-body-strong block text-text">{t.finance.bases[value]}</span>
+                {basis === value && (
+                  <span className="type-caption mt-1 block text-text-muted">
+                    {t.finance.basisHelp[value]}
+                    {value === 'PER_PERSON' && ANIMAL_CATEGORIES.includes(category) && (
+                      <> {t.finance.animalsCounted}</>
+                    )}
+                  </span>
+                )}
               </button>
             ))}
           </div>
         </fieldset>
+        {custom ? (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="type-label mb-2 text-text">{t.finance.unitAmountsTitle}</legend>
+            {units.map((u) => (
+              <label key={u.id} className="flex items-center gap-3">
+                <span className="type-body min-w-0 flex-1 text-text">
+                  {t.finance.unitLabel(u.number, u.entrance)}
+                </span>
+                <input
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={perUnit[u.id] ?? ''}
+                  onChange={(e) => setPerUnit((all) => ({ ...all, [u.id]: e.target.value }))}
+                  className="type-input h-11 w-28 rounded-md border border-border-strong bg-surface px-3 text-right text-text"
+                />
+              </label>
+            ))}
+            <p className="type-body-strong text-right text-text">
+              {t.finance.unitAmountsTotal(euro(customTotal))}
+            </p>
+            {checked && customTotal <= 0 && (
+              <p role="alert" className="type-caption text-danger">
+                {t.finance.amountInvalid}
+              </p>
+            )}
+          </fieldset>
+        ) : (
+          <TextField
+            label={t.finance.amount}
+            inputMode="decimal"
+            placeholder={t.finance.amountPlaceholder}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            error={checked && !(cents && cents > 0) ? t.finance.amountInvalid : undefined}
+          />
+        )}
         <TextField
-          label={t.finance.amount}
-          inputMode="decimal"
-          placeholder={t.finance.amountPlaceholder}
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          error={checked && !(cents && cents > 0) ? t.finance.amountInvalid : undefined}
+          label={t.finance.decision}
+          placeholder={t.finance.decisionPlaceholder}
+          value={decision}
+          maxLength={200}
+          onChange={(event) => setDecision(event.target.value)}
         />
+        <p className="type-caption -mt-3 text-text-muted">{t.finance.decisionHint}</p>
         <TextField
           label={t.finance.dueDayLabel}
           inputMode="numeric"
@@ -293,6 +369,9 @@ function Chip({
   );
 }
 
+/** ЗУЕС чл. 51, ал. 7: in a split by people, animals count for these (as the server does). */
+const ANIMAL_CATEGORIES: FeeCategory[] = ['ELECTRICITY', 'CLEANING', 'ELEVATOR'];
+
 const rulesKey = (condominiumId: string) => ['fee-rules', condominiumId] as const;
 
 function describe(rule: FeeRule): string {
@@ -302,7 +381,11 @@ function describe(rule: FeeRule): string {
       ? t.finance.perUnit(amount)
       : rule.basis === 'BY_IDEAL_PARTS'
         ? t.finance.byIdealParts(amount)
-        : t.finance.splitTotal(amount),
+        : rule.basis === 'PER_PERSON'
+          ? t.finance.perPerson(amount)
+          : rule.basis === 'CUSTOM'
+            ? t.finance.custom(amount)
+            : t.finance.splitTotal(amount),
     t.finance.fromMonth(`${monthName(rule.starts)} ${rule.starts.slice(0, 4)}`),
   ];
   if (rule.ends) {
@@ -310,6 +393,7 @@ function describe(rule: FeeRule): string {
     parts.push(t.finance.untilMonth(t.home.months[last.getMonth()]!));
   }
   parts.push(t.finance.dueDay(rule.dueDay));
+  if (rule.decision) parts.push(rule.decision);
   return parts.join(' · ');
 }
 

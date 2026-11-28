@@ -229,6 +229,7 @@ def register(db: DbSession, user: User, building_id: uuid.UUID) -> RegisterOut:
                 confirmed_owners=sum(1 for p in owners.get(u.id, []) if p.user_id is not None),
                 needs_check=u.id not in owners,
                 ideal_parts=_num(u.ideal_parts),
+                condominium_id=u.entrance.condominium_id,
             )
             for u in units
         ],

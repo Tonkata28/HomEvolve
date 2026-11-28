@@ -5,7 +5,16 @@ import { locale, t } from '../../strings';
 
 export type FeeCategory =
   'CLEANING' | 'ELECTRICITY' | 'ELEVATOR' | 'MANAGEMENT' | 'MAINTENANCE' | 'REPAIR_FUND' | 'EXTRA';
-export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY' | 'BY_IDEAL_PARTS';
+export type FeeBasis = 'PER_UNIT' | 'SPLIT_EQUALLY' | 'PER_PERSON' | 'BY_IDEAL_PARTS' | 'CUSTOM';
+
+/** The five ways to split a fee, in the order the form shows them. */
+export const BASES: FeeBasis[] = [
+  'PER_UNIT',
+  'SPLIT_EQUALLY',
+  'PER_PERSON',
+  'BY_IDEAL_PARTS',
+  'CUSTOM',
+];
 
 export const CATEGORIES: FeeCategory[] = [
   'CLEANING',
@@ -101,9 +110,20 @@ export interface FeeRule {
   dueDay: number;
   starts: string;
   ends: string | null;
+  decision: string | null;
+  unitAmounts: Record<string, number>;
+  countsAnimals: boolean;
 }
 
-export type FeeRuleInput = Omit<FeeRule, 'id' | 'ends'>;
+export interface FeeRuleInput {
+  category: FeeCategory;
+  basis: FeeBasis;
+  amountCents: number;
+  dueDay: number;
+  starts: string;
+  decision?: string | null;
+  unitAmounts?: { unitId: string; amountCents: number }[];
+}
 
 export interface PaymentStatus {
   id: string;
