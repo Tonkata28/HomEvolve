@@ -635,7 +635,7 @@ export const bg = {
       },
       {
         q: 'Как да платя таксите си?',
-        a: 'От „Финанси“ избираш месеца или отделни пера и плащаш с Google Pay. Плащането отива директно по сметката на етажната собственост.',
+        a: 'От „Финанси“ избираш месеца или отделни категории и плащаш с Google Pay. Плащането отива директно по сметката на етажната собственост.',
       },
       {
         q: 'Как да отключа входа от приложението?',
@@ -913,7 +913,7 @@ export const bg = {
     providerNote: 'Плащането се обработва от Stripe. Не пазим данни за картата ти.',
     selected: 'Избрано за плащане',
     itemsMonths: (items: number, months: number) =>
-      `${items} ${items === 1 ? 'перо' : 'пера'} · ${months} ${months === 1 ? 'месец' : 'месеца'}`,
+      `${items} ${items === 1 ? 'категория' : 'категории'} · ${months} ${months === 1 ? 'месец' : 'месеца'}`,
     remaining: (amount: string) => `Остава ${amount}`,
     nothingSelected: 'Избери какво да платиш',
     failedTitle: 'Плащането не мина',
@@ -938,7 +938,7 @@ export const bg = {
       n ? `Начислени са ${n} задължения.` : 'Няма нови задължения за начисляване.',
     rules: 'Правила за разпределение',
     noRules: 'Още няма зададени такси',
-    noRulesHint: 'Задай перата и сумите, за да се начисляват всеки месец.',
+    noRulesHint: 'Задай категориите и сумите, за да се начисляват всеки месец.',
     setRules: 'Задай таксите',
     // Unpaid list (722:7004), history (706:2286), reports (708:2704)
     unpaidTitle: 'Не са платили',
@@ -949,23 +949,23 @@ export const bg = {
     byMonth: 'Събрани по месеци',
     current: 'текущ',
     reportsAndCsv: 'Отчети по месеци',
-    reportsHint: 'Събрано по пера · CSV',
+    reportsHint: 'Събрано по категории · CSV',
     collectedInBuilding: (month: string) => `Събрани в сградата за ${month}`,
-    byCategory: 'Събрано по пера',
+    byCategory: 'Събрано по категории',
     downloadCsv: 'Изтегли CSV (по апартаменти)',
     month: 'Месец',
     // Fee rules (no Figma frame yet; entry "Правила за разпределение" on 740:1204)
     rulesHint:
       'Сумите се начисляват на 1-во число всеки месец. Промяна важи от месеца, който още не е начислен.',
-    addRule: 'Добави перо',
+    addRule: 'Добави категория',
     perUnit: (amount: string) => `${amount} на апартамент`,
     splitTotal: (amount: string) => `${amount} общо, поравно`,
     fromMonth: (month: string) => `от ${month}`,
     untilMonth: (month: string) => `до края на ${month}`,
     dueDay: (day: number) => `падеж ${day}-о число`,
-    newRule: 'Ново перо',
-    editRule: 'Промяна на перото',
-    category: 'Перо',
+    newRule: 'Нова категория',
+    editRule: 'Промяна на категорията',
+    category: 'Категория',
     basis: 'Как се разпределя',
     bases: {
       PER_UNIT: 'На апартамент',
@@ -1000,9 +1000,9 @@ export const bg = {
     dueDayInvalid: 'Ден от 1 до 28',
     startsLabel: 'Важи от',
     save: 'Запази',
-    stop: 'Спри перото',
+    stop: 'Спри категорията',
     stopConfirm:
-      'Перото спира от първия неначислен месец. Начисленото досега остава. Да продължим ли?',
+      'Категорията спира от първия неначислен месец. Начисленото досега остава. Да продължим ли?',
   },
 
   cash: {
@@ -1081,7 +1081,7 @@ export const bg = {
     expenseTitle: 'Разход в брой',
     amount: 'Сума',
     date: 'Дата',
-    categoryOrFund: 'Перо или фонд',
+    categoryOrFund: 'Категория или фонд',
     supplier: 'Доставчик или майстор',
     eik: 'ЕИК',
     documentNo: '№ на документа',

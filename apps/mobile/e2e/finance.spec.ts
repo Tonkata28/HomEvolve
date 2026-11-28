@@ -14,8 +14,8 @@ test.beforeAll(() => mail.start());
 test.afterAll(() => mail.stop());
 
 async function addRule(page: Page, category: string, basis: string, amount: string): Promise<void> {
-  await page.getByRole('button', { name: 'Добави перо' }).click();
-  await expect(page.getByRole('heading', { name: 'Ново перо' })).toBeVisible();
+  await page.getByRole('button', { name: 'Добави категория' }).click();
+  await expect(page.getByRole('heading', { name: 'Нова категория' })).toBeVisible();
   await page.getByRole('button', { name: category, exact: true }).click();
   await page.getByRole('button', { name: basis }).click();
   await page.getByLabel('Сума в евро').fill(amount);

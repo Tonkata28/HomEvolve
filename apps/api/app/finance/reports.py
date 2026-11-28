@@ -193,7 +193,7 @@ def report_csv(
     # Semicolons and a BOM: Excel in Bulgarian settings opens it correctly with a double click.
     out.write("﻿")
     writer = csv.writer(out, delimiter=";")
-    writer.writerow(["Апартамент", "Перо", "Начислено", "Платено", "Остатък"])
+    writer.writerow(["Апартамент", "Категория", "Начислено", "Платено", "Остатък"])
     for charge in sorted(charges, key=lambda c: (c.unit.entrance.sort_order, c.unit.sort_order, c.category)):
         collected = min(paid.get(charge.id, 0), charge.amount_cents)
         writer.writerow(

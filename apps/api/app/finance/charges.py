@@ -239,7 +239,7 @@ def save_rule(db: DbSession, user: User, condominium_id: uuid.UUID, data: FeeRul
         if old.starts >= starts:
             # A planned rule that never charged anything is simply replaced.
             if _has_charges(db, old.id):
-                raise _invalid("starts", "Има по-нова версия на това перо, която вече е начислявана")
+                raise _invalid("starts", "Има по-нова версия на тази категория, която вече е начислявана")
             db.delete(old)
         else:
             old.ends = starts

@@ -51,7 +51,7 @@ class ReceiptOut(CamelModel):
     unit_label: str
     payer_name: str
     registered: bool
-    covers: str  # "Ноември 2026 (5 пера), октомври 2026"
+    covers: str  # "Ноември 2026 (5 категории), октомври 2026"
     amount_cents: int
     received_by: str
     created_at: datetime
