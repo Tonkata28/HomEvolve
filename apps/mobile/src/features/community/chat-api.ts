@@ -218,3 +218,7 @@ export function newClientId(): string {
 
 /** Moderation of the building chat by the management. */
 export const hideMessage = (id: string) => api<Message>('POST', `/chat/messages/${id}/hide`);
+
+/** Any member changes or removes the group's photo (a group has no roles). */
+export const setGroupPhoto = (conversationId: string, photoId: string | null) =>
+  api<Conversation>('PUT', `/chat/conversations/${conversationId}/photo`, { photoId });

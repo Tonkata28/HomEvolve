@@ -208,6 +208,8 @@ export const bg = {
   },
 
   building: {
+    buildingPhoto: 'Снимка на сградата',
+    buildingPhotoText: 'Сменя се от „За сградата“ · виждат я всички',
     houseBook: 'Домова книга (PDF)',
     houseBookText: 'Текущото състояние, готово за печат',
     controllerTitle: 'Като контрольор',
@@ -1169,6 +1171,7 @@ export const bg = {
   },
 
   chat: {
+    removePhoto: 'Премахни снимката',
     infoShort: 'Информация',
     conversations: 'Разговори',
     contacts: 'Контакти',

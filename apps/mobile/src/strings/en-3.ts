@@ -292,6 +292,7 @@ export const en3 = {
   },
 
   chat: {
+    removePhoto: 'Remove photo',
     infoShort: 'Info',
     conversations: 'Conversations',
     contacts: 'Contacts',

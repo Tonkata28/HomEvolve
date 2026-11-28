@@ -203,6 +203,8 @@ export const en1 = {
   },
 
   building: {
+    buildingPhoto: 'Building photo',
+    buildingPhotoText: 'Changed in „About the building“ · everyone sees it',
     houseBook: 'House book (PDF)',
     houseBookText: 'The current state, ready to print',
     controllerTitle: 'As the controller',

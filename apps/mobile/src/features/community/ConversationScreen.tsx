@@ -74,6 +74,7 @@ import {
   setBlocked,
   updateState,
   uploadAttachment,
+  setGroupPhoto,
 } from './chat-api';
 import { ContactSheet } from './ContactsScreens';
 import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
@@ -1026,6 +1027,15 @@ function InfoPanel({
     queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
     queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
   };
+  const groupFile = useRef<HTMLInputElement>(null);
+  const groupPhoto = useMutation({
+    mutationFn: async (picked: File | null) =>
+      setGroupPhoto(
+        conversation.id,
+        picked ? (await uploadAttachment(buildingId, picked)).id : null,
+      ),
+    onSuccess: refresh,
+  });
   const change = useMutation({
     mutationFn: (body: Parameters<typeof updateState>[1]) => updateState(conversation.id, body),
     onSuccess: refresh,
@@ -1085,7 +1095,7 @@ function InfoPanel({
             touch.current = null;
           }}
           style={{ backgroundImage: `url(${backdrop})` }}
-          className="pointer-events-auto absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg bg-cover bg-bottom px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
+          className="pointer-events-auto absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg bg-cover bg-local bg-bottom px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
         >
           {/* Figma 600:16756: the title on the left and X on the right. */}
           <div className="flex items-center justify-between">
@@ -1100,14 +1110,73 @@ function InfoPanel({
             </button>
           </div>
           <div className="mt-4 flex flex-col items-center text-center">
-            <span className="rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]">
-              <Avatar
-                name={conversation.title}
-                photoId={conversation.photoId}
-                group={isGroup}
-                size={104}
-              />
-            </span>
+            {conversation.kind === 'GROUP' ? (
+              <>
+                {/* Any member may change the group's picture (Figma 600:16756 shows the circle). */}
+                <button
+                  type="button"
+                  onClick={() => groupFile.current?.click()}
+                  aria-label={conversation.photoId ? t.chat.changePhoto : t.chat.addPhoto}
+                  className="relative rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]"
+                >
+                  <Avatar
+                    name={conversation.title}
+                    photoId={conversation.photoId}
+                    group
+                    size={104}
+                  />
+                  <span className="absolute right-1 bottom-2 flex size-8 items-center justify-center rounded-pill bg-surface text-action shadow-speed-dial">
+                    <Camera size={16} aria-hidden="true" />
+                  </span>
+                </button>
+                <input
+                  ref={groupFile}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    const picked = event.target.files?.[0];
+                    event.target.value = '';
+                    if (picked) groupPhoto.mutate(picked);
+                  }}
+                />
+                <div className="mt-2 flex gap-4">
+                  <button
+                    type="button"
+                    onClick={() => groupFile.current?.click()}
+                    className="type-caption-strong text-action"
+                  >
+                    {groupPhoto.isPending
+                      ? t.chat.uploading
+                      : conversation.photoId
+                        ? t.chat.changePhoto
+                        : t.chat.addPhoto}
+                  </button>
+                  {conversation.photoId && !groupPhoto.isPending && (
+                    <button
+                      type="button"
+                      onClick={() => groupPhoto.mutate(null)}
+                      className="type-caption-strong text-danger"
+                    >
+                      {t.chat.removePhoto}
+                    </button>
+                  )}
+                </div>
+                {groupPhoto.isError && (
+                  <FormMessage kind="error">{fieldErrorMessage(groupPhoto.error)}</FormMessage>
+                )}
+              </>
+            ) : (
+              <span className="rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]">
+                <Avatar
+                  name={conversation.title}
+                  photoId={conversation.photoId}
+                  group={isGroup}
+                  size={104}
+                />
+              </span>
+            )}
             <h3 className="type-title-2 mt-4 text-text">{conversation.title}</h3>
             {isGroup && (
               <p className="type-caption text-text-muted">
