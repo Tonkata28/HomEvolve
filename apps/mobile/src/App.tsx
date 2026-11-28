@@ -18,6 +18,7 @@ import {
   PeopleRegisterScreen,
   SupportScreen,
 } from './features/building/RegisterScreens';
+import { DossierScreen } from './features/building/Dossier';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { RegisterScreen } from './features/auth/RegisterScreen';
@@ -322,6 +323,14 @@ export function App() {
         element={
           <SignedInOnly>
             <UnitPeopleScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/units/:unitId/dossier"
+        element={
+          <SignedInOnly>
+            <DossierScreen />
           </SignedInOnly>
         }
       />

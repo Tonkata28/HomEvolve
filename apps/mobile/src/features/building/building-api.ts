@@ -183,3 +183,80 @@ export function initials(name: string): string {
     .map((part) => part[0]!.toUpperCase())
     .join('');
 }
+
+// ── the dossier of a unit (ЗУЕС чл. 7): people with month of birth, animals, time away, usage ──
+
+export type UnitUsage = 'LIVED_IN' | 'EMPTY' | 'SHORT_STAY' | 'BUSINESS';
+export type AnimalKind = 'DOG' | 'CAT' | 'OTHER';
+
+export interface DossierPerson {
+  id: string;
+  name: string;
+  relation: 'OWNER' | 'RESIDENT' | 'TENANT';
+  hasAccount: boolean;
+  me: boolean;
+  since: string;
+  birthMonth: string | null; // "2019-04"
+  underSix: boolean;
+  livesHere: boolean;
+}
+
+export interface Dossier {
+  unitId: string;
+  usage: UnitUsage;
+  usageMultiplier: number | null;
+  agreements: string | null;
+  people: DossierPerson[];
+  animals: { id: string; kind: AnimalKind; name: string | null; passport: string | null }[];
+  absences: { id: string; personId: string; person: string; fromMonth: string; toMonth: string }[];
+  countedPeople: number;
+  countedWithAnimals: number;
+  canEdit: boolean;
+}
+
+export const dossierKey = (unitId: string) => ['dossier', unitId] as const;
+export const fetchDossier = (unitId: string) => api<Dossier>('GET', `/units/${unitId}/dossier`);
+export const addHousehold = (
+  unitId: string,
+  body: {
+    fullName: string;
+    birthMonth: string;
+    relation: 'RESIDENT' | 'TENANT';
+    reason?: string | null;
+  },
+) => api<Dossier>('POST', `/units/${unitId}/household`, body);
+export const editPerson = (
+  unitId: string,
+  personId: string,
+  body: { birthMonth?: string | null; livesHere?: boolean | null; reason?: string | null },
+) => api<Dossier>('PUT', `/units/${unitId}/people/${personId}`, body);
+export const removePerson = (unitId: string, personId: string) =>
+  api<Dossier>('DELETE', `/units/${unitId}/people/${personId}`);
+export const addAnimal = (
+  unitId: string,
+  body: { kind: AnimalKind; name?: string | null; passport?: string | null },
+) => api<Dossier>('POST', `/units/${unitId}/animals`, body);
+export const removeAnimal = (unitId: string, animalId: string) =>
+  api<Dossier>('DELETE', `/units/${unitId}/animals/${animalId}`);
+export const addAbsence = (
+  unitId: string,
+  body: { personId: string; fromMonth: string; toMonth: string },
+) => api<Dossier>('POST', `/units/${unitId}/absences`, body);
+export const removeAbsence = (unitId: string, absenceId: string) =>
+  api<Dossier>('DELETE', `/units/${unitId}/absences/${absenceId}`);
+export const setUsage = (
+  unitId: string,
+  body: {
+    usage: UnitUsage;
+    usageMultiplier?: number | null;
+    agreements?: string | null;
+    reason?: string | null;
+  },
+) => api<Dossier>('PUT', `/units/${unitId}/usage`, body);
+
+/** "2019-04" → "април 2019" (or "April 2019"). */
+export const monthText = (value: string) =>
+  new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, 1).toLocaleDateString(locale, {
+    month: 'long',
+    year: 'numeric',
+  });

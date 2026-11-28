@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Users,
   Wrench,
+  BookUser,
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -338,6 +339,12 @@ export function UnitScreen() {
               icon={Users}
               title={t.building.people}
               text={t.building.peopleText(data.owners.length, occupants)}
+            />
+            <Row
+              to={`/buildings/${buildingId}/building/units/${unitId}/dossier`}
+              icon={BookUser}
+              title={t.dossier.rowTitle}
+              text={t.dossier.rowText}
             />
             {canOpen && (
               <Row

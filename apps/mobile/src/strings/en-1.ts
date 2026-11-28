@@ -128,7 +128,8 @@ export const en1 = {
       entrance ? `Manager of entrance ${entrance}` : 'Manager of the building',
     roleOwner: (unit: string, entrance: string) => `Apt ${unit}, entrance ${entrance} · owner`,
     roleTenant: (unit: string, entrance: string) => `Apt ${unit}, entrance ${entrance} · tenant`,
-    roleResident: (unit: string, entrance: string) => `Apt ${unit}, entrance ${entrance} · resident`,
+    roleResident: (unit: string, entrance: string) =>
+      `Apt ${unit}, entrance ${entrance} · resident`,
     needsAction: 'Needs action',
     requests: (n: number) => (n === 1 ? 'request' : 'requests'),
     unconfirmed: 'unconfirmed',
@@ -177,7 +178,11 @@ export const en1 = {
     collectedFor: (month: string) => `Collected for ${month}`,
     collectedLine: (collected: string, charged: string, unpaid: number) =>
       `${collected} / ${charged}` +
-      (unpaid === 0 ? ' · everyone has paid' : unpaid === 1 ? ' · 1 unit owes' : ` · ${unpaid} units owe`),
+      (unpaid === 0
+        ? ' · everyone has paid'
+        : unpaid === 1
+          ? ' · 1 unit owes'
+          : ` · ${unpaid} units owe`),
     signalsToProcess: 'Reports to handle',
     signalsCount: (fresh: number, working: number) => `${fresh} new · ${working} in progress`,
     moreOpen: 'Open the “More” menu',
@@ -285,7 +290,8 @@ export const en1 = {
     bookIdealParts: 'Ideal parts (%)',
     bookInvalid: 'Enter a number, e.g. 78.4',
     bookSaved: 'The data was saved.',
-    idealTotal: (label: string, total: string) => `${label}: ideal parts add up to ${total} of 100 %`,
+    idealTotal: (label: string, total: string) =>
+      `${label}: ideal parts add up to ${total} of 100 %`,
     idealTotalHint: 'Enter them for every unit, so repair fees can be split by them.',
     noProfile: 'No account',
     noOwnerTitle: 'No owner in the house book',
@@ -308,8 +314,10 @@ export const en1 = {
       OTHER: 'Other',
     },
     supportEmptyTitle: 'No contacts yet',
-    supportEmpty: 'The manager will add the lift company, the intercom and emergency services here.',
-    supportEmptyManager: 'Add whom residents should call: lift company, intercom, emergency services.',
+    supportEmpty:
+      'The manager will add the lift company, the intercom and emergency services here.',
+    supportEmptyManager:
+      'Add whom residents should call: lift company, intercom, emergency services.',
     supportDanger: 'In immediate danger, call 112.',
     addContact: 'Add contact',
     editContact: 'Edit contact',
@@ -344,7 +352,8 @@ export const en1 = {
     historyEmpty: 'No changes yet',
     historyEmptyText:
       'Every approval, rejection and change in the registers will appear here: who, when and why.',
-    historyNote: 'Every entry keeps its author, time and reason. Entries cannot be changed or deleted.',
+    historyNote:
+      'Every entry keeps its author, time and reason. Entries cannot be changed or deleted.',
     historyAction: {
       OWNER_CONFIRMED: 'Owner confirmed',
       TENANT_CONFIRMED: 'Tenant confirmed',
@@ -355,6 +364,14 @@ export const en1 = {
       MANAGER_INVITED: 'Manager invited',
       MANAGER_JOINED: 'New manager',
       UNIT_BOOK_CHANGED: 'Unit data changed',
+      HOUSEHOLD_ADDED: 'Resident added',
+      HOUSEHOLD_REMOVED: 'Resident removed',
+      PERSON_CHANGED: 'Person details changed',
+      ANIMAL_ADDED: 'Animal added',
+      ANIMAL_REMOVED: 'Animal removed',
+      ABSENCE_ADDED: 'Time away added',
+      ABSENCE_REMOVED: 'Time away deleted',
+      UNIT_USAGE_CHANGED: 'Unit use changed',
     } as Record<string, string>,
     historyOther: 'Change',
   },
