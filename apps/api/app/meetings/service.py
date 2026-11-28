@@ -20,7 +20,7 @@ from app.chat import service as chat
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import units_of
-from app.meetings import ai_editor, documents
+from app.meetings import ai_editor, documents, quorum
 from app.meetings.models import (
     AgendaItem,
     AttendanceIntention,
@@ -35,6 +35,7 @@ from app.meetings.schemas import (
     DecisionOut,
     MeetingIn,
     MeetingOut,
+    MeetingUnitOut,
     ProtocolIn,
     ProtocolInfoOut,
     ProtocolOut,
@@ -140,6 +141,18 @@ def protocol(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:
         info=_info(record) if record else None,
         answers=ProtocolIn.model_validate(record.answers) if record else None,
         total_units=len(units_of(db, meeting.condominium_id)),
+        units=[
+            MeetingUnitOut(
+                id=u.id,
+                number=u.number,
+                entrance=u.entrance.name,
+                ideal_parts=float(u.ideal_parts) if u.ideal_parts is not None else None,
+            )
+            for u in units_of(db, meeting.condominium_id)
+        ]
+        if manager
+        else [],
+        dominant_owner=quorum.dominant_owner(db, meeting.condominium_id) if manager else False,
     )
 
 
@@ -211,7 +224,14 @@ def protocol_file(db: DbSession, user: User, meeting_id: uuid.UUID, kind: str) -
     record = _protocol(db, meeting.id)
     if record is None:
         raise _not_found()
-    lines = documents.protocol_lines(meeting, record, _building_label(db, meeting), out.total_units)
+    lines = documents.protocol_lines(
+        meeting,
+        record,
+        _building_label(db, meeting),
+        out.total_units,
+        {str(u.id): (f"Ап. {u.number} · Вход {u.entrance}", u.ideal_parts or 0.0) for u in out.units},
+        out.dominant_owner,
+    )
     name = f"protokol-{documents.local(meeting.starts_at):%Y-%m-%d}"
     if kind == "docx":
         return (
