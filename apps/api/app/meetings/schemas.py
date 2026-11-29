@@ -24,6 +24,7 @@ class MeetingIn(CamelModel):
     place: str = Field(min_length=2, max_length=160)
     format: MeetingFormat
     online_url: str | None = Field(default=None, max_length=300)
+    internal_video: bool = False
     chair: str | None = Field(default=None, max_length=120)
     secretary: str | None = Field(default=None, max_length=120)
     agenda: list[str] = Field(min_length=1, max_length=15)
@@ -46,7 +47,9 @@ class MeetingIn(CamelModel):
 
     @model_validator(mode="after")
     def link_when_online(self) -> "MeetingIn":
-        if self.format != MeetingFormat.IN_PERSON and not self.online_url:
+        if self.internal_video and (self.format == MeetingFormat.IN_PERSON or self.online_url):
+            raise _fail("Избери онлайн събрание в HomEvolve или външна връзка")
+        if self.format != MeetingFormat.IN_PERSON and not self.online_url and not self.internal_video:
             raise _fail("Добави връзка за онлайн участие")
         return self
 
@@ -142,11 +145,14 @@ class MeetingOut(CamelModel):
     place: str
     format: MeetingFormat
     online_url: str | None
+    internal_video: bool
+    room_ended_at: datetime | None
     chair: str | None
     secretary: str | None
     agenda: list[AgendaItemOut]
     cancelled: bool
     past: bool
+    upcoming: bool
     my_intention: bool | None
     going: int
     not_going: int

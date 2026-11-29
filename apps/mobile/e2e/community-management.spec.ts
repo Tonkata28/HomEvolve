@@ -49,7 +49,7 @@ test('a manager handles the community', async ({ page, request }) => {
   await signInWith(page, fresh.refreshToken);
   await page.goto(`/buildings/${fresh.buildingId}/community?view=management`);
   await expect(page.getByRole('heading', { name: 'Управление на общността' })).toBeVisible();
-  await expect(page.getByText('1 нов · 0 в обработка')).toBeVisible();
+  await expect(page.getByText('1 нов · 0 в процес')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'community-management');
 
@@ -68,7 +68,9 @@ test('a manager handles the community', async ({ page, request }) => {
   // Moderation: hide the rude message; it stays in history as hidden.
   await page.goto(`/buildings/${fresh.buildingId}/community?view=management`);
   await page.getByRole('link', { name: /Модерация на чата/ }).click();
-  await expect(page.getByText('Утре от 9 до 12 ч. няма да има вода.')).toBeVisible();
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Утре от 9 до 12 ч. няма да има вода.' }),
+  ).toBeVisible();
   await page.getByText('Груб коментар').click({ button: 'right' });
   await page.getByRole('alertdialog').getByRole('button', { name: 'Скрий съобщението' }).click();
   await expect(page.getByText('Съобщението е скрито от управлението.')).toBeVisible();

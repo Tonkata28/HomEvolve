@@ -9,12 +9,22 @@ import { locale, t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
 import { fetchMeetings, Meeting, meetingsKey, openPdf, Result, setIntention } from './meetings-api';
 import { BottomSheet } from './ui';
+import { MeetingRoomLink } from './MeetingRoomLink';
 
 export function meetingDate(iso: string): { date: string; time: string } {
   const when = new Date(iso);
   return {
-    date: when.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
-    time: when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+    date: when.toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Europe/Sofia',
+    }),
+    time: when.toLocaleTimeString(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Sofia',
+    }),
   };
 }
 
@@ -30,34 +40,38 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
   const meetings = useQuery({
     queryKey: meetingsKey(buildingId),
     queryFn: () => fetchMeetings(buildingId),
+    refetchInterval: 15_000,
   });
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
-  const [open, setOpen] = useState<Meeting | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const list = meetings.data ?? [];
-  const upcoming = list.find((m) => !m.past && !m.cancelled);
-  const history = list.filter((m) => m !== upcoming);
+  const upcoming = list.filter((m) => m.upcoming);
+  const history = list.filter((m) => !m.upcoming);
+  const open = list.find((m) => m.id === openId);
 
   return (
     <section className="mt-5 flex flex-col">
       {meetings.isError && <FormMessage kind="error">{errorMessage(meetings.error)}</FormMessage>}
-      <h2 className="type-title-3 text-text">{t.meetings.upcoming}</h2>
-      {upcoming ? (
-        <UpcomingCard meeting={upcoming} buildingId={buildingId} />
-      ) : (
-        meetings.isSuccess && (
-          <div className="mt-3 flex gap-3">
-            <CalendarDays
-              size={22}
-              className="mt-0.5 shrink-0 text-text-muted"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="type-body-strong text-text">{t.meetings.noneTitle}</p>
-              <p className="type-caption mt-1 text-text-muted">{t.meetings.noneText}</p>
+      <h2 className="type-title-3 text-text">
+        {upcoming.length > 1 ? t.meetings.upcomingMany : t.meetings.upcoming}
+      </h2>
+      {upcoming.length > 0
+        ? upcoming.map((meeting) => (
+            <UpcomingCard key={meeting.id} meeting={meeting} buildingId={buildingId} />
+          ))
+        : meetings.isSuccess && (
+            <div className="mt-3 flex gap-3">
+              <CalendarDays
+                size={22}
+                className="mt-0.5 shrink-0 text-text-muted"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="type-body-strong text-text">{t.meetings.noneTitle}</p>
+                <p className="type-caption mt-1 text-text-muted">{t.meetings.noneText}</p>
+              </div>
             </div>
-          </div>
-        )
-      )}
+          )}
       {home.data?.management && (
         <Link
           to={`/buildings/${buildingId}/community/meetings/new`}
@@ -88,7 +102,7 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
               <button
                 type="button"
                 aria-label={t.meetings.open(t.meetings.kinds[meeting.kind])}
-                onClick={() => setOpen(meeting)}
+                onClick={() => setOpenId(meeting.id)}
                 className="flex w-full items-center gap-3 rounded-xl bg-surface p-4 text-left"
               >
                 <span className="min-w-0 flex-1">
@@ -105,7 +119,7 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
         })}
       </ul>
       {open && (
-        <MeetingSheet meeting={open} buildingId={buildingId} onClose={() => setOpen(null)} />
+        <MeetingSheet meeting={open} buildingId={buildingId} onClose={() => setOpenId(null)} />
       )}
     </section>
   );
@@ -170,6 +184,7 @@ function UpcomingCard({ meeting, buildingId }: { meeting: Meeting; buildingId: s
           <p className="type-micro mt-2 text-text-muted">{t.meetings.intentionNote}</p>
         </>
       )}
+      {meeting.internalVideo && <MeetingRoomLink meetingId={meeting.id} buildingId={buildingId} />}
       {meeting.onlineUrl && (
         <div className="mt-3 flex flex-wrap gap-2">
           <a
@@ -279,6 +294,9 @@ function MeetingSheet({
               </p>
             ))}
           </>
+        )}
+        {meeting.internalVideo && (
+          <MeetingRoomLink meetingId={meeting.id} buildingId={buildingId} />
         )}
         <h3 className="type-body-strong mt-4 text-text">{t.meetings.officialProtocol}</h3>
         {published ? (

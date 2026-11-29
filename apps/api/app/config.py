@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # AI editor for protocols (MEET06). Empty: the button says the editor is not set up.
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.6-flash"
+    livekit_url: str = ""
+    livekit_api_key: SecretStr = SecretStr("")
+    livekit_api_secret: SecretStr = SecretStr("")
 
     @field_validator("device_master_key")
     @classmethod

@@ -114,15 +114,28 @@ export function ConversationScreen() {
   );
 }
 
+/** Reuse messages, attachments and composer without navigating away from a meeting. */
+export function MeetingConversation({
+  buildingId,
+  conversationId,
+  onClose,
+}: {
+  buildingId: string;
+  conversationId: string;
+  onClose: () => void;
+}) {
+  return <Conversation buildingId={buildingId} conversationId={conversationId} onClose={onClose} />;
+}
+
 /**
  * The chat is exactly one screen tall: the header and the composer stay where they are and only
  * the messages scroll (like Viber and WhatsApp). The background is the design's light picture with
  * buildings at the bottom (Figma 600:16810, already blended at its 75 % on white).
  */
-function Frame({ children }: { children: ReactNode }) {
+function Frame({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
   return (
     <div
-      className="app-column relative flex h-dvh min-h-0 flex-col overflow-hidden bg-bg bg-cover bg-bottom"
+      className={`${embedded ? 'h-full w-full' : 'app-column h-dvh'} relative flex min-h-0 flex-col overflow-hidden bg-bg bg-cover bg-bottom`}
       style={{ backgroundImage: `url(${backdrop})` }}
     >
       {children}
@@ -134,10 +147,12 @@ function Conversation({
   buildingId,
   conversationId,
   draftFor,
+  onClose,
 }: {
   buildingId: string;
   conversationId?: string;
   draftFor?: ConversationDetail['contact'];
+  onClose?: () => void;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -194,8 +209,13 @@ function Conversation({
 
   if (detail.isError) {
     return (
-      <Frame>
+      <Frame embedded={Boolean(onClose)}>
         <div className="p-6">
+          {onClose && (
+            <button className="type-link mb-4 text-action" onClick={onClose}>
+              {t.videoMeeting.closeChat}
+            </button>
+          )}
           <FormMessage kind="error">{errorMessage(detail.error)}</FormMessage>
         </div>
       </Frame>
@@ -203,7 +223,7 @@ function Conversation({
   }
 
   return (
-    <Frame>
+    <Frame embedded={Boolean(onClose)}>
       <header className="relative z-20 shrink-0 px-[18px] pt-[max(16px,calc(env(safe-area-inset-top)+8px))] pb-2">
         {searchOpen && conversationId ? (
           <SearchBar
@@ -217,15 +237,15 @@ function Conversation({
           <div className="flex items-center gap-3 rounded-[24px] bg-surface px-3 py-2.5">
             <button
               type="button"
-              aria-label={t.chat.back}
-              onClick={() => navigate(back)}
+              aria-label={onClose ? t.videoMeeting.closeChat : t.chat.back}
+              onClick={() => (onClose ? onClose() : navigate(back))}
               className="p-1.5 text-action"
             >
-              <ArrowLeft size={22} strokeWidth={2} />
+              {onClose ? <X size={22} /> : <ArrowLeft size={22} strokeWidth={2} />}
             </button>
             <button
               type="button"
-              disabled={!conversationId}
+              disabled={!conversationId || Boolean(onClose)}
               onClick={() => setPanel(true)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
             >
@@ -240,7 +260,7 @@ function Conversation({
             {conversation?.muted && (
               <BellOff size={16} className="text-text-muted" aria-label={t.chat.mutedLabel} />
             )}
-            {conversationId && (
+            {conversationId && !onClose && (
               <button
                 type="button"
                 aria-label={t.chat.more}

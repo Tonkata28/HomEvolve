@@ -56,6 +56,9 @@ class Meeting(Base):
     place: Mapped[str] = mapped_column(String)
     format: Mapped[MeetingFormat] = mapped_column(Enum(MeetingFormat, name="MeetingFormat"))
     online_url: Mapped[str | None] = mapped_column(String)
+    internal_video: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    room_started_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    room_ended_at: Mapped[datetime | None] = mapped_column(Timestamp)
     chair: Mapped[str | None] = mapped_column(String)  # planned; confirmed in the protocol
     secretary: Mapped[str | None] = mapped_column(String)
     created_by_id: Mapped[uuid.UUID | None] = _user()

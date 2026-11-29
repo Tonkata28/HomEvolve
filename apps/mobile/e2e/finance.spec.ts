@@ -19,6 +19,9 @@ async function addRule(page: Page, category: string, basis: string, amount: stri
   await page.getByRole('button', { name: category, exact: true }).click();
   await page.getByRole('button', { name: basis }).click();
   await page.getByLabel('Сума в евро').fill(amount);
+  await page
+    .getByLabel('Решение на общото събрание', { exact: true })
+    .fill('Протокол от тестовото общо събрание, т. 1');
   await page.getByRole('button', { name: 'Запази' }).click();
   await expect(page.getByRole('heading', { name: 'Правила за разпределение' })).toBeVisible();
 }
@@ -37,8 +40,8 @@ test('a manager sets the fees and pays for their apartment in two parts', async 
   await page.getByRole('link', { name: 'Задай таксите' }).click();
 
   // Fee rules: 5,00 € per apartment, and 24,00 € for the elevator split between the four apartments.
-  await addRule(page, 'Почистване', 'Сума на апартамент', '5,00');
-  await addRule(page, 'Асансьор', 'Обща сума, поравно', '24');
+  await addRule(page, 'Почистване', 'На апартамент', '5,00');
+  await addRule(page, 'Асансьор', 'Обща, поравно', '24');
   await expect(page.getByText('5,00 € на апартамент', { exact: false })).toBeVisible();
   await expect(page.getByText('24,00 € общо, поравно', { exact: false })).toBeVisible();
   await shot(page, 'fee-rules');

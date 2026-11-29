@@ -21,6 +21,7 @@ from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import units_of
 from app.meetings import ai_editor, documents, quorum
+from app.meetings.lifecycle import is_upcoming
 from app.meetings.models import (
     AgendaItem,
     AttendanceIntention,
@@ -53,11 +54,16 @@ def meetings(db: DbSession, user: User, building_id: uuid.UUID) -> list[MeetingO
     mine = [c for c in condominiums if access.is_member(db, user, c)]
     rows = db.scalars(select(Meeting).where(Meeting.condominium_id.in_(mine))).all()
     now = utcnow()
-    upcoming = sorted(
-        (m for m in rows if m.starts_at > now and not m.cancelled_at), key=lambda m: m.starts_at
+    statuses = dict(
+        db.execute(
+            select(Protocol.meeting_id, Protocol.status).where(Protocol.meeting_id.in_([m.id for m in rows]))
+        ).all()
     )
+    upcoming = sorted((m for m in rows if is_upcoming(m, now, statuses.get(m.id))), key=lambda m: m.starts_at)
     history = sorted(
-        (m for m in rows if m.starts_at <= now or m.cancelled_at), key=lambda m: m.starts_at, reverse=True
+        (m for m in rows if not is_upcoming(m, now, statuses.get(m.id))),
+        key=lambda m: m.starts_at,
+        reverse=True,
     )
     return [_out(db, user, m) for m in [*upcoming, *history]]
 
@@ -78,6 +84,7 @@ def plan(db: DbSession, user: User, building_id: uuid.UUID, data: MeetingIn) -> 
         place=data.place.strip(),
         format=data.format,
         online_url=data.online_url,
+        internal_video=data.internal_video,
         chair=(data.chair or "").strip() or None,
         secretary=(data.secretary or "").strip() or None,
         created_by_id=user.id,
@@ -105,7 +112,8 @@ def plan(db: DbSession, user: User, building_id: uuid.UUID, data: MeetingIn) -> 
 def intend(db: DbSession, user: User, meeting_id: uuid.UUID, going: bool) -> MeetingOut:
     """„Ще присъствам“ helps plan the quorum; it is not the official attendance (that is in the protocol)."""
     meeting = _meeting(db, user, meeting_id)
-    if meeting.starts_at <= utcnow() or meeting.cancelled_at:
+    record = _protocol(db, meeting.id)
+    if meeting.starts_at <= utcnow() or not is_upcoming(meeting, utcnow(), record.status if record else None):
         raise ApiError(409, ErrorCode.VALIDATION_FAILED, "Past", {"_": "Събранието вече е минало"})
     row = db.scalar(
         select(AttendanceIntention).where(
@@ -122,6 +130,15 @@ def intend(db: DbSession, user: User, meeting_id: uuid.UUID, going: bool) -> Mee
 
 def cancel(db: DbSession, user: User, meeting_id: uuid.UUID) -> MeetingOut:
     meeting = _managed(db, user, meeting_id)
+    db.refresh(meeting, with_for_update=True)
+    record = _protocol(db, meeting.id)
+    if record and record.status == ProtocolStatus.PUBLISHED:
+        raise ApiError(
+            409,
+            ErrorCode.VALIDATION_FAILED,
+            "Published",
+            {"_": "Събрание с публикуван протокол не се отменя"},
+        )
     if meeting.cancelled_at is None:
         meeting.cancelled_at = utcnow()
         _notify(db, user, meeting, Kind.MEETING_CANCELLED)
@@ -159,6 +176,9 @@ def protocol(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:
 
 def save_protocol(db: DbSession, user: User, meeting_id: uuid.UUID, data: ProtocolIn) -> ProtocolOut:
     meeting = _managed(db, user, meeting_id)
+    db.refresh(meeting, with_for_update=True)
+    if meeting.cancelled_at:
+        raise ApiError(409, ErrorCode.VALIDATION_FAILED, "Cancelled", {"_": "Събранието е отменено"})
     agenda = {str(item.id) for item in meeting.agenda}
     given = [str(item.agenda_item_id) for item in data.items]
     if sorted(given) != sorted(agenda):
@@ -192,6 +212,7 @@ def save_protocol(db: DbSession, user: User, meeting_id: uuid.UUID, data: Protoc
         record.author_name = user.full_name
         record.updated_at = utcnow()
     db.commit()
+    _nudge(db, meeting.building_id)
     return protocol(db, user, meeting.id)
 
 
@@ -202,12 +223,22 @@ def ai_suggestions(db: DbSession, user: User, meeting_id: uuid.UUID, data: Proto
 
 def publish(db: DbSession, user: User, meeting_id: uuid.UUID) -> ProtocolOut:
     meeting = _managed(db, user, meeting_id)
+    db.refresh(meeting, with_for_update=True)
     record = _protocol(db, meeting.id)
+    if meeting.cancelled_at:
+        raise ApiError(409, ErrorCode.VALIDATION_FAILED, "Cancelled", {"_": "Събранието е отменено"})
     if record is None:
         raise ApiError(409, ErrorCode.VALIDATION_FAILED, "No draft", {"_": "Първо попълни протокола"})
     if meeting.starts_at > utcnow():
         raise ApiError(
             409, ErrorCode.VALIDATION_FAILED, "Not yet", {"_": "Протоколът се публикува след събранието"}
+        )
+    if meeting.internal_video and not meeting.room_ended_at:
+        raise ApiError(
+            409,
+            ErrorCode.VALIDATION_FAILED,
+            "Room still open",
+            {"_": "Първо приключи видеосрещата за всички участници"},
         )
     if record.status != ProtocolStatus.PUBLISHED:
         record.status = ProtocolStatus.PUBLISHED
@@ -230,8 +261,11 @@ def protocol_file(db: DbSession, user: User, meeting_id: uuid.UUID, kind: str) -
         record,
         _building_label(db, meeting),
         out.total_units,
-        {str(u.id): (f"Ап. {u.number} · Вход {u.entrance}", u.ideal_parts or 0.0) for u in out.units},
-        out.dominant_owner,
+        {
+            str(u.id): (f"Ап. {u.number} · Вход {u.entrance.name}", float(u.ideal_parts or 0))
+            for u in units_of(db, meeting.condominium_id)
+        },
+        quorum.dominant_owner(db, meeting.condominium_id),
     )
     name = f"protokol-{documents.local(meeting.starts_at):%Y-%m-%d}"
     if kind == "docx":
@@ -279,7 +313,7 @@ def _out(db: DbSession, user: User, meeting: Meeting) -> MeetingOut:
                     )
                 )
     manager = access.is_manager(db, user, meeting.condominium_id)
-    upcoming = meeting.starts_at > now and not meeting.cancelled_at
+    upcoming = is_upcoming(meeting, now, record.status if record else None)
     return MeetingOut(
         id=meeting.id,
         condominium_id=meeting.condominium_id,
@@ -288,18 +322,21 @@ def _out(db: DbSession, user: User, meeting: Meeting) -> MeetingOut:
         place=meeting.place,
         format=meeting.format,
         online_url=meeting.online_url,
+        internal_video=meeting.internal_video,
+        room_ended_at=_utc(meeting.room_ended_at) if meeting.room_ended_at else None,
         chair=meeting.chair,
         secretary=meeting.secretary,
         agenda=[AgendaItemOut(id=item.id, title=item.title) for item in meeting.agenda],
         cancelled=meeting.cancelled_at is not None,
         past=meeting.starts_at <= now,
+        upcoming=upcoming,
         my_intention=mine,
         going=counts.get(True, 0),
         not_going=counts.get(False, 0),
         protocol=_info(record) if record and (manager or record.status == ProtocolStatus.PUBLISHED) else None,
         decisions=decisions,
         can_manage=manager,
-        can_intend=upcoming,
+        can_intend=upcoming and meeting.starts_at > now,
     )
 
 
@@ -328,7 +365,11 @@ def _protocol(db: DbSession, meeting_id: uuid.UUID) -> Protocol | None:
 
 def _meeting(db: DbSession, user: User, meeting_id: uuid.UUID) -> Meeting:
     meeting = db.get(Meeting, meeting_id)
-    if meeting is None or not access.is_member(db, user, meeting.condominium_id):
+    if (
+        meeting is None
+        or not access.in_building(db, user, meeting.building_id)
+        or not access.is_member(db, user, meeting.condominium_id)
+    ):
         raise _not_found()
     return meeting
 

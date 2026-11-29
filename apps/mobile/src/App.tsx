@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
@@ -78,6 +78,8 @@ import { useRealtime } from './lib/realtime';
 import { clearReturnTo, peekReturnTo, peekSignOutNotice, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
+const MeetingRoomScreen = lazy(() => import('./features/community/MeetingRoomScreen'));
+
 export function App() {
   const auth = useAuth();
   // The real-time line is open while someone is signed in (lib/realtime.ts).
@@ -607,6 +609,16 @@ export function App() {
         element={
           <SignedInOnly>
             <NewMeetingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/community/meetings/:meetingId/room"
+        element={
+          <SignedInOnly>
+            <Suspense fallback={<div role="status">…</div>}>
+              <MeetingRoomScreen />
+            </Suspense>
           </SignedInOnly>
         }
       />

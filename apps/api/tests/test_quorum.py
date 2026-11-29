@@ -57,3 +57,14 @@ def test_the_protocol_lists_units_quorum_and_votes_by_ideal_parts(client, db, b)
     assert "Кворумът е налице." in text
     assert "Ап. 2 · Вход А — 20 % — чрез пълномощник" in text
     assert "„за“ 40 %, „против“ 20 %" in text and "поне 51 % от всички идеални части" in text
+
+    # Every member downloads the same published document, including the attendance and shares.
+    from tests.test_meetings import to_past
+
+    to_past(db, meeting["id"])
+    assert client.post(f"{url}/publish", headers=b["manager"]).status_code == 200
+    manager_doc = client.get(f"{url}.docx", headers=b["manager"])
+    owner_doc = client.get(f"{url}.docx", headers=b["owner"])
+    manager_text = "\n".join(p.text for p in Document(io.BytesIO(manager_doc.content)).paragraphs)
+    owner_text = "\n".join(p.text for p in Document(io.BytesIO(owner_doc.content)).paragraphs)
+    assert owner_text == manager_text

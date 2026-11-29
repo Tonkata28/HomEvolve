@@ -72,10 +72,12 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   );
   // The personal dashboard keeps the design's layout even with nothing to show (Figma 714:2995).
   await expect(page.getByRole('region', { name: /За плащане ·/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Няма активна анкета' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Да поставим ли велостойка пред вход Б?' }),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
-  // „Липите“ А has no fees yet: the monthly fee card is left out (Figma 751:2844 has it only with a fee).
-  await expect(page.getByRole('region', { name: /Таксата ти ·/ })).toHaveCount(0);
+  // The current seed includes fees for entrance A and an open poll for entrance B.
+  await expect(page.getByRole('region', { name: /Таксата ти ·/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'home-personal');
 
@@ -139,7 +141,7 @@ test('the personal home shows what is due, the open poll, meetings and the month
   const due = page.getByRole('region', { name: /За плащане ·/ });
   await expect(due).toBeVisible();
   await expect(due.getByRole('link', { name: 'Детайли' })).toHaveAttribute('href', /\/finance$/);
-  await expect(page.getByText('Да бъде ли обновено осветлението във входа?')).toBeVisible();
+  await expect(page.getByText('Кога да е пролетното почистване на мазето?')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
   await expect(page.getByText('Общо събрание').first()).toBeVisible();
   // Instead of signals, this month's fee split by item (Figma 751:2844).

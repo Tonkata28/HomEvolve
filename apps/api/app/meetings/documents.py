@@ -15,6 +15,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from fpdf import FPDF
 
+from app.config import get_settings
 from app.meetings import quorum
 from app.meetings.models import Meeting, MeetingFormat, MeetingKind, Protocol, ProtocolStatus
 
@@ -217,7 +218,13 @@ def invitation_lines(meeting: Meeting, building: str, manager: str) -> list[Line
             f"({FORMATS[meeting.format]}), на място: {meeting.place}."
         ),
     ]
-    if meeting.online_url:
+    if meeting.internal_video:
+        link = (
+            f"{get_settings().app_web_url}/buildings/{meeting.building_id}"
+            f"/community/meetings/{meeting.id}/room"
+        )
+        lines.append(Line(f"Онлайн участие в HomEvolve: {link}"))
+    elif meeting.online_url:
         lines.append(Line(f"Връзка за дистанционно участие: {meeting.online_url}"))
     lines.append(Line("Дневен ред", "heading"))
     lines += [Line(f"{i}. {item.title}") for i, item in enumerate(meeting.agenda, start=1)]

@@ -62,8 +62,8 @@ test('an owner opens "Моят вход" and an offline controller is reported a
   await expectNoHorizontalOverflow(page);
   await shot(page, 'unlock-idle');
 
-  await holdUnlock(page);
-  await expect(page.getByText('Не успяхме да отключим')).toBeVisible();
+  // Offline is known before a command: the control is disabled and no unlock is sent.
+  await expect(page.getByRole('button', { name: 'Отключи', exact: true })).toBeDisabled();
   await expect(
     page.getByText('Устройството на входа няма връзка. Опитай след малко.'),
   ).toBeVisible();
@@ -111,17 +111,39 @@ test('a tenant can open "Моят вход" before a controller is fitted', asyn
   await expect(page.getByText('Няма устройство на входа')).toBeVisible();
 });
 
-
 test('unlock requires a hold and cancelling the hold sends no command', async ({ page }) => {
+  // Give the UI an online synthetic controller; all unlock requests below are intercepted.
+  await page.route('**/api/buildings/*/access', (route) =>
+    route.fulfill({
+      json: {
+        buildingName: 'Сграда „Липите“',
+        entrances: [
+          {
+            entranceId: '00000000-0000-4000-8000-000000000025',
+            entrance: 'А',
+            deviceName: 'Тестов контролер',
+            online: true,
+            relation: 'OWNER',
+            unit: '12',
+          },
+        ],
+      },
+    }),
+  );
   await openLipite(page, 'sobstvenik@example.com');
   await page.getByRole('link', { name: 'Отключи входа' }).click();
   const button = page.getByRole('button', { name: 'Отключи', exact: true });
   let requests = 0;
   await page.route('**/api/entrances/*/unlock', async (route) => {
     requests += 1;
-    await route.fulfill({ status: 201, json: {
-      id: '00000000-0000-4000-8000-000000000001', status: 'FAILED', reason: 'DEVICE_OFFLINE',
-    } });
+    await route.fulfill({
+      status: 201,
+      json: {
+        id: '00000000-0000-4000-8000-000000000001',
+        status: 'FAILED',
+        reason: 'DEVICE_OFFLINE',
+      },
+    });
   });
   await button.click();
   await page.waitForTimeout(1100);

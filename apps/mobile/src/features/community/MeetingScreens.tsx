@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Download, FileText, Plus, Sparkles, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
@@ -25,6 +25,7 @@ import {
   ProtocolData,
   ProtocolItem,
   publishProtocol,
+  roomKey,
   saveProtocol,
   AttendanceMode,
   Majority,
@@ -115,6 +116,7 @@ export function NewMeetingScreen() {
   const [place, setPlace] = useState('');
   const [format, setFormat] = useState<MeetingFormat>('IN_PERSON');
   const [onlineUrl, setOnlineUrl] = useState('');
+  const [internalVideo, setInternalVideo] = useState(true);
   const [chair, setChair] = useState('');
   const [secretary, setSecretary] = useState('');
   const [agenda, setAgenda] = useState(['']);
@@ -128,9 +130,10 @@ export function NewMeetingScreen() {
         condominiumId: condominiumId ?? managed[0]?.condominiumId,
         kind,
         startsAt: new Date(`${date}T${time}`).toISOString(),
-        place,
+        place: format === 'ONLINE' && internalVideo ? t.videoMeeting.integrated : place,
         format,
-        onlineUrl: format === 'IN_PERSON' ? null : onlineUrl,
+        onlineUrl: format === 'IN_PERSON' || internalVideo ? null : onlineUrl,
+        internalVideo: format !== 'IN_PERSON' && internalVideo,
         chair: chair || null,
         secretary: secretary || null,
         agenda: agenda.map((a) => a.trim()).filter(Boolean),
@@ -141,7 +144,10 @@ export function NewMeetingScreen() {
     },
   });
   const valid =
-    date && time && place.trim().length >= 2 && agenda.some((a) => a.trim().length >= 2);
+    date &&
+    time &&
+    ((format === 'ONLINE' && internalVideo) || place.trim().length >= 2) &&
+    agenda.some((a) => a.trim().length >= 2);
 
   return (
     <ChatSubLayout
@@ -192,12 +198,14 @@ export function NewMeetingScreen() {
           />
         </div>
         {shortNotice && <p className="type-caption text-warning">{t.meetings.shortNotice}</p>}
-        <TextField
-          label={t.meetings.placeLabel}
-          placeholder={t.meetings.placePlaceholder}
-          value={place}
-          onChange={(event) => setPlace(event.target.value)}
-        />
+        {(format !== 'ONLINE' || !internalVideo) && (
+          <TextField
+            label={t.meetings.placeLabel}
+            placeholder={t.meetings.placePlaceholder}
+            value={place}
+            onChange={(event) => setPlace(event.target.value)}
+          />
+        )}
         <Question label={t.meetings.format}>
           <Segmented
             label={t.meetings.format}
@@ -210,13 +218,30 @@ export function NewMeetingScreen() {
           />
         </Question>
         {format !== 'IN_PERSON' && (
-          <TextField
-            label={t.meetings.onlineUrl}
-            type="url"
-            placeholder="https://"
-            value={onlineUrl}
-            onChange={(event) => setOnlineUrl(event.target.value)}
-          />
+          <>
+            <Question label={t.videoMeeting.provider}>
+              <Segmented
+                label={t.videoMeeting.provider}
+                value={internalVideo ? 'INTERNAL' : 'EXTERNAL'}
+                options={[
+                  ['INTERNAL', t.videoMeeting.integrated],
+                  ['EXTERNAL', t.videoMeeting.external],
+                ]}
+                onChange={(value) => setInternalVideo(value === 'INTERNAL')}
+              />
+            </Question>
+            {internalVideo ? (
+              <p className="type-caption text-text-muted">{t.videoMeeting.windowHint}</p>
+            ) : (
+              <TextField
+                label={t.meetings.onlineUrl}
+                type="url"
+                placeholder="https://"
+                value={onlineUrl}
+                onChange={(event) => setOnlineUrl(event.target.value)}
+              />
+            )}
+          </>
         )}
         <div className="grid grid-cols-2 gap-3">
           <TextField
@@ -284,6 +309,7 @@ export function ProtocolScreen() {
   const query = useQuery({
     queryKey: ['community', buildingId, 'protocol', meetingId],
     queryFn: () => fetchProtocol(meetingId),
+    refetchInterval: 10_000,
   });
   const back = `/buildings/${buildingId}/community?tab=meetings`;
   return (
@@ -317,6 +343,8 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
   const meeting = data.meeting;
   const discussion = meeting.kind === 'DISCUSSION';
   const published = data.info?.status === 'PUBLISHED';
+  const readOnly = published || meeting.cancelled;
+  const roomNeedsEnd = meeting.internalVideo && !meeting.roomEndedAt;
   const [fileError, setFileError] = useState<unknown>(null);
   const [form, setForm] = useState<ProtocolAnswers>(
     () =>
@@ -335,13 +363,19 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
   const refresh = (result: ProtocolData) => {
     queryClient.setQueryData(['community', buildingId, 'protocol', meeting.id], result);
     queryClient.invalidateQueries({ queryKey: meetingsKey(buildingId) });
+    queryClient.invalidateQueries({ queryKey: roomKey(meeting.id) });
   };
   const save = useMutation({
     mutationFn: () => saveProtocol(meeting.id, clean(form)),
     onSuccess: refresh,
   });
   const publish = useMutation({
-    mutationFn: () => publishProtocol(meeting.id),
+    mutationFn: async () => {
+      // Include the final edits made since the last manual draft save.
+      const saved = await saveProtocol(meeting.id, clean(form));
+      refresh(saved);
+      return publishProtocol(meeting.id);
+    },
     onSuccess: refresh,
   });
   const cancel = useMutation({
@@ -397,8 +431,9 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
           {t.meetings.status(data.info.version, data.info.authorName)}
         </p>
       )}
+      {meeting.cancelled && <FormMessage kind="error">{t.meetings.cancelled}</FormMessage>}
       {published && <FormMessage kind="success">{t.meetings.readOnly}</FormMessage>}
-      <fieldset disabled={published} className="flex flex-col gap-4">
+      <fieldset disabled={readOnly || publish.isPending} className="flex flex-col gap-4">
         <TextField
           label={t.meetings.chair}
           value={form.chair}
@@ -760,7 +795,7 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
         />
       </fieldset>
 
-      {!published && (
+      {!readOnly && (
         <AiEditor
           meetingId={meeting.id}
           form={clean(form)}
@@ -790,10 +825,15 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
         </FormMessage>
       ) : null}
       <div className="flex flex-col gap-3 pb-4">
-        {!published && (
+        {!readOnly && (
           <Button
             loading={save.isPending}
-            disabled={form.chair.trim().length < 2 || form.secretary.trim().length < 2}
+            disabled={
+              form.chair.trim().length < 2 ||
+              form.secretary.trim().length < 2 ||
+              publish.isPending ||
+              cancel.isPending
+            }
             onClick={() => save.mutate()}
           >
             {t.meetings.saveDraft}
@@ -823,22 +863,30 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
             </Button>
           </div>
         )}
-        {data.info && !published && (
+        {data.info && !readOnly && (
           <>
             <Button
               variant="secondary"
-              disabled={!meeting.past}
+              disabled={!meeting.past || roomNeedsEnd || save.isPending || cancel.isPending}
               loading={publish.isPending}
               onClick={() => setConfirming('publish')}
             >
               {t.meetings.publish}
             </Button>
+            {roomNeedsEnd && (
+              <Link
+                to={`/buildings/${buildingId}/community/meetings/${meeting.id}/room`}
+                className="type-link text-center text-action"
+              >
+                {t.meetings.endVideoFirst}
+              </Link>
+            )}
             {!meeting.past && (
               <p className="type-caption text-center text-text-muted">{t.meetings.publishAfter}</p>
             )}
           </>
         )}
-        {!meeting.past && !meeting.cancelled && (
+        {!meeting.past && meeting.upcoming && !readOnly && (
           <button
             type="button"
             onClick={() => setConfirming('cancel')}

@@ -48,6 +48,7 @@ test('an owner sees their apartment, its people and the building', async ({ page
   await page.getByRole('link', { name: /За сградата/ }).click();
   await expect(page.getByText('Иван Димитров')).toBeVisible();
   await expect(page.getByText('Домоуправител на Вход А')).toBeVisible();
+  await page.getByRole('link', { name: /Структура Входове/ }).click();
   await expect(page.getByRole('heading', { name: 'Структура' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'building-about');
@@ -65,9 +66,13 @@ test('a manager searches and filters the register of units', async ({ page }) =>
 
   await page.getByLabel('Номер, етаж или собственик').fill('11');
   await expect(page.getByRole('link', { name: /Апартамент 11/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Апартамент 9/ })).toBeHidden();
+  // Apartment 9 can match the search through a newly approved owner's name.
+  await expect(page.getByRole('link', { name: /Апартамент 7\b/ })).toBeHidden();
   await page.getByLabel('Номер, етаж или собственик').fill('');
   await page.getByRole('button', { name: 'За проверка' }).click();
-  await expect(page.getByRole('button', { name: 'За проверка' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'За проверка' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expectNoHorizontalOverflow(page);
 });

@@ -15,17 +15,18 @@ test.afterAll(() => mail.stop());
 
 test('a manager keeps the cash book', async ({ page, request }) => {
   const fresh = await newBuilding(request, mail, 'cash');
-  await request.post(`${API}/condominiums/${fresh.condominiumId}/fee-rules`, {
+  const feeRule = await request.post(`${API}/condominiums/${fresh.condominiumId}/fee-rules`, {
     headers: { Authorization: `Bearer ${fresh.accessToken}` },
     data: {
       category: 'CLEANING',
       basis: 'PER_UNIT',
       amountCents: 500,
+      decision: 'Протокол от тестовото общо събрание, т. 1',
       starts: new Date().toISOString().slice(0, 8) + '01',
     },
   });
+  expect(feeRule.status()).toBe(201);
   await signInWith(page, fresh.refreshToken);
-  page.on('dialog', (dialog) => dialog.accept('Грешна сума'));
   const base = `/buildings/${fresh.buildingId}/finance`;
 
   // Income in cash for apartment 2 (AT16).
@@ -83,6 +84,11 @@ test('a manager keeps the cash book', async ({ page, request }) => {
 
   // A reversal keeps both records (AT17).
   await page.getByRole('button', { name: 'Сторнирай' }).click();
+  const reasonDialog = page.getByRole('dialog', {
+    name: 'Защо сторнираш записа? Причината остава в книгата.',
+  });
+  await reasonDialog.getByRole('textbox').fill('Грешна сума');
+  await reasonDialog.getByRole('button', { name: 'Сторнирай', exact: true }).click();
   await expect(page.getByText('Сторниран: Грешна сума')).toBeVisible();
 
   await page.goto(`${base}/cash?condominium=${fresh.condominiumId}`);

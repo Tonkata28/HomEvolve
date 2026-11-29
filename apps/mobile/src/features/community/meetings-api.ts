@@ -22,11 +22,14 @@ export interface Meeting {
   place: string;
   format: MeetingFormat;
   onlineUrl: string | null;
+  internalVideo: boolean;
+  roomEndedAt: string | null;
   chair: string | null;
   secretary: string | null;
   agenda: { id: string; title: string }[];
   cancelled: boolean;
   past: boolean;
+  upcoming: boolean;
   myIntention: boolean | null;
   going: number;
   notGoing: number;
@@ -92,6 +95,7 @@ export const planMeeting = (
     place: string;
     format: MeetingFormat;
     onlineUrl: string | null;
+    internalVideo?: boolean;
     chair: string | null;
     secretary: string | null;
     agenda: string[];
@@ -141,3 +145,25 @@ export async function downloadDocx(meetingId: string, name: string): Promise<voi
   link.click();
   URL.revokeObjectURL(link.href);
 }
+
+export interface MeetingRoom {
+  meetingId: string;
+  buildingId: string;
+  startsAt: string;
+  opensAt: string;
+  serverNow: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  state: 'SCHEDULED' | 'WAITING' | 'LIVE' | 'ENDED' | 'CANCELLED';
+  configured: boolean;
+  canHost: boolean;
+  canJoin: boolean;
+  agenda: string[];
+}
+export const roomKey = (id: string) => ['meeting-room', id] as const;
+export const fetchMeetingRoom = (id: string) => api<MeetingRoom>('GET', `/meetings/${id}/room`);
+export const joinMeetingRoom = (id: string) =>
+  api<{ url: string; token: string }>('POST', `/meetings/${id}/room/join`);
+export const startMeetingRoom = (id: string) =>
+  api<MeetingRoom>('POST', `/meetings/${id}/room/start`);
+export const endMeetingRoom = (id: string) => api<MeetingRoom>('POST', `/meetings/${id}/room/end`);

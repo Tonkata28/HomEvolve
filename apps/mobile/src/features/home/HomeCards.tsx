@@ -161,7 +161,7 @@ function PillLink({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
-/** The next three meetings that are not cancelled. */
+/** The same server-classified upcoming meetings as the Community tab. */
 export function UpcomingCard({
   buildingId,
   always = false,
@@ -172,9 +172,10 @@ export function UpcomingCard({
   const meetings = useQuery({
     queryKey: meetingsKey(buildingId),
     queryFn: () => fetchMeetings(buildingId),
+    refetchInterval: 15_000,
   });
   const next = (meetings.data ?? [])
-    .filter((m) => !m.past && !m.cancelled)
+    .filter((m) => m.upcoming)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 3);
   if (next.length === 0 && !always) return null;
