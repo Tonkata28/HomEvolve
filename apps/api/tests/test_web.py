@@ -109,3 +109,81 @@ def test_https_requests_are_not_redirected(production_app):
         "/api/nothing-here", headers={"x-forwarded-proto": "https"}, follow_redirects=False
     )
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("tokens", ["valid", "forged", "expired", "missing_claims"])
+def test_general_limits_use_only_verified_users(monkeypatch, tokens):
+    import time
+    import uuid
+
+    import jwt
+
+    from app.errors import ApiError
+
+    secret = "rate-limit-test-secret-for-signature-verification"
+    monkeypatch.setattr(
+        rate_limit, "get_settings", lambda: SimpleNamespace(app_env="production", jwt_secret=secret)
+    )
+    ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+
+    def request(subject, session=None):
+        payload = {"sub": subject, "sid": session or str(uuid.uuid4()), "exp": time.time() + 60}
+        if tokens == "expired":
+            payload["exp"] = time.time() - 1
+        elif tokens == "missing_claims":
+            del payload["exp"]
+        token = jwt.encode(
+            payload,
+            "wrong-secret-long-enough-for-sha256-tests" if tokens == "forged" else secret,
+            algorithm="HS256",
+        )
+        return SimpleNamespace(
+            headers={"authorization": "Bearer " + token}, client=SimpleNamespace(host="same-wifi")
+        )
+
+    a, b = request(ids[0]), request(ids[1])
+    for _ in range(120):
+        rate_limit.check(a, "default", 120)
+    with pytest.raises(ApiError) as limited:
+        rate_limit.check(a, "default", 120)
+    assert limited.value.status == 429
+    if tokens == "valid":
+        # A different account on the same Wi-Fi retains its own full budget.
+        for _ in range(120):
+            rate_limit.check(b, "default", 120)
+        # Refreshing or signing in again must not create a new budget for the same user.
+        with pytest.raises(ApiError):
+            rate_limit.check(request(ids[0]), "default", 120)
+    else:
+        # Forged/expired tokens cannot create arbitrary buckets to bypass IP protection.
+        with pytest.raises(ApiError):
+            rate_limit.check(b, "default", 120)
+
+
+def test_sensitive_limits_remain_shared_per_ip(monkeypatch):
+    import time
+    import uuid
+
+    import jwt
+
+    from app.errors import ApiError
+
+    secret = "rate-limit-test-secret-for-signature-verification"
+    monkeypatch.setattr(
+        rate_limit, "get_settings", lambda: SimpleNamespace(app_env="production", jwt_secret=secret)
+    )
+    for _ in range(10):
+        token = jwt.encode(
+            {"sub": str(uuid.uuid4()), "sid": str(uuid.uuid4()), "exp": time.time() + 60},
+            secret,
+            algorithm="HS256",
+        )
+        request = SimpleNamespace(
+            headers={"authorization": "Bearer " + token},
+            client=SimpleNamespace(host="same-wifi"),
+            url=SimpleNamespace(path="/api/auth/login"),
+        )
+        rate_limit.sensitive_limit(request)
+    with pytest.raises(ApiError) as limited:
+        rate_limit.sensitive_limit(request)
+    assert limited.value.status == 429

@@ -35,6 +35,7 @@ import './meeting-room.css';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { errorMessage } from '../../lib/error-message';
+import { ApiRequestError } from '../../lib/api-client';
 import { t } from '../../strings';
 import { useAuth } from '../auth/auth-context';
 import { ConfirmDialog } from './ui';
@@ -58,7 +59,8 @@ export default function MeetingRoomScreen() {
   const room = useQuery({
     queryKey: roomKey(meetingId),
     queryFn: () => fetchMeetingRoom(meetingId),
-    refetchInterval: 3000,
+    // Slow background status checks after a failure; the media connection is independent.
+    refetchInterval: (query) => (query.state.error ? 15000 : 3000),
     retry: false,
   });
   const [choices, setChoices] = useState<LocalUserChoices | null>(null);
@@ -87,16 +89,21 @@ export default function MeetingRoomScreen() {
     },
   });
   const resetJoin = join.reset;
+  // A temporary status failure must not destroy a healthy LiveKit connection.
+  const accessLost =
+    room.isError &&
+    room.error instanceof ApiRequestError &&
+    [401, 403, 404].includes(room.error.status);
   useEffect(() => {
-    if (room.isError && inCall) {
+    if (accessLost && inCall) {
       setInCall(false);
       resetJoin();
       setDisconnected(true);
     }
-  }, [room.isError, inCall, resetJoin]);
+  }, [accessLost, inCall, resetJoin]);
   const data = room.data;
   const terminal = data?.state === 'ENDED' || data?.state === 'CANCELLED';
-  const connected = inCall && !!join.data && !terminal && !room.isError;
+  const connected = inCall && !!join.data && !terminal && !accessLost;
   function leave() {
     setInCall(false);
     join.reset();

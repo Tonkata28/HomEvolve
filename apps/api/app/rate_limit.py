@@ -1,15 +1,17 @@
-"""Rate limiting: how many requests one IP address may make per minute.
+"""Rate limiting: independent budgets for signed-in users sharing an IP address.
 
-A fixed one-minute window per (route, address). Kept in memory, which is enough for the
+A fixed one-minute window per budget and identity. Kept in memory, which is enough for the
 single server process the project runs.
 
-- Every route: 120 requests per minute (middleware in main.py).
+- General requests: 120 per minute per signed user, or per IP when unsigned.
 - Passwords, codes and e-mail sending: 10 per minute (`sensitive_limit` on the route).
 """
 
 import threading
 import time
+import uuid
 
+import jwt
 from fastapi import Request
 
 from app.config import get_settings
@@ -65,8 +67,34 @@ def client_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def general_identity(request: Request) -> str:
+    """Use only a verified signed subject for the general budget; never trust raw headers.
+
+    This does not authorize requests: route authentication still checks the session in the DB.
+    Sensitive endpoints always retain their separate IP-based budget.
+    """
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and token:
+        try:
+            payload = jwt.decode(
+                token,
+                get_settings().jwt_secret,
+                algorithms=["HS256"],
+                options={"require": ["sub", "sid", "exp"]},
+            )
+            subject = uuid.UUID(payload["sub"])
+            uuid.UUID(payload["sid"])
+            return f"user:{subject}"
+        except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
+            pass
+    return f"ip:{client_address(request)}"
+
+
 def check(request: Request, bucket: str, limit: int) -> None:
-    if limiter_enabled() and not limiter.hit(f"{bucket}:{client_address(request)}", limit):
+    if not limiter_enabled():
+        return
+    identity = general_identity(request) if bucket == "default" else client_address(request)
+    if not limiter.hit(f"{bucket}:{identity}", limit):
         raise ApiError(429, ErrorCode.RATE_LIMITED, "Too many requests")
 
 

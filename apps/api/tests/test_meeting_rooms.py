@@ -197,3 +197,23 @@ async def test_simultaneous_join_and_end_do_not_block_the_server_loop(b, meeting
             assert (await http.post(url(meeting) + "/join", headers=b["owner"])).status_code == 409
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def test_room_polling_accounts_on_one_ip_have_independent_budgets(
+    client, b, meeting, video_config, monkeypatch
+):  # noqa: F811
+    from app.rate_limit import limiter
+
+    clock(monkeypatch, START)
+    limiter.reset()
+    monkeypatch.setattr("app.rate_limit.limiter_enabled", lambda: True)
+    # Both users share TestClient's source address. Their combined polling exceeds 120.
+    for _ in range(65):
+        for role in ("manager", "owner"):
+            assert client.get(url(meeting), headers=b[role]).status_code == 200
+    # A user still cannot flood the service or borrow another user's remaining budget.
+    for _ in range(55):
+        assert client.get(url(meeting), headers=b["manager"]).status_code == 200
+    assert client.get(url(meeting), headers=b["manager"]).status_code == 429
+    assert client.get(url(meeting), headers=b["owner"]).status_code == 200
+    assert client.get(url(meeting), headers=b["stranger"]).status_code in (403, 404)
