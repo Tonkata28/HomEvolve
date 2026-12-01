@@ -170,14 +170,13 @@ def report(
 ) -> ReportOut:
     """Totals of one month. Every member of the condominium may see them (transparency, FIN07)."""
     condominium = _member_condominium(db, user, building_id, condominium_id)
-    periods = list(
-        db.scalars(
-            select(Charge.period)
-            .where(Charge.condominium_id == condominium.id)
-            .distinct()
-            .order_by(Charge.period.desc())
-        )
+    # A month with expenses but no charges yet (the new month before the fees are issued, the months
+    # before the first fees) must still be selectable, or its expenses never show in a report.
+    charged_months = set(
+        db.scalars(select(Charge.period).where(Charge.condominium_id == condominium.id).distinct())
     )
+    spent_months = {e.spent_on.replace(day=1) for e in cash.expenses_of(db, condominium.id)}
+    periods = sorted(charged_months | spent_months, reverse=True)
     month = month or (periods[0] if periods else this_month())
     charges = _charges(db, condominium.id, month)
     totals = _category_totals(charges, paid_by_charge(db, [c.id for c in charges]))
