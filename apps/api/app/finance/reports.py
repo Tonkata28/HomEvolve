@@ -17,7 +17,7 @@ from app.auth.models import User
 from app.buildings import access
 from app.buildings.models import Condominium, Entrance, Occupancy, Ownership, Person, Unit
 from app.config import get_settings
-from app.db import utcnow
+from app.db import local_today
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import next_month, this_month, units_of
 from app.finance.labels import CATEGORY_NAMES, unit_label
@@ -228,7 +228,7 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
     entrance = db.get(Entrance, unit.entrance_id)
     charges = db.scalars(select(Charge).where(Charge.unit_id == unit.id).order_by(Charge.category)).all()
     paid = paid_by_charge(db, [c.id for c in charges])
-    today = utcnow().date()
+    today = local_today()
 
     by_month: dict[date, list[Charge]] = defaultdict(list)
     for charge in charges:
@@ -335,7 +335,7 @@ def _collection(db: DbSession, condominium_id: uuid.UUID) -> CollectionOut:
 def unit_debt(db: DbSession, unit_id: uuid.UUID) -> int:
     """What a unit still owes after the due dates (the same rule as the unpaid list)."""
     charges = db.scalars(
-        select(Charge).where(Charge.unit_id == unit_id, Charge.due_date < utcnow().date())
+        select(Charge).where(Charge.unit_id == unit_id, Charge.due_date < local_today())
     ).all()
     paid = paid_by_charge(db, [c.id for c in charges])
     return sum(max(c.amount_cents - paid.get(c.id, 0), 0) for c in charges)
@@ -343,7 +343,7 @@ def unit_debt(db: DbSession, unit_id: uuid.UUID) -> int:
 
 def _overdue_units(db: DbSession, condominium_id: uuid.UUID) -> list[UnpaidUnitOut]:
     """Apartments with money left after the due date, largest debt first."""
-    today = utcnow().date()
+    today = local_today()
     charges = db.scalars(
         select(Charge).where(Charge.condominium_id == condominium_id, Charge.due_date < today)
     ).all()

@@ -39,7 +39,7 @@ from app.buildings.models import (
     Unit,
 )
 from app.buildings.setup import create_structure, find_unit, make_manager
-from app.db import get_session_factory, utcnow
+from app.db import get_session_factory, local_today, utcnow
 from app.finance.charges import generate_month, this_month, units_of
 from app.finance.models import (
     Charge,
@@ -257,7 +257,7 @@ def seed_cash(db: DbSession) -> bool:
             data=base64.b64encode(DEMO_INVOICE).decode(),
         ),
     )
-    today = utcnow().date()
+    today = local_today()
     cash.record_expense(
         db,
         maria,
