@@ -1176,10 +1176,9 @@ export const bg = {
     noCandidates: 'Още няма регистрирани собственици, освен теб.',
     removeController: 'Без контрольор',
     // Reports
-    expensesBadge: (amount: string) => `Разходи ${amount}`,
-    expensesByCategory: 'Разходи по категории',
-    expensesTotal: 'Общо разходи',
-    noExpenses: 'Няма разходи за този месец.',
+    byCategoryWithPaid: 'Събрано и платено по категории',
+    paidOut: (amount: string) => `платени ${amount}`,
+    expensesTotal: 'Общо платени',
     monthExpenses: 'Разходите за месеца',
   },
 

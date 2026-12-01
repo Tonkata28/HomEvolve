@@ -178,6 +178,19 @@ export function ReportsScreen() {
     queryFn: () => fetchReport(buildingId, condominiumId, month),
   });
   const report = query.data;
+  // Collected and paid out side by side, per item: a category with expenses but no charges still shows.
+  const rows = report
+    ? [
+        ...report.categories.map((c) => ({
+          category: c.category,
+          collectedCents: c.collectedCents,
+          paidCents: report.expenses.find((e) => e.category === c.category)?.amountCents ?? 0,
+        })),
+        ...report.expenses
+          .filter((e) => !report.categories.some((c) => c.category === e.category))
+          .map((e) => ({ category: e.category, collectedCents: 0, paidCents: e.amountCents })),
+      ]
+    : [];
 
   async function downloadCsv() {
     if (!report) return;
@@ -226,45 +239,39 @@ export function ReportsScreen() {
             <p className="type-caption text-text-muted">
               {t.finance.collectedInBuilding(monthName(report.period))}
             </p>
-            <div className="mt-1 flex items-center justify-between gap-3">
-              <p className="type-display text-action">
-                {euroShort(report.collectedCents).replace(' €', '')} /{' '}
-                {euroShort(report.chargedCents)}
-              </p>
+            <p className="type-display mt-1 text-action">
+              {euroShort(report.collectedCents).replace(' €', '')} /{' '}
+              {euroShort(report.chargedCents)}
+            </p>
+            <p className="type-caption-strong mt-4 text-action">
+              {report.expenses.length > 0 ? t.cash.byCategoryWithPaid : t.finance.byCategory}
+            </p>
+            {rows.length === 0 && (
+              <p className="type-body py-1.5 text-text-muted">{t.finance.noChargesMonth}</p>
+            )}
+            <ul className="mt-1">
+              {rows.map((row) => (
+                <li
+                  key={row.category}
+                  className="type-body flex justify-between gap-3 py-1.5 text-text"
+                >
+                  <span>{t.finance.categories[row.category]}</span>
+                  <span className="text-right">
+                    {euro(row.collectedCents)}
+                    {row.paidCents > 0 && (
+                      <span className="type-caption block text-text-muted">
+                        {t.cash.paidOut(euro(row.paidCents))}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
               {report.expensesCents > 0 && (
-                <span className="type-caption-strong rounded-pill bg-action-soft px-3 py-1 text-action">
-                  {t.cash.expensesBadge(euroShort(report.expensesCents))}
-                </span>
-              )}
-            </div>
-            <p className="type-caption-strong mt-4 text-action">{t.cash.expensesByCategory}</p>
-            {report.expenses.length === 0 ? (
-              <p className="type-body py-1.5 text-text-muted">{t.cash.noExpenses}</p>
-            ) : (
-              <ul className="mt-1">
-                {report.expenses.map((e) => (
-                  <li key={e.category} className="type-body flex justify-between py-1.5 text-text">
-                    <span>{t.finance.categories[e.category]}</span>
-                    <span>{euro(e.amountCents)}</span>
-                  </li>
-                ))}
                 <li className="type-body-strong flex justify-between pt-2 text-text">
                   <span>{t.cash.expensesTotal}</span>
                   <span>{euro(report.expensesCents)}</span>
                 </li>
-              </ul>
-            )}
-            <p className="type-caption-strong mt-4 text-action">{t.finance.byCategory}</p>
-            {report.categories.length === 0 && (
-              <p className="type-body py-1.5 text-text-muted">{t.finance.noChargesMonth}</p>
-            )}
-            <ul className="mt-1">
-              {report.categories.map((c) => (
-                <li key={c.category} className="type-body flex justify-between py-1.5 text-text">
-                  <span>{t.finance.categories[c.category]}</span>
-                  <span>{euro(c.collectedCents)}</span>
-                </li>
-              ))}
+              )}
             </ul>
           </section>
           <MonthExpenses
