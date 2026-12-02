@@ -168,4 +168,6 @@ test('building chat opens in the meeting, composes a message and closes without 
   await page.keyboard.press('Escape');
   await expect(chat).toHaveCount(0);
   await expect(open).toBeFocused();
+  // Reloads of the messages can still be in flight; end the mock without failing them.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
