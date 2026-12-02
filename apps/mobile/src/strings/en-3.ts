@@ -293,10 +293,9 @@ export const en3 = {
     noController: 'None chosen',
     noCandidates: 'No other registered owners yet.',
     removeController: 'No controller',
-    expensesBadge: (amount: string) => `Expenses ${amount}`,
-    expensesByCategory: 'Expenses by category',
-    expensesTotal: 'Total expenses',
-    noExpenses: 'No expenses this month.',
+    byCategoryWithPaid: 'Collected and paid by item',
+    paidOut: (amount: string) => `paid ${amount}`,
+    expensesTotal: 'Total paid out',
     monthExpenses: "The month's expenses",
   },
 

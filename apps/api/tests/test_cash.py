@@ -9,7 +9,7 @@ from sqlalchemy.exc import DBAPIError
 from app.auth import sessions
 from app.buildings.models import ManagementMode, Person
 from app.buildings.setup import find_unit
-from app.finance.charges import this_month
+from app.finance.charges import next_month, this_month
 from app.seed import create_building, demo_user, make_manager, make_owner, make_tenant, three_per_floor
 
 PDF = base64.b64encode(b"%PDF-1.4 invoice 4182").decode()
@@ -281,6 +281,16 @@ def test_owners_see_and_dispute_expenses_but_not_the_book(client, b):
         f"/api/buildings/{b['building']}/finance/report?condominiumId={b['condo']}", headers=b["owner"]
     ).json()
     assert report["expensesCents"] == 12000 and report["expenses"][0]["category"] == "MAINTENANCE"
+
+
+def test_a_month_with_expenses_but_no_charges_is_in_the_report(client, b):
+    later = next_month(next_month(this_month()))  # no fees are issued for it
+    doc = upload(client, b).json()["id"]
+    assert expense(client, b, documentId=doc, spentOn=later.isoformat()).status_code == 201
+    url = f"/api/buildings/{b['building']}/finance/report?condominiumId={b['condo']}"
+    report = client.get(url, headers=b["owner"]).json()
+    assert report["periods"][0] == later.isoformat()
+    assert report["period"] == later.isoformat() and report["expensesCents"] == 12000
 
 
 def test_files_and_the_repair_fund_are_checked(client, b):

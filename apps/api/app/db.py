@@ -4,12 +4,15 @@ Each request gets its own session (see `get_db`); services commit when their wor
 """
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
+
+SOFIA = ZoneInfo("Europe/Sofia")
 
 
 class Base(DeclarativeBase):
@@ -19,6 +22,12 @@ class Base(DeclarativeBase):
 def utcnow() -> datetime:
     """Current time in UTC without a time zone, the way the columns store it (timestamp(3))."""
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+def local_today() -> date:
+    """Today's date in Bulgaria. Months and due dates follow the local calendar, not UTC: between
+    00:00 and 02:00 (03:00 in summer) on the 1st, UTC is still in the previous month."""
+    return datetime.now(SOFIA).date()
 
 
 _engine = None

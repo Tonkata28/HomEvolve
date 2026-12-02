@@ -18,7 +18,7 @@ from app.auth.models import User
 from app.buildings import access
 from app.buildings.dossier import headcount
 from app.buildings.models import Building, Condominium, CondominiumStatus, Entrance, Unit
-from app.db import utcnow
+from app.db import local_today
 from app.errors import ApiError, ErrorCode
 from app.finance.models import (
     Charge,
@@ -45,7 +45,7 @@ LATE_CHARGE_GRACE = timedelta(days=10)
 
 
 def this_month() -> date:
-    return utcnow().date().replace(day=1)
+    return local_today().replace(day=1)
 
 
 def next_month(month: date) -> date:
@@ -135,7 +135,7 @@ def generate_month(db: DbSession, condominium_id: uuid.UUID, month: date) -> int
     if not units:
         return 0
     created = 0
-    today = utcnow().date()
+    today = local_today()
     for rule in active_rules(db, condominium_id, month):
         due_date = month.replace(day=rule.due_day)
         if month == this_month() and due_date < today:

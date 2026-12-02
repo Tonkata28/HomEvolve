@@ -46,7 +46,7 @@ from app.buildings.schemas import (
     RoleOut,
     UnitOut,
 )
-from app.db import utcnow
+from app.db import local_today, utcnow
 from app.errors import ApiError, ErrorCode
 from app.notifications import service as notifications
 from app.notifications.service import Kind
@@ -345,7 +345,7 @@ def decide(
                 "unit": unit.number,
                 "entrance": unit.entrance.name,
                 "unitId": str(unit.id),
-                "due": (utcnow().date() + HOUSE_BOOK_DAYS).isoformat(),
+                "due": (local_today() + HOUSE_BOOK_DAYS).isoformat(),
             },
         )
     db.commit()

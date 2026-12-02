@@ -71,9 +71,12 @@ def test_cash_check_by_the_controller_is_seen_by_everyone_and_never_changes(clie
 )
 def test_cash_check_uses_sofia_day_instead_of_server_timezone(client, b, monkeypatch, instant, local_day):  # noqa: F811
     from app.cash import checks
+    from app.db import SOFIA
 
     _make_controller(client, b)
-    monkeypatch.setattr(checks, "utcnow", lambda: datetime.fromisoformat(instant).replace(tzinfo=None))
+    monkeypatch.setattr(
+        checks, "local_today", lambda: datetime.fromisoformat(instant).astimezone(SOFIA).date()
+    )
     url = f"/api/condominiums/{b['condo']}/cash-checks"
     body = {"checkedOn": local_day, "countedCents": 0, "result": "OK"}
     response = client.post(url, headers=b["controller"], json=body)

@@ -47,7 +47,7 @@ from app.buildings.schemas import (
     RepresentativeIn,
     UsageIn,
 )
-from app.db import utcnow
+from app.db import local_today, utcnow
 from app.errors import ApiError, ErrorCode
 
 DEFAULT_BUSINESS_MULTIPLIER = 3.0
@@ -121,7 +121,7 @@ def headcount(db: DbSession, unit: Unit, month: date) -> tuple[float, float]:
 
 def dossier(db: DbSession, user: User, unit_id: uuid.UUID) -> DossierOut:
     found = _visible(db, user, unit_id)
-    today = month_start(utcnow().date())
+    today = month_start(local_today())
     names: dict[uuid.UUID, str] = {}
     people: list[DossierPersonOut] = []
     for person, relation, link in _people(db, unit_id):
@@ -192,7 +192,7 @@ def edit_person(
     if person is None:
         raise _not_found()
     if data.birth_month is not None:
-        if data.birth_month > utcnow().date():
+        if data.birth_month > local_today():
             raise _invalid("birthMonth", "Датата е в бъдещето")
         person.birth_month = data.birth_month
     if data.lives_here is not None:
