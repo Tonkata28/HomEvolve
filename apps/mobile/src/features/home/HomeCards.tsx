@@ -52,7 +52,17 @@ function DueCard({ buildingId }: { buildingId: string }) {
   const first = units.find((u) => u.dueCents > 0);
   // Months come newest first: the date to show is the oldest unpaid one (it may already be late).
   const firstMonth = first?.months.filter((m) => m.dueCents > 0).at(-1);
-  const label = t.home.dueFor(monthName(currentMonth(), true));
+  // A month charged late gets 10 more days, so last month can still be unpaid without being late.
+  // The sum then covers two months, and the label says so instead of naming only this one.
+  const unpaid = units.flatMap((u) => u.months.filter((m) => m.dueCents > 0));
+  const periods = [...new Set(unpaid.map((m) => m.period))].sort();
+  const earlier = unpaid
+    .filter((m) => !m.overdue && m.period < currentMonth())
+    .reduce((sum, m) => sum + m.dueCents, 0);
+  const label =
+    periods.length > 1
+      ? t.home.dueForMonths(monthName(periods[0]!, true), monthName(periods.at(-1)!))
+      : t.home.dueFor(monthName(periods[0] ?? currentMonth(), true));
 
   return (
     <section className="flex flex-col rounded-xl bg-action-soft p-3.5" aria-label={label}>
@@ -73,6 +83,11 @@ function DueCard({ buildingId }: { buildingId: string }) {
             <p className="type-caption mt-2.5 text-text-muted">{t.home.includesOverdue}</p>
             <p className="type-title-3 text-danger">{euro(overdue)}</p>
           </>
+        )}
+        {overdue === 0 && earlier > 0 && periods[0] && (
+          <p className="type-micro mt-1 text-text-muted">
+            {t.home.includesEarlier(monthName(periods[0]), euro(earlier))}
+          </p>
         )}
       </div>
       <div className={`grid gap-1.5 pt-3 ${first ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -127,7 +142,10 @@ function PollCard({ buildingId }: { buildingId: string }) {
   const canVote = poll.canVote && poll.myOptionId === null;
   return (
     <section className={`${CARD} flex flex-col`}>
-      <h2 className="type-body-strong line-clamp-4 text-text">{poll.question}</h2>
+      {/* Two lines at most, so the poll never makes the row (and the fee card beside it) tall. */}
+      <h2 className="type-body-strong line-clamp-2 text-text" title={poll.question}>
+        {poll.question}
+      </h2>
       <p className="type-micro mt-1 text-text-muted">
         {t.home.pollDeadline(dayMonth(poll.closesAt.slice(0, 10)))}
       </p>

@@ -112,7 +112,8 @@ class SummaryOut(CamelModel):
 
 class PollIn(CamelModel):
     condominium_id: uuid.UUID | None = None
-    question: str = Field(min_length=5, max_length=200)
+    # Short enough to fit two lines on the home screen card; the details go in the answers.
+    question: str = Field(min_length=5, max_length=120)
     options: list[str] = Field(min_length=2, max_length=6)
     days: int = Field(ge=1, le=60)
 

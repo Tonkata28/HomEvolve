@@ -1,13 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
+  CalendarDays,
   ChevronRight,
   Clock,
   DoorOpen,
   KeyRound,
   MapPin,
+  Megaphone,
   Plus,
+  ReceiptText,
   UserRound,
+  Vote,
   X,
 } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -19,14 +23,18 @@ import { FormMessage } from '../../components/FormMessage';
 import { ProfileButton } from '../../components/ProfileMenu';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
-import { t } from '../../strings';
+import { locale, t } from '../../strings';
+import { euro } from '../finance/finance-api';
 import {
   cancelJoinRequest,
   fetchOverview,
+  fetchUpdates,
   MyBuilding,
   MyRequest,
   overviewKey,
   Role,
+  Update,
+  updatesKey,
 } from './buildings-api';
 
 /** The first screen after sign-in: my buildings and my open requests (Figma 745:2473, empty 714:3472). */
@@ -124,6 +132,8 @@ export function MyBuildingsScreen() {
           </ul>
         </section>
       )}
+
+      {overview.data && overview.data.buildings.length > 0 && <Updates />}
     </AppLayout>
   );
 }
@@ -210,18 +220,20 @@ function RequestCard({ request }: { request: MyRequest }) {
             <Clock size={14} strokeWidth={2} aria-hidden="true" />
             {t.buildings.pending}
           </span>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <Chip icon={<Building2 size={14} strokeWidth={1.8} />}>
-              {t.buildings.entranceChip(request.entrance)}
-            </Chip>
-            <Chip icon={<DoorOpen size={14} strokeWidth={1.8} />}>
-              {t.buildings.unitChip(request.unit)}
-            </Chip>
-            <Chip icon={<UserRound size={14} strokeWidth={1.8} />}>
-              {request.role === 'OWNER' ? t.buildings.owner : t.buildings.tenant}
-            </Chip>
-          </div>
         </div>
+      </div>
+      {/* Under the photo, across the whole card: the three chips always fit on one line, even
+          „Собственик“ on a 360 px phone. Beside the photo they had to break onto a second line. */}
+      <div className="mt-3 flex flex-nowrap gap-1.5">
+        <Chip icon={<Building2 size={14} strokeWidth={1.8} />}>
+          {t.buildings.entranceChip(request.entrance)}
+        </Chip>
+        <Chip icon={<DoorOpen size={14} strokeWidth={1.8} />}>
+          {t.buildings.unitChip(request.unit)}
+        </Chip>
+        <Chip icon={<UserRound size={14} strokeWidth={1.8} />}>
+          {request.role === 'OWNER' ? t.buildings.owner : t.buildings.tenant}
+        </Chip>
       </div>
       {cancel.isError && (
         <div className="mt-3">
@@ -232,9 +244,103 @@ function RequestCard({ request }: { request: MyRequest }) {
   );
 }
 
+/**
+ * „Актуално“ (Figma 745:2473): fees to pay, polls to vote in, meetings and fresh announcements from
+ * all my buildings, worked out on the server from the real data. With nothing to show, the
+ * section is not shown at all, rather than with made-up rows.
+ */
+function Updates() {
+  const updates = useQuery({ queryKey: updatesKey, queryFn: fetchUpdates });
+  if (!updates.data || updates.data.length === 0) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="type-title-3 mb-3 text-text">{t.buildings.updatesTitle}</h2>
+      <ul className="divide-y divide-border rounded-xl bg-surface px-3.5">
+        {updates.data.map((update, i) => (
+          <UpdateRow key={`${update.kind}-${update.buildingId}-${i}`} update={update} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function UpdateRow({ update }: { update: Update }) {
+  const { icon: Icon, title, detail, to, danger } = describe(update);
+  return (
+    <li>
+      <Link to={to} className="flex items-center gap-3.5 py-3">
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+            danger ? 'bg-danger-bg text-danger' : 'bg-action-soft text-action'
+          }`}
+        >
+          <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="type-body-strong block truncate text-text">{title}</span>
+          <span className="type-caption line-clamp-2 text-text-muted">{detail}</span>
+        </span>
+        <ChevronRight
+          size={20}
+          strokeWidth={2}
+          className="shrink-0 text-text-muted"
+          aria-hidden="true"
+        />
+      </Link>
+    </li>
+  );
+}
+
+/** The words, icon and destination of one row; the building's name is always in the detail. */
+function describe(update: Update): {
+  icon: typeof Plus;
+  title: string;
+  detail: string;
+  to: string;
+  danger?: boolean;
+} {
+  const home = `/buildings/${update.buildingId}`;
+  const where = update.buildingName;
+  switch (update.kind) {
+    case 'DUE':
+      return {
+        icon: ReceiptText,
+        title: update.overdue ? t.buildings.updateOverdue : t.buildings.updateDue,
+        detail: `${euro(update.amountCents ?? 0)} · ${where}`,
+        to: `${home}/finance`,
+        danger: update.overdue,
+      };
+    case 'POLL':
+      return {
+        icon: Vote,
+        title: t.buildings.updatePoll,
+        detail: `${update.text ?? ''} · ${where}`,
+        to: `${home}/community?tab=polls`,
+      };
+    case 'MEETING': {
+      const when = new Date(update.at ?? '');
+      const date = when.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+      const time = when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+      return {
+        icon: CalendarDays,
+        title: t.meetings.kinds[update.meetingKind ?? 'GENERAL'],
+        detail: `${date}, ${time} · ${where}`,
+        to: `${home}/community?tab=meetings`,
+      };
+    }
+    case 'ANNOUNCEMENT':
+      return {
+        icon: Megaphone,
+        title: `${t.buildings.updateAnnouncement} · ${where}`,
+        detail: update.text ?? '',
+        to: update.conversationId ? `${home}/chat/${update.conversationId}` : `${home}/community`,
+      };
+  }
+}
+
 function Chip({ icon, children }: { icon: ReactNode; children: string }) {
   return (
-    <span className="type-caption inline-flex items-center gap-1.5 rounded-sm bg-bg px-2 py-1 text-text">
+    <span className="type-caption inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-bg px-2 py-1 whitespace-nowrap text-text">
       <span aria-hidden="true" className="text-text-muted">
         {icon}
       </span>

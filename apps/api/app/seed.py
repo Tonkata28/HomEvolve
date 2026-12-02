@@ -595,6 +595,9 @@ def main() -> None:
         from app.seed_law import seed_law
 
         law = seed_law(db)
+        from app.seed_news import seed_news
+
+        news = seed_news(db)
     print("Demo data created." if created else "Demo data already present; nothing changed.")
     if fees:
         print("Demo fees created.")
@@ -610,6 +613,8 @@ def main() -> None:
         print("Demo residents, chats, polls, signals and meetings created.")
     if law:
         print("Demo data by ЗУЕС added: " + ", ".join(law) + ".")
+    if news:
+        print("Fresh demo news for „Актуално“: " + ", ".join(news) + ".")
 
 
 if __name__ == "__main__":

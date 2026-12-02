@@ -29,6 +29,7 @@ from app.community.router import router as community_router
 from app.config import get_settings
 from app.db import get_db, get_session_factory
 from app.errors import ApiError, error_response, install_error_handlers
+from app.feed.router import router as feed_router
 from app.finance.charges import generate_current_month
 from app.finance.router import router as finance_router
 from app.images.router import router as images_router
@@ -126,6 +127,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     app.include_router(profile_router, prefix="/api")
     app.include_router(buildings_router, prefix="/api")
+    app.include_router(feed_router, prefix="/api")
     app.include_router(finance_router, prefix="/api")
     app.include_router(cash_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")

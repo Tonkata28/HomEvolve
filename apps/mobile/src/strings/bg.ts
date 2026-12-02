@@ -123,6 +123,11 @@ export const bg = {
     entranceChip: (entrance: string) => `Вход ${entrance}`,
     unitChip: (unit: string) => `Ап. ${unit}`,
     address: (address: string, city: string) => `${address}, ${city}`,
+    updatesTitle: 'Актуално',
+    updateDue: 'Неплатена сметка',
+    updateOverdue: 'Просрочена сметка',
+    updatePoll: 'Гласувай в анкета',
+    updateAnnouncement: 'Обявление',
   },
 
   home: {
@@ -163,6 +168,8 @@ export const bg = {
       'декември',
     ],
     dueFor: (month: string) => `За плащане · ${month}`,
+    dueForMonths: (from: string, to: string) => `За плащане · ${from} и ${to}`,
+    includesEarlier: (month: string, sum: string) => `В т.ч. ${month}: ${sum}`,
     dueDate: (date: string, unit: string) => `Падеж: ${date} · ${unit}`,
     includesOverdue: 'Включва просрочени:',
     nothingDueText: 'Всичко е платено',

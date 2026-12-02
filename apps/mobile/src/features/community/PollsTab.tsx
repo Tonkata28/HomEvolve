@@ -277,7 +277,7 @@ export function NewPollScreen() {
         <TextField
           label={t.polls.question}
           placeholder={t.polls.questionPlaceholder}
-          maxLength={200}
+          maxLength={120}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
         />

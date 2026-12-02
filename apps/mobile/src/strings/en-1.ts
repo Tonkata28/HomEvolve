@@ -118,6 +118,11 @@ export const en1 = {
     entranceChip: (entrance: string) => `Entrance ${entrance}`,
     unitChip: (unit: string) => `Apt ${unit}`,
     address: (address: string, city: string) => `${address}, ${city}`,
+    updatesTitle: 'Latest',
+    updateDue: 'Unpaid bill',
+    updateOverdue: 'Overdue bill',
+    updatePoll: 'Vote in a poll',
+    updateAnnouncement: 'Announcement',
   },
 
   home: {
@@ -159,6 +164,8 @@ export const en1 = {
       'December',
     ],
     dueFor: (month: string) => `To pay · ${month}`,
+    dueForMonths: (from: string, to: string) => `To pay · ${from} and ${to}`,
+    includesEarlier: (month: string, sum: string) => `Incl. ${month}: ${sum}`,
     dueDate: (date: string, unit: string) => `Due: ${date} · ${unit}`,
     includesOverdue: 'Includes overdue:',
     nothingDueText: 'All paid',

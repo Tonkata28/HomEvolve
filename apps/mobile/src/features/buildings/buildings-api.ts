@@ -1,4 +1,5 @@
 import { api } from '../../lib/api-client';
+import type { MeetingKind } from '../community/meetings-api';
 
 /** Shapes returned by the API (apps/api/app/buildings/schemas.py). */
 
@@ -49,6 +50,26 @@ export const overviewKey = ['my-buildings'] as const;
 
 export function fetchOverview(): Promise<Overview> {
   return api<Overview>('GET', '/my-buildings');
+}
+
+/** One row of „Актуално“ (apps/api/app/feed): only the fields of its kind are filled. */
+export interface Update {
+  kind: 'DUE' | 'POLL' | 'MEETING' | 'ANNOUNCEMENT';
+  buildingId: string;
+  buildingName: string;
+  amountCents: number | null;
+  overdue: boolean;
+  text: string | null;
+  meetingKind: MeetingKind | null;
+  at: string | null;
+  conversationId: string | null;
+}
+
+/** Under overviewKey, so whatever refreshes „Моите сгради“ refreshes „Актуално“ too. */
+export const updatesKey = [...overviewKey, 'updates'] as const;
+
+export function fetchUpdates(): Promise<Update[]> {
+  return api<Update[]>('GET', '/my-buildings/updates');
 }
 
 export function lookupCode(code: string): Promise<LookupResult> {
