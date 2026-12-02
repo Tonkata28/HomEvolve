@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from tests.test_cash import b  # noqa: F401
 
@@ -82,3 +82,33 @@ def test_cash_check_uses_sofia_day_instead_of_server_timezone(client, b, monkeyp
     tomorrow = date.fromisoformat(local_day) + timedelta(days=1)
     response = client.post(url, headers=b["controller"], json={**body, "checkedOn": tomorrow.isoformat()})
     assert response.status_code == 400
+
+
+def test_a_controller_who_checked_the_cash_can_delete_their_account(client, db, b):  # noqa: F811
+    from app.auth.erasure import erase
+    from app.auth.models import User
+
+    _make_controller(client, b)
+    url = f"/api/condominiums/{b['condo']}/cash-checks"
+    check = {"checkedOn": date.today().isoformat(), "countedCents": 0, "result": "OK"}
+    assert client.post(url, headers=b["controller"], json=check).status_code == 201
+    row = db.execute(text("SELECT * FROM cash_checks")).mappings().one()
+    # Anything but clearing the author is still refused, the author included.
+    for change in (
+        "UPDATE cash_checks SET counted_cents = 1",
+        "UPDATE cash_checks SET author_name = 'Друг'",
+        "UPDATE cash_checks SET author_id = NULL, result = 'VIOLATION'",
+        "UPDATE cash_checks SET author_id = (SELECT id FROM users WHERE id <> cash_checks.author_id LIMIT 1)",
+    ):
+        with pytest.raises(Exception, match="append-only"):
+            db.execute(text(change))
+        db.rollback()
+
+    erase(db, db.scalar(select(User).where(User.id == row["author_id"])))
+    db.commit()
+    after = db.execute(text("SELECT * FROM cash_checks")).mappings().one()
+    assert after["author_id"] is None
+    assert {**after, "author_id": row["author_id"]} == dict(row)  # the check itself is untouched
+    with pytest.raises(Exception, match="append-only"):
+        db.execute(text("DELETE FROM cash_checks"))
+    db.rollback()
