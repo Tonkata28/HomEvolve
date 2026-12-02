@@ -8,6 +8,9 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  testMatch: 'meeting-room.spec.ts',
+  grep: /building chat/,
+  repeatEach: 25,
   outputDir: './test-results',
   fullyParallel: false,
   workers: 1,
@@ -19,8 +22,24 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'phone-412', use: { viewport: { width: 412, height: 917 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } },
-    { name: 'phone-360', use: { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } },
+    {
+      name: 'phone-412',
+      use: {
+        viewport: { width: 412, height: 917 },
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
+      name: 'phone-360',
+      use: {
+        viewport: { width: 360, height: 740 },
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [

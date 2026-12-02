@@ -111,6 +111,30 @@ test('the organizer explicitly starts and ends the meeting', async ({ page }) =>
 test('building chat opens in the meeting, composes a message and closes without navigation', async ({
   page,
 }) => {
+  const t0 = Date.now();
+  const log: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/api/'))
+      log.push(`${Date.now() - t0}ms > ${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  page.on('response', (r) => {
+    if (r.url().includes('/api/'))
+      log.push(
+        `${Date.now() - t0}ms < ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`,
+      );
+  });
+  page.on('console', (m) => log.push(`${Date.now() - t0}ms console.${m.type()}: ${m.text()}`));
+  page.on('pageerror', (e) => log.push(`${Date.now() - t0}ms pageerror: ${e.message}`));
+  (globalThis as { __dbg?: () => Promise<void> }).__dbg = async () => {
+    console.log('==== DEBUG LOG ====\n' + log.join('\n'));
+    console.log(
+      '==== DIALOG ====\n' +
+        (await page
+          .locator('body')
+          .ariaSnapshot()
+          .catch((e) => String(e))),
+    );
+  };
   const buildingId = await login(page);
   await page.route(`**/api/meetings/${id}/room`, (route) =>
     route.fulfill({ json: { ...base, buildingId } }),
@@ -157,7 +181,12 @@ test('building chat opens in the meeting, composes a message and closes without 
     .getByRole('textbox', { name: 'Напиши съобщение...', exact: true })
     .fill('Тест на вградения чат');
   await chat.getByRole('button', { name: 'Изпрати', exact: true }).click();
-  await expect(chat.getByText('Тест на вградения чат', { exact: true })).toBeVisible();
+  try {
+    await expect(chat.getByText('Тест на вградения чат', { exact: true })).toBeVisible();
+  } catch (error) {
+    await (globalThis as { __dbg?: () => Promise<void> }).__dbg?.();
+    throw error;
+  }
   expect(sends).toBe(1);
   await chat.getByRole('button', { name: 'Затвори чата', exact: true }).click();
   await expect(chat).toHaveCount(0);
