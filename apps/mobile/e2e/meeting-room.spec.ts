@@ -115,28 +115,36 @@ test('building chat opens in the meeting, composes a message and closes without 
   await page.route(`**/api/meetings/${id}/room`, (route) =>
     route.fulfill({ json: { ...base, buildingId } }),
   );
+  // The sent message exists only in this mock, so every later load of the messages (a realtime
+  // nudge, a reconnect) must return it too, or a refetch replaces the cache and it disappears.
   let sends = 0;
+  const sent: Record<string, unknown>[] = [];
   await page.route('**/api/chat/conversations/*/messages*', async (route) => {
+    const conversationId = new URL(route.request().url()).pathname.split('/')[4];
+    if (route.request().method() === 'GET') {
+      const response = await route.fetch();
+      const loaded = (await response.json()) as Record<string, unknown>[];
+      const mine = sent.filter((m) => m.conversationId === conversationId);
+      return route.fulfill({ response, json: [...loaded, ...mine] });
+    }
     if (route.request().method() !== 'POST') return route.continue();
     sends++;
     const data = route.request().postDataJSON();
-    const conversationId = new URL(route.request().url()).pathname.split('/')[4];
-    await route.fulfill({
-      status: 201,
-      json: {
-        id: crypto.randomUUID(),
-        conversationId,
-        clientId: data.clientId,
-        senderId: null,
-        senderName: 'Тест',
-        mine: true,
-        kind: 'TEXT',
-        text: data.text,
-        attachment: null,
-        hidden: false,
-        createdAt: new Date().toISOString(),
-      },
-    });
+    const message = {
+      id: crypto.randomUUID(),
+      conversationId,
+      clientId: data.clientId,
+      senderId: null,
+      senderName: 'Тест',
+      mine: true,
+      kind: 'TEXT',
+      text: data.text,
+      attachment: null,
+      hidden: false,
+      createdAt: new Date().toISOString(),
+    };
+    sent.push(message);
+    await route.fulfill({ status: 201, json: message });
   });
   const roomUrl = `/buildings/${buildingId}/community/meetings/${id}/room`;
   await page.goto(roomUrl);
@@ -160,4 +168,6 @@ test('building chat opens in the meeting, composes a message and closes without 
   await page.keyboard.press('Escape');
   await expect(chat).toHaveCount(0);
   await expect(open).toBeFocused();
+  // Reloads of the messages can still be in flight; end the mock without failing them.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
