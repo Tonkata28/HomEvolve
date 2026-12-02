@@ -846,17 +846,22 @@ function Composer({
         return { conversationId, message: await sendMessage(conversationId, body) };
       return sendDirect(buildingId, draftUserId!, body);
     },
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       setText('');
       setAttachment(null);
       setClientId(newClientId());
-      queryClient.setQueryData<InfiniteData<Message[]>>(
-        [...conversationKey(result.conversationId), 'messages'],
-        (data) =>
-          data && !data.pages.flat().some((m) => m.id === result.message.id)
-            ? { ...data, pages: [[...data.pages[0]!, result.message], ...data.pages.slice(1)] }
-            : data,
+      // A reload of the messages that started before this send (a realtime nudge, marking the chat
+      // read) would land after it and overwrite the list without the new message. Cancel it, add
+      // the message, then load again: the server has the message by now.
+      const messagesKey = [...conversationKey(result.conversationId), 'messages'];
+      const reloading = queryClient.isFetching({ queryKey: messagesKey, exact: true }) > 0;
+      await queryClient.cancelQueries({ queryKey: messagesKey, exact: true });
+      queryClient.setQueryData<InfiniteData<Message[]>>(messagesKey, (data) =>
+        data && !data.pages.flat().some((m) => m.id === result.message.id)
+          ? { ...data, pages: [[...data.pages[0]!, result.message], ...data.pages.slice(1)] }
+          : data,
       );
+      if (reloading) void queryClient.invalidateQueries({ queryKey: messagesKey, exact: true });
       queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
       if (!conversationId) onCreated(result.conversationId);
     },
