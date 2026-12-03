@@ -8,7 +8,7 @@ from pydantic import BeforeValidator, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.auth.schemas import CamelModel
-from app.finance.models import FeeBasis, FeeCategory, PaymentStatus
+from app.finance.models import FeeBasis, FeeCategory, FeePayer, PaymentStatus
 
 MAX_AMOUNT_CENTS = 10_000_000  # 100 000 €: far above any monthly fee, stops typing mistakes
 
@@ -73,6 +73,8 @@ class ChargeOut(CamelModel):
     amount_cents: int
     paid_cents: int
     due_cents: int
+    # Of a rented unit: who of the two pays it under their lease. None when the unit is not shared.
+    payer: FeePayer | None = None
 
 
 class MonthOut(CamelModel):
@@ -123,6 +125,10 @@ class UnitFinanceOut(CamelModel):
     # The last six months up to the current one, oldest first, for the "Месечни такси" chart.
     # A month without charges is 0, so a gap shows as a gap and not as a straight line.
     history: list[FeeMonthOut]
+    # Of a rented unit, the viewer's side and the part of due_cents that is theirs. Without a split
+    # (or for family and the manager) my_side is None and my_due_cents equals due_cents.
+    my_side: FeePayer | None = None
+    my_due_cents: int = 0
 
 
 class MyFinanceOut(CamelModel):
@@ -259,3 +265,20 @@ class BasisChangeOut(CamelModel):
 
 
 FeeRuleIn.model_rebuild()
+
+
+class FeePayerOut(CamelModel):
+    category: FeeCategory
+    payer: FeePayer
+
+
+class FeePayersOut(CamelModel):
+    """„Кой какво плаща“ of a rented unit. Without an owner and a tenant in the app, applies is False."""
+
+    applies: bool
+    can_edit: bool  # the owner only: it is their lease
+    payers: list[FeePayerOut]
+
+
+class FeePayersIn(CamelModel):
+    payers: Annotated[list[FeePayerOut], Field(min_length=1, max_length=len(FeeCategory))]

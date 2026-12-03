@@ -195,3 +195,26 @@ class JournalEntry(Base):
         UUID(as_uuid=True), ForeignKey("payments.id", ondelete="RESTRICT")
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class FeePayer(enum.StrEnum):
+    """Who of the two pays a category of a rented unit. For the condominium the unit owes it all."""
+
+    OWNER = "OWNER"
+    TENANT = "TENANT"
+
+
+class UnitFeePayer(Base):
+    """The owner's choice for one category of a rented unit (their lease, not the condominium's).
+
+    Only changes from the default are stored: see app/finance/payers.py for the default.
+    """
+
+    __tablename__ = "unit_fee_payers"
+
+    unit_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("units.id", ondelete="CASCADE"), primary_key=True
+    )
+    category: Mapped[FeeCategory] = mapped_column(Enum(FeeCategory, name="FeeCategory"), primary_key=True)
+    payer: Mapped[FeePayer] = mapped_column(Enum(FeePayer, name="FeePayer"))
+    updated_at: Mapped[datetime] = _created_at()

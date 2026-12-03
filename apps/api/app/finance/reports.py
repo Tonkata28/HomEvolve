@@ -22,6 +22,7 @@ from app.errors import ApiError, ErrorCode
 from app.finance.charges import next_month, this_month, units_of
 from app.finance.labels import CATEGORY_NAMES, unit_label
 from app.finance.models import Charge, FeeCategory, FeeRule, Payment, PaymentAllocation
+from app.finance.payers import payer_map, side_of
 from app.finance.payments import counted, paid_by_charge
 from app.finance.reminders import last_reminders
 from app.finance.schemas import (
@@ -80,7 +81,7 @@ def my_finance(db: DbSession, user: User, building_id: uuid.UUID) -> MyFinanceOu
         raise ApiError(404, ErrorCode.NOT_FOUND, "Building not found")
     key = get_settings().stripe_secret_key
     return MyFinanceOut(
-        units=[_unit_finance(db, unit) for unit in units],
+        units=[_unit_finance(db, unit, user) for unit in units],
         test_payments=not key.startswith("sk_live_"),
     )
 
@@ -224,8 +225,10 @@ def report_csv(
     return out.getvalue()
 
 
-def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
+def _unit_finance(db: DbSession, unit: Unit, viewer: User | None = None) -> UnitFinanceOut:
     entrance = db.get(Entrance, unit.entrance_id)
+    payers = payer_map(db, unit.id)
+    side = side_of(db, viewer, unit.id) if payers else None
     charges = db.scalars(select(Charge).where(Charge.unit_id == unit.id).order_by(Charge.category)).all()
     paid = paid_by_charge(db, [c.id for c in charges])
     today = local_today()
@@ -242,6 +245,7 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
                 amount_cents=c.amount_cents,
                 paid_cents=min(paid.get(c.id, 0), c.amount_cents),
                 due_cents=max(c.amount_cents - paid.get(c.id, 0), 0),
+                payer=payers[c.category] if payers else None,
             )
             for c in by_month[period]
         ]
@@ -269,6 +273,8 @@ def _unit_finance(db: DbSession, unit: Unit) -> UnitFinanceOut:
         collection=_collection(db, entrance.condominium_id),
         payments=_payments(db, unit.id),
         history=_history(charges),
+        my_side=side,
+        my_due_cents=sum(i.due_cents for m in months for i in m.items if side is None or i.payer == side),
     )
 
 

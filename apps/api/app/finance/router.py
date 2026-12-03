@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
 from app.db import get_db
-from app.finance import charges, payments, reminders, reports
+from app.finance import charges, payers, payments, reminders, reports
 from app.finance.payments import Gateway, get_gateway
 from app.finance.schemas import (
     BasisChangeIn,
     BasisChangeOut,
     CheckoutOut,
+    FeePayersIn,
+    FeePayersOut,
     FeeRuleIn,
     FeeRuleOut,
     GeneratedOut,
@@ -109,6 +111,16 @@ def stop_fee_rule(rule_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
 @router.post("/condominiums/{condominium_id}/charges/generate")
 def generate(condominium_id: uuid.UUID, body: GenerateIn, user: CurrentUser, db: Db) -> GeneratedOut:
     return GeneratedOut(created=charges.generate_for_manager(db, user, condominium_id, body.month))
+
+
+@router.get("/units/{unit_id}/fee-payers")
+def fee_payers(unit_id: uuid.UUID, user: CurrentUser, db: Db) -> FeePayersOut:
+    return payers.get_payers(db, user, unit_id)
+
+
+@router.put("/units/{unit_id}/fee-payers")
+def set_fee_payers(unit_id: uuid.UUID, body: FeePayersIn, user: CurrentUser, db: Db) -> FeePayersOut:
+    return payers.set_payers(db, user, unit_id, body)
 
 
 @router.post("/units/{unit_id}/remind")
