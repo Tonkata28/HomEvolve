@@ -108,6 +108,20 @@ def test_a_dropped_name_is_refused(client, b, gemini):  # noqa: F811
     assert result["suggestions"] == [] and result["dropped"] == 1
 
 
+def test_a_bad_form_says_which_field_in_bulgarian(client, b, gemini):  # noqa: F811
+    """Pydantic's "String should have at least 2 characters" never reaches the manager."""
+    meeting = plan(client, b).json()
+    body = draft(meeting, summary="обсъдихме ремонта")
+    body["secretary"] = ""
+    body["items"][0]["summary"] = "а" * 2001
+    response = ask(client, b, meeting, body)
+    assert response.status_code == 400
+    fields = response.json()["fields"]
+    assert fields["secretary"] == "Кой води протокола: попълни полето"
+    assert fields["items.0.summary"] == "Точка 1, какво беше обсъдено: най-много 2000 знака"
+    assert gemini.sent == []  # nothing went to Gemini
+
+
 def test_only_the_manager_and_only_when_set_up(client, b, gemini, monkeypatch):  # noqa: F811
     meeting = plan(client, b).json()
     body = draft(meeting, summary="обсъдихме")

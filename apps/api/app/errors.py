@@ -6,6 +6,7 @@ Codes must stay in sync with packages/shared/src/errors.ts.
 """
 
 import logging
+import re
 from enum import StrEnum
 
 from fastapi import FastAPI, Request
@@ -91,7 +92,75 @@ STATUS_CODES = {
 }
 
 
-def validation_fields(error: RequestValidationError) -> dict[str, str]:
+# The protocol form sends many fields at once and shows one message: it has to say which field.
+PROTOCOL_LABELS = {
+    "chair": "Кой председателства",
+    "secretary": "Кой води протокола",
+    "present": "Колко души присъстват",
+    "representedUnits": "Колко обекта са представени",
+    "summary": "Какво беше обсъдено",
+    "proposal": "Предложението",
+    "followUp": "Последващи действия",
+    "notes": "Други бележки",
+    "votesFor": "Гласове „за“",
+    "votesAgainst": "Гласове „против“",
+    "votesAbstain": "Въздържали се",
+}
+
+
+def _plain_message(issue: dict, name: str) -> str:
+    """Pydantic's English text says nothing to a user; this says what to change, in Bulgarian."""
+    kind, ctx = issue["type"], issue.get("ctx") or {}
+    if kind == "invalid":  # our own checks (PydanticCustomError), already written for people
+        return issue["msg"]
+    if kind == "string_too_short":
+        n = ctx.get("min_length", 1)
+        return (
+            "Попълни полето"
+            if n <= 1 or not str(issue.get("input") or "").strip()
+            else f"Трябват поне {n} знака"
+        )
+    if kind == "string_too_long":
+        return f"Най-много {ctx.get('max_length')} знака"
+    if kind == "too_short":
+        return f"Нужни са поне {ctx.get('min_length')}"
+    if kind == "too_long":
+        return f"Най-много {ctx.get('max_length')} на брой"
+    if kind == "greater_than_equal":
+        return f"Числото трябва да е поне {ctx.get('ge')}"
+    if kind == "greater_than":
+        return f"Числото трябва да е над {ctx.get('gt')}"
+    if kind == "less_than_equal":
+        return f"Числото трябва да е най-много {ctx.get('le')}"
+    if kind == "less_than":
+        return f"Числото трябва да е под {ctx.get('lt')}"
+    if kind in (
+        "int_parsing",
+        "int_type",
+        "int_from_float",
+        "float_parsing",
+        "float_type",
+        "decimal_parsing",
+    ):
+        return "Въведи число"
+    if kind == "missing":
+        return "Попълни полето"
+    if kind == "string_type":
+        return "Въведи текст"
+    if kind in ("bool_type", "bool_parsing"):
+        return "Избери „да“ или „не“"
+    if kind in ("literal_error", "enum"):
+        return "Избери една от възможностите"
+    if kind in ("uuid_parsing", "uuid_type"):
+        return "Избери от списъка"
+    if kind.startswith(("date", "datetime", "time")):
+        return "Въведи валидна дата"
+    if kind == "value_error" and "email" in name.lower():
+        return "Въведи валиден имейл"
+    return "Провери стойността на полето"
+
+
+def validation_fields(error: RequestValidationError, path: str = "") -> dict[str, str]:
     """Turns Pydantic's error list into {field: first message}, the shape the forms read."""
     fields: dict[str, str] = {}
     for issue in error.errors():
@@ -100,7 +169,13 @@ def validation_fields(error: RequestValidationError) -> dict[str, str]:
         if issue["type"] in ("missing", "string_type", "bool_type") and name in REQUIRED_MESSAGES:
             message = REQUIRED_MESSAGES[name]
         else:
-            message = issue["msg"]
+            message = _plain_message(issue, name)
+            label = PROTOCOL_LABELS.get(name.rsplit(".", 1)[-1]) if "/protocol" in path else None
+            if label and issue["type"] != "invalid":
+                # "items.1.summary": the agenda items are numbered from 1 on the screen.
+                item = re.match(r"items\.(\d+)\.", name)
+                where = f"Точка {int(item.group(1)) + 1}, {label[0].lower()}{label[1:]}" if item else label
+                message = f"{where}: {message[0].lower()}{message[1:]}"
         fields.setdefault(name, message)
     return fields
 
@@ -111,8 +186,9 @@ def install_error_handlers(app: FastAPI) -> None:
         return error_response(exc.status, exc.code, exc.message, exc.fields)
 
     @app.exception_handler(RequestValidationError)
-    async def handle_validation(_: Request, exc: RequestValidationError):
-        return error_response(400, ErrorCode.VALIDATION_FAILED, "Validation failed", validation_fields(exc))
+    async def handle_validation(request: Request, exc: RequestValidationError):
+        fields = validation_fields(exc, request.url.path)
+        return error_response(400, ErrorCode.VALIDATION_FAILED, "Validation failed", fields)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http(_: Request, exc: StarletteHTTPException):
