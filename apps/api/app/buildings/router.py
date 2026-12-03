@@ -11,6 +11,7 @@ from app.buildings import dossier, history, house_book, registers, service, setu
 from app.buildings.schemas import (
     AboutOut,
     AbsenceIn,
+    AddUnitsIn,
     AnimalIn,
     BuildingHomeOut,
     BuildingPeopleOut,
@@ -69,6 +70,16 @@ def lookup(body: LookupIn, user: CurrentUser, db: Db) -> LookupOut:
 @router.post("/join-requests", status_code=201, dependencies=[Depends(sensitive_limit)])
 def create_requests(body: JoinRequestIn, user: CurrentUser, db: Db) -> list[MyRequestOut]:
     return service.create_requests(db, user, body)
+
+
+@router.get("/buildings/{building_id}/add-units")
+def units_to_add(building_id: uuid.UUID, user: CurrentUser, db: Db) -> LookupOut:
+    return service.units_to_add(db, user, building_id)
+
+
+@router.post("/buildings/{building_id}/add-units", status_code=201, dependencies=[Depends(sensitive_limit)])
+def add_units(building_id: uuid.UUID, body: AddUnitsIn, user: CurrentUser, db: Db) -> list[MyRequestOut]:
+    return service.add_units(db, user, building_id, body)
 
 
 @router.delete("/join-requests/{request_id}", status_code=204)

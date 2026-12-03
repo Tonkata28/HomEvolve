@@ -31,6 +31,7 @@ from app.buildings.models import (
     Unit,
 )
 from app.buildings.schemas import (
+    AddUnitsIn,
     BankAccountOut,
     BuildingCardOut,
     BuildingHomeOut,
@@ -239,15 +240,50 @@ def incoming(db: DbSession, user: User) -> list[IncomingRequestOut]:
 
 def create_requests(db: DbSession, user: User, data: JoinRequestIn) -> list[MyRequestOut]:
     condominium = _by_code(db, data.code)
-    unit_ids = list(dict.fromkeys(data.unit_ids))  # the same unit twice counts once
-    if data.role == JoinRole.TENANT and len(unit_ids) != 1:
+    allowed = {u.id: u for e in condominium.entrances for u in e.units}
+    return _request_units(db, user, allowed, data.role, data.unit_ids)
+
+
+def units_to_add(db: DbSession, user: User, building_id: uuid.UUID) -> LookupOut:
+    """„Добави обект“: someone already in the building asks for one more unit without the code.
+
+    Every entrance of the building is offered, also one with its own manager: the person is known
+    here, and the request still goes to the manager of that unit, who checks it as with a code.
+    Units the person already owns or lives in are left out.
+    """
+    building = _member_building(db, user, building_id)
+    mine = _my_unit_ids(db, user, building_id)
+    return LookupOut(
+        building=_card(building),
+        entrances=[
+            EntranceOut(
+                id=e.id,
+                name=e.name,
+                units=[UnitOut(id=u.id, number=u.number, floor=u.floor) for u in e.units if u.id not in mine],
+            )
+            for e in _entrances(db, building_id)
+        ],
+    )
+
+
+def add_units(db: DbSession, user: User, building_id: uuid.UUID, data: AddUnitsIn) -> list[MyRequestOut]:
+    _member_building(db, user, building_id)
+    allowed = {u.id: u for e in _entrances(db, building_id) for u in e.units}
+    return _request_units(db, user, allowed, data.role, data.unit_ids)
+
+
+def _request_units(
+    db: DbSession, user: User, allowed: dict[uuid.UUID, Unit], role: JoinRole, requested: list[uuid.UUID]
+) -> list[MyRequestOut]:
+    """One request per unit. Each goes to the condominium (and so the manager) of its own unit."""
+    unit_ids = list(dict.fromkeys(requested))  # the same unit twice counts once
+    if role == JoinRole.TENANT and len(unit_ids) != 1:
         raise ApiError(
             400, ErrorCode.VALIDATION_FAILED, "Validation failed", {"unitIds": "Избери един обект"}
         )
 
-    allowed = {u.id: u for e in condominium.entrances for u in e.units}
     if any(unit_id not in allowed for unit_id in unit_ids):
-        # Units of another building cannot be requested with this code.
+        # Units of another building (or, with a code, of another condominium) cannot be requested.
         raise ApiError(404, ErrorCode.NOT_FOUND, "Unit not found")
 
     for unit_id in unit_ids:
@@ -257,9 +293,9 @@ def create_requests(db: DbSession, user: User, data: JoinRequestIn) -> list[MyRe
     created = [
         JoinRequest(
             user_id=user.id,
-            condominium_id=condominium.id,
+            condominium_id=allowed[unit_id].entrance.condominium_id,
             unit_id=unit_id,
-            role=data.role,
+            role=role,
             status=RequestStatus.PENDING,
         )
         for unit_id in unit_ids
@@ -484,6 +520,42 @@ def _by_code(db: DbSession, code: str) -> Condominium:
     if condominium is None or condominium.building.deleted_at is not None:
         raise ApiError(404, ErrorCode.JOIN_CODE_NOT_FOUND, "No building with this code")
     return condominium
+
+
+def _member_building(db: DbSession, user: User, building_id: uuid.UUID) -> Building:
+    building = db.get(Building, building_id)
+    # Someone outside the building gets "not found", as with every other building page.
+    if building is None or building.deleted_at is not None or not access.in_building(db, user, building_id):
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Building not found")
+    return building
+
+
+def _entrances(db: DbSession, building_id: uuid.UUID) -> list[Entrance]:
+    return list(
+        db.scalars(
+            select(Entrance)
+            .where(Entrance.building_id == building_id)
+            .order_by(Entrance.sort_order)
+            .options(selectinload(Entrance.units))
+        )
+    )
+
+
+def _my_unit_ids(db: DbSession, user: User, building_id: uuid.UUID) -> set[uuid.UUID]:
+    ids: set[uuid.UUID] = set()
+    for table in (Ownership, Occupancy):
+        ids.update(
+            db.scalars(
+                select(table.unit_id)
+                .join(Person, Person.id == table.person_id)
+                .join(Unit, Unit.id == table.unit_id)
+                .join(Entrance, Entrance.id == Unit.entrance_id)
+                .where(
+                    Entrance.building_id == building_id, table.ended_at.is_(None), Person.user_id == user.id
+                )
+            )
+        )
+    return ids
 
 
 def _lives_in(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:

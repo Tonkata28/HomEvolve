@@ -227,6 +227,11 @@ export const bg = {
     pending: 'Чака одобрение',
     relation: { OWNER: 'Собственик', TENANT: 'Наемател', RESIDENT: 'Живущ' },
     noUnits: 'Още нямаш потвърден обект в тази сграда.',
+    addUnit: 'Добави обект',
+    addUnitText: 'Още апартамент, гараж или мазе в тази сграда',
+    addUnitTitle: 'Добави обект',
+    addUnitDescription: 'Заявката отива при домоуправителя на избрания вход',
+    nothingToAdd: 'Вече си свързан с всички обекти в сградата.',
     accessRequests: 'Заявки за достъп',
     accessRequestsText: (n: number) =>
       n === 1 ? '1 чака твоето потвърждение' : `${n} чакат твоето потвърждение`,

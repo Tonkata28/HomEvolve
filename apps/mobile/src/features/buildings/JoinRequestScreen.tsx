@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { FormEvent, ReactNode, useId, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { BuildingPhoto } from '../../components/BuildingPhoto';
 import { Button } from '../../components/Button';
@@ -19,7 +19,15 @@ import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
-import { JoinRole, LookupResult, overviewKey, sendJoinRequest } from './buildings-api';
+import { buildingKey } from '../building/building-api';
+import {
+  fetchUnitsToAdd,
+  JoinRole,
+  LookupResult,
+  overviewKey,
+  sendAddUnits,
+  sendJoinRequest,
+} from './buildings-api';
 
 interface Pick {
   entranceId: string;
@@ -33,18 +41,79 @@ export function JoinRequestScreen() {
   // Opened directly (e.g. after a reload) there is no found building: start again.
   if (!state) return <Navigate to="/join" replace />;
   return (
-    <JoinRequestForm code={state.code} result={state.result} onBack={() => navigate('/join')} />
+    <JoinRequestForm
+      result={state.result}
+      onBack={() => navigate('/join')}
+      send={(role, unitIds) => sendJoinRequest(state.code, role, unitIds)}
+      sentTo="/home"
+    />
+  );
+}
+
+/**
+ * „Добави обект“ in the Сграда tab: the same form for someone already in the building, without
+ * typing the code again. The server knows the building and offers only units not yet mine.
+ */
+export function AddUnitScreen() {
+  const navigate = useNavigate();
+  const { buildingId = '' } = useParams();
+  const back = `/buildings/${buildingId}/building`;
+  const units = useQuery({
+    queryKey: [...buildingKey(buildingId), 'add-units'],
+    queryFn: () => fetchUnitsToAdd(buildingId),
+  });
+  const free = units.data?.entrances.filter((e) => e.units.length > 0) ?? [];
+
+  if (units.data && free.length > 0) {
+    return (
+      <JoinRequestForm
+        result={{ ...units.data, entrances: free }}
+        title={t.building.addUnitTitle}
+        description={t.building.addUnitDescription}
+        onBack={() => navigate(back)}
+        send={(role, unitIds) => sendAddUnits(buildingId, role, unitIds)}
+        sentTo={back}
+        found={false}
+      />
+    );
+  }
+  return (
+    <AppLayout
+      leading={
+        <RoundButton label={t.common.back} tone="action" onClick={() => navigate(back)}>
+          <ArrowLeft size={22} strokeWidth={2} />
+        </RoundButton>
+      }
+      title={t.building.addUnitTitle}
+    >
+      {units.isError && <FormMessage kind="error">{errorMessage(units.error)}</FormMessage>}
+      {units.data && (
+        <p className="type-body rounded-xl bg-surface p-4 text-text-muted">
+          {t.building.nothingToAdd}
+        </p>
+      )}
+    </AppLayout>
   );
 }
 
 function JoinRequestForm({
-  code,
   result,
+  title = t.join.requestTitle,
+  description = t.join.requestDescription,
   onBack,
+  send: sendRequest,
+  sentTo,
+  found = true,
 }: {
-  code: string;
   result: LookupResult;
+  title?: string;
+  description?: string;
   onBack: () => void;
+  send: (role: JoinRole, unitIds: string[]) => Promise<unknown>;
+  /** Where to go once the request is sent. */
+  sentTo: string;
+  /** „Сградата е намерена“: only after typing a code. */
+  found?: boolean;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -59,10 +128,12 @@ function JoinRequestForm({
   const complete = unitIds.every(Boolean);
 
   const send = useMutation({
-    mutationFn: () => sendJoinRequest(code, role, [...new Set(unitIds)]),
+    mutationFn: () => sendRequest(role, [...new Set(unitIds)]),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: overviewKey });
-      navigate('/home', { replace: true });
+      // „Моите обекти“ shows the new request as waiting.
+      await queryClient.invalidateQueries({ queryKey: ['building'] });
+      navigate(sentTo, { replace: true });
     },
   });
 
@@ -83,8 +154,8 @@ function JoinRequestForm({
           <ArrowLeft size={22} strokeWidth={2} />
         </RoundButton>
       }
-      title={t.join.requestTitle}
-      description={t.join.requestDescription}
+      title={title}
+      description={description}
     >
       <form noValidate onSubmit={submit} className="rounded-xl bg-surface p-5">
         <div className="flex items-center gap-3.5 rounded-lg bg-action-soft p-3">
@@ -94,10 +165,12 @@ function JoinRequestForm({
             <p className="type-caption mt-0.5 text-text-muted">
               {t.buildings.address(result.building.address, result.building.city)}
             </p>
-            <p className="type-caption-strong mt-1 flex items-center gap-1 text-success">
-              <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-              {t.join.found}
-            </p>
+            {found && (
+              <p className="type-caption-strong mt-1 flex items-center gap-1 text-success">
+                <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                {t.join.found}
+              </p>
+            )}
           </div>
         </div>
 

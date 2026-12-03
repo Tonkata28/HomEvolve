@@ -84,6 +84,19 @@ export function sendJoinRequest(
   return api<MyRequest[]>('POST', '/join-requests', { code, role, unitIds });
 }
 
+/** „Добави обект“: the units of a building I am already in, without the ones I have. */
+export function fetchUnitsToAdd(buildingId: string): Promise<LookupResult> {
+  return api<LookupResult>('GET', `/buildings/${buildingId}/add-units`);
+}
+
+export function sendAddUnits(
+  buildingId: string,
+  role: JoinRole,
+  unitIds: string[],
+): Promise<MyRequest[]> {
+  return api<MyRequest[]>('POST', `/buildings/${buildingId}/add-units`, { role, unitIds });
+}
+
 export function cancelJoinRequest(id: string): Promise<void> {
   return api<void>('DELETE', `/join-requests/${id}`);
 }

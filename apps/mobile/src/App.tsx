@@ -30,7 +30,7 @@ import { BuildingCreatedScreen } from './features/buildings/create/BuildingCreat
 import { CreateBuildingScreen } from './features/buildings/create/CreateBuildingScreen';
 import { InviteScreen } from './features/buildings/create/InviteScreen';
 import { JoinCodeScreen } from './features/buildings/JoinCodeScreen';
-import { JoinRequestScreen } from './features/buildings/JoinRequestScreen';
+import { AddUnitScreen, JoinRequestScreen } from './features/buildings/JoinRequestScreen';
 import { MyBuildingsScreen } from './features/buildings/MyBuildingsScreen';
 import {
   CashBookScreen,
@@ -257,6 +257,14 @@ export function App() {
         element={
           <SignedInOnly>
             <BuildingScreen />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/buildings/:buildingId/building/add-unit"
+        element={
+          <SignedInOnly>
+            <AddUnitScreen />
           </SignedInOnly>
         }
       />

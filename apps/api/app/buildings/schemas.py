@@ -72,6 +72,13 @@ class JoinRequestIn(CamelModel):
     unit_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=10)]
 
 
+class AddUnitsIn(CamelModel):
+    """„Добави обект“: the same as a join request, without the code (the person is in the building)."""
+
+    role: JoinRole
+    unit_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=10)]
+
+
 class RoleOut(CamelModel):
     """One reason the person belongs to a building."""
 

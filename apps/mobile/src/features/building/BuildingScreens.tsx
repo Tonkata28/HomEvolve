@@ -12,6 +12,7 @@ import {
   Home,
   KeyRound,
   LucideIcon,
+  Plus,
   Search,
   Share2,
   ShieldCheck,
@@ -171,6 +172,17 @@ function PersonalBuilding({
           </li>
         ))}
       </ul>
+
+      <Link
+        to={`/buildings/${buildingId}/building/add-unit`}
+        className="mt-3 flex items-center gap-3.5 rounded-xl border-2 border-dashed border-border-strong p-4"
+      >
+        <IconTile icon={Plus} />
+        <span className="min-w-0 flex-1">
+          <span className="type-title-3 block text-action">{t.building.addUnit}</span>
+          <span className="type-caption block text-text-muted">{t.building.addUnitText}</span>
+        </span>
+      </Link>
 
       <List className="mt-3">
         {waiting > 0 && (

@@ -222,6 +222,11 @@ export const en1 = {
     pending: 'Waiting for approval',
     relation: { OWNER: 'Owner', TENANT: 'Tenant', RESIDENT: 'Resident' },
     noUnits: "You don't have a confirmed unit in this building yet.",
+    addUnit: 'Add a unit',
+    addUnitText: 'Another apartment, garage or storage room here',
+    addUnitTitle: 'Add a unit',
+    addUnitDescription: 'The request goes to the manager of the chosen entrance',
+    nothingToAdd: 'You are already linked to every unit in the building.',
     accessRequests: 'Access requests',
     accessRequestsText: (n: number) =>
       n === 1 ? '1 waiting for your confirmation' : `${n} waiting for your confirmation`,
