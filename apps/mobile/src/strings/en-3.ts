@@ -20,6 +20,15 @@ export const en3 = {
       `${from} – ${to} ${year} · ${unit}`,
     chartChange: (pct: number, month: string) => `${pct}% vs ${month}`,
     breakdown: 'See breakdown',
+    myShare: (amount: string) => `Your share: ${amount}`,
+    payersLink: 'Who pays what',
+    payerShort: { OWNER: 'owner', TENANT: 'tenant' },
+    payersTitle: 'Who pays what',
+    payersDescription: 'As in the lease. For the condominium the unit owes it all.',
+    payersReadOnly: 'Only the owner can change this.',
+    payersNotApplied: 'The split applies when the unit has both an owner and a tenant in the app.',
+    payerChoice: { OWNER: 'Owner', TENANT: 'Tenant' },
+    payersSaved: 'Saved',
     noChargesHint: 'When the manager sets the fees, they will appear here.',
     noChargesHintFor: (unitLabel: string) => {
       const entrance = unitLabel.split(' · ')[1];

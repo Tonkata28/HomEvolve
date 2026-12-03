@@ -254,6 +254,11 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
             cents: item.amountCents,
           }))}
         />
+        {unit.mySide && (
+          <p className="type-caption-strong mt-2">
+            <PayersLink buildingId={buildingId} unit={unit} />
+          </p>
+        )}
         <p className="type-caption mt-4 text-center text-text-muted">
           {t.finance.nextCharge(`${next.getDate()} ${t.home.months[next.getMonth()]}`)}
         </p>
@@ -267,6 +272,12 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
         <div>
           <p className="type-caption text-text-muted">{t.finance.toPay}</p>
           <p className="type-display mt-1 text-text">{euro(unit.dueCents)}</p>
+          {unit.mySide && (
+            <p className="type-caption-strong mt-1 text-action">
+              {t.finance.myShare(euro(unit.myDueCents ?? 0))} ·{' '}
+              <PayersLink buildingId={buildingId} unit={unit} />
+            </p>
+          )}
         </div>
         {oldestOverdue && (
           <span className="type-caption-strong mt-5 rounded-pill bg-danger-bg px-3 py-1 text-danger">
@@ -301,11 +312,14 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
           items={current.items
             .filter((item) => item.dueCents > 0)
             .map((item) => ({
-              label: t.finance.categories[item.category],
+              label: item.payer
+                ? `${t.finance.categories[item.category]} · ${t.finance.payerShort[item.payer]}`
+                : t.finance.categories[item.category],
               cents: item.dueCents,
             }))}
         />
       )}
+
       {open &&
         others.map((month) => (
           <div
@@ -327,6 +341,18 @@ function DueCard({ buildingId, unit }: { buildingId: string; unit: UnitFinance }
         {t.finance.pay(euro(unit.dueCents))}
       </Button>
     </section>
+  );
+}
+
+/** To „Кой какво плаща“ of a rented unit: the owner sets it, the tenant reads it. */
+function PayersLink({ buildingId, unit }: { buildingId: string; unit: UnitFinance }) {
+  return (
+    <Link
+      to={`/buildings/${buildingId}/finance/payers?unit=${unit.unitId}`}
+      className="text-action underline"
+    >
+      {t.finance.payersLink}
+    </Link>
   );
 }
 

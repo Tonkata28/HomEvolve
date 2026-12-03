@@ -32,6 +32,31 @@ export interface ChargeItem {
   amountCents: number;
   paidCents: number;
   dueCents: number;
+  /** Of a rented unit: who of the two pays it under their lease; null when not shared. */
+  payer?: FeePayer | null;
+}
+
+/** The two sides of a rented unit (apps/api/app/finance/payers.py). */
+export type FeePayer = 'OWNER' | 'TENANT';
+
+export interface FeePayers {
+  /** False without both an owner and a tenant in the app: then nothing is split. */
+  applies: boolean;
+  canEdit: boolean;
+  payers: { category: FeeCategory; payer: FeePayer }[];
+}
+
+export const feePayersKey = (unitId: string) => ['fee-payers', unitId] as const;
+
+export function fetchFeePayers(unitId: string): Promise<FeePayers> {
+  return api<FeePayers>('GET', `/units/${unitId}/fee-payers`);
+}
+
+export function saveFeePayers(
+  unitId: string,
+  payers: { category: FeeCategory; payer: FeePayer }[],
+): Promise<FeePayers> {
+  return api<FeePayers>('PUT', `/units/${unitId}/fee-payers`, { payers });
 }
 
 export interface FinanceMonth {
@@ -64,6 +89,9 @@ export interface UnitFinance {
   collection: { paidUnits: number; totalUnits: number };
   /** The last six months up to now, oldest first (for the „Месечни такси“ chart). */
   history: { period: string; chargedCents: number }[];
+  /** Of a rented unit: my side and my part of dueCents. Without a split mySide is null. */
+  mySide?: FeePayer | null;
+  myDueCents?: number;
 }
 
 export interface CategoryTotal {

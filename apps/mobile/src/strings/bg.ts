@@ -903,6 +903,16 @@ export const bg = {
       `${from} – ${to} ${year} · ${unit}`,
     chartChange: (pct: number, month: string) => `${pct}% спрямо ${month}.`,
     breakdown: 'Виж разбивката',
+    myShare: (amount: string) => `Твоят дял: ${amount}`,
+    payersLink: 'Кой какво плаща',
+    payerShort: { OWNER: 'собственик', TENANT: 'наемател' },
+    payersTitle: 'Кой какво плаща',
+    payersDescription: 'Според договора за наем. За етажната собственост обектът дължи всичко.',
+    payersReadOnly: 'Само собственикът може да го промени.',
+    payersNotApplied:
+      'Разделянето важи, когато обектът има и собственик, и наемател в приложението.',
+    payerChoice: { OWNER: 'Собственик', TENANT: 'Наемател' },
+    payersSaved: 'Записано',
     noChargesHint: 'Когато домоуправителят зададе таксите, те ще се появят тук.',
     /** "Ап. 7 · Вход А" → names the entrance, whose manager sets the fees. */
     noChargesHintFor: (unitLabel: string) => {
