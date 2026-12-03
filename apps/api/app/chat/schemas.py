@@ -35,6 +35,25 @@ class MessageIn(CamelModel):
     client_id: uuid.UUID
     text: str = Field(default="", max_length=4000)
     attachment_id: uuid.UUID | None = None
+    reply_to_id: uuid.UUID | None = None  # answering this message of the same conversation
+
+
+class MessageEditIn(CamelModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class PinIn(CamelModel):
+    message_id: uuid.UUID | None = None  # None takes the pinned message down
+
+
+class QuoteOut(CamelModel):
+    """The answered message, as the small quote above an answer."""
+
+    id: uuid.UUID
+    sender_name: str
+    text: str  # empty when it was hidden or deleted
+    attachment_kind: AttachmentKind | None
+    hidden: bool
 
 
 class MessageOut(CamelModel):
@@ -48,7 +67,10 @@ class MessageOut(CamelModel):
     text: str
     attachment: AttachmentOut | None
     created_at: datetime
-    hidden: bool  # hidden by the management: text and attachment are not sent
+    hidden: bool  # hidden by the management or deleted by the author: text and attachment are not sent
+    deleted: bool = False  # hidden by its own author („Съобщението е изтрито“)
+    edited: bool = False  # the author changed the text („редактирано“)
+    reply_to: QuoteOut | None = None
 
 
 class LastMessageOut(CamelModel):
@@ -114,6 +136,8 @@ class ConversationDetailOut(CamelModel):
     can_hide: bool
     can_clear: bool
     can_moderate: bool  # the building chat, for its managers
+    can_pin: bool  # the building chat: its managers; a group or a direct chat: every member
+    pinned_message: MessageOut | None = None
 
 
 class DirectOut(CamelModel):

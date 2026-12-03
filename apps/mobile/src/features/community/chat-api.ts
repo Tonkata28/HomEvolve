@@ -25,6 +25,22 @@ export interface Message {
   text: string;
   attachment: Attachment | null;
   createdAt: string;
+  /** Hidden by the management, or deleted by its author: no text and no file. */
+  hidden: boolean;
+  /** Deleted by its own author („Съобщението е изтрито“). */
+  deleted: boolean;
+  /** The author changed the text („редактирано“). */
+  edited: boolean;
+  /** The message this one answers, as a small quote above it. */
+  replyTo: Quote | null;
+}
+
+export interface Quote {
+  id: string;
+  senderName: string;
+  /** Empty when the answered message was hidden or deleted. */
+  text: string;
+  attachmentKind: AttachmentKind | null;
   hidden: boolean;
 }
 
@@ -73,6 +89,9 @@ export interface ConversationDetail {
   canHide: boolean;
   canClear: boolean;
   canModerate: boolean;
+  /** The building chat: its management; a group or a direct chat: every member. */
+  canPin: boolean;
+  pinnedMessage: Message | null;
 }
 
 export interface ContactFilters {
@@ -108,7 +127,7 @@ export const fetchMessages = (id: string, before?: string, limit = 50) =>
 
 export const sendMessage = (
   id: string,
-  body: { clientId: string; text: string; attachmentId?: string | null },
+  body: { clientId: string; text: string; attachmentId?: string | null; replyToId?: string | null },
 ) => api<Message>('POST', `/chat/conversations/${id}/messages`, body);
 
 export const sendDirect = (
@@ -218,6 +237,17 @@ export function newClientId(): string {
 
 /** Moderation of the building chat by the management. */
 export const hideMessage = (id: string) => api<Message>('POST', `/chat/messages/${id}/hide`);
+
+/** The author changes the text of their own message; everyone sees „редактирано“. */
+export const editMessage = (id: string, text: string) =>
+  api<Message>('PATCH', `/chat/messages/${id}`, { text });
+
+/** Pins one message under the header for everyone (null takes it down). */
+export const pinMessage = (conversationId: string, messageId: string | null) =>
+  api<ConversationDetail>('PUT', `/chat/conversations/${conversationId}/pin`, { messageId });
+
+/** The author takes back their own message, for everyone in the conversation. */
+export const deleteMessage = (id: string) => api<Message>('DELETE', `/chat/messages/${id}`);
 
 /** Any member changes or removes the group's photo (a group has no roles). */
 export const setGroupPhoto = (conversationId: string, photoId: string | null) =>

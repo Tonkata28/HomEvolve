@@ -1,7 +1,7 @@
 """Tables of the building chat (CHAT01–CHAT04, CONTACTS01).
 
 conversation  ── the building chat (one per building, everyone in it), a direct chat of two
-                 people, or a group the residents made
+                 people, or a group the residents made; it may have one pinned message
 member        ── who is in a direct chat or a group (the building chat follows the building)
 state         ── what one person did with one conversation: read up to, pinned, marked unread,
                  hid, cleared, muted. Nobody else sees it.
@@ -85,6 +85,13 @@ class Conversation(Base):
     direct_key: Mapped[str | None] = mapped_column(String, unique=True)
     created_by_id: Mapped[uuid.UUID | None] = _user_fk()
     created_at: Mapped[datetime] = _created_at()
+    # The one message pinned under the header (in the building chat: by the management only).
+    pinned_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "messages.id", ondelete="SET NULL", use_alter=True, name="conversations_pinned_message_id_fkey"
+        ),
+    )
     last_message_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
     members: Mapped[list["ConversationMember"]] = relationship(back_populates="conversation")
@@ -152,6 +159,11 @@ class Message(Base):
     # but nobody sees its text any more.
     hidden_at: Mapped[datetime | None] = mapped_column(Timestamp)
     hidden_by_id: Mapped[uuid.UUID | None] = _user_fk()
+    edited_at: Mapped[datetime | None] = mapped_column(Timestamp)  # the author changed the text
+    # The message this one answers (a quote above it).
+    reply_to_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("messages.id", ondelete="SET NULL", name="messages_reply_to_id_fkey")
+    )
 
     attachment: Mapped[ChatAttachment | None] = relationship()
 

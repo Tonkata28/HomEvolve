@@ -24,8 +24,10 @@ from app.chat.schemas import (
     DirectOut,
     GroupIn,
     GroupPhotoIn,
+    MessageEditIn,
     MessageIn,
     MessageOut,
+    PinIn,
     SearchHitOut,
     SharingIn,
     SharingOut,
@@ -171,6 +173,21 @@ def announce(building_id: uuid.UUID, body: AnnouncementIn, user: CurrentUser, db
 @router.post("/chat/messages/{message_id}/hide")
 def hide_message(message_id: uuid.UUID, user: CurrentUser, db: Db) -> MessageOut:
     return service.hide_message(db, user, message_id)
+
+
+@router.delete("/chat/messages/{message_id}")
+def delete_message(message_id: uuid.UUID, user: CurrentUser, db: Db) -> MessageOut:
+    return service.delete_message(db, user, message_id)
+
+
+@router.patch("/chat/messages/{message_id}")
+def edit_message(message_id: uuid.UUID, body: MessageEditIn, user: CurrentUser, db: Db) -> MessageOut:
+    return service.edit_message(db, user, message_id, body)
+
+
+@router.put("/chat/conversations/{conversation_id}/pin")
+def pin_message(conversation_id: uuid.UUID, body: PinIn, user: CurrentUser, db: Db) -> ConversationDetailOut:
+    return service.pin_message(db, user, conversation_id, body)
 
 
 @router.get("/profile/sharing")

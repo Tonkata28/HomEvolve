@@ -71,7 +71,16 @@ test('a manager handles the community', async ({ page, request }) => {
   await expect(
     page.getByRole('paragraph').filter({ hasText: 'Утре от 9 до 12 ч. няма да има вода.' }),
   ).toBeVisible();
+  // The management's menu on a neighbour's message: pin and hide, never edit or delete.
   await page.getByText('Груб коментар').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Действия със съобщението' });
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Отговори',
+    'Копирай текста',
+    'Закачи',
+    'Скрий съобщението',
+  ]);
+  await menu.getByRole('menuitem', { name: 'Скрий съобщението' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Скрий съобщението' }).click();
   await expect(page.getByText('Съобщението е скрито от управлението.')).toBeVisible();
   await expect(page.getByText('Груб коментар')).toHaveCount(0);

@@ -321,3 +321,153 @@ def test_a_day_has_a_cap_on_chat_files(client, b):
 
     assert [send() for _ in range(40)] == [201] * 40
     assert send() == 429
+
+
+def test_only_the_author_deletes_a_message_and_everyone_sees_the_note(client, b):
+    general = next(r["id"] for r in chats(client, b, "georgi").json() if r["kind"] == "BUILDING")
+    mine = say(client, b, "georgi", general, "Грешно съобщение").json()
+    # Nobody else deletes it: not a neighbour, not the manager (she hides instead), not an outsider.
+    for who, status in (("petar", 403), ("maria", 403), ("ivan", 404)):
+        assert client.delete(f"/api/chat/messages/{mine['id']}", headers=b[who]).status_code == status
+    gone = client.delete(f"/api/chat/messages/{mine['id']}", headers=b["georgi"])
+    assert gone.status_code == 200
+    assert gone.json()["deleted"] and gone.json()["hidden"] and gone.json()["text"] == ""
+    seen = client.get(f"/api/chat/conversations/{general}/messages", headers=b["petar"]).json()
+    assert [(m["deleted"], m["text"]) for m in seen] == [(True, "")]
+    assert client.get(f"/api/chat/conversations/{general}/search?q=Грешно", headers=b["petar"]).json() == []
+    assert (
+        next(r for r in chats(client, b, "petar").json() if r["id"] == general)["lastMessage"]["text"] == ""
+    )
+    # A second delete changes nothing; a message hidden by the management is not "deleted".
+    assert client.delete(f"/api/chat/messages/{mine['id']}", headers=b["georgi"]).json()["deleted"]
+    rude = say(client, b, "petar", general, "Груб коментар").json()
+    hidden = client.post(f"/api/chat/messages/{rude['id']}/hide", headers=b["maria"]).json()
+    assert hidden["hidden"] and not hidden["deleted"]
+    assert client.delete(f"/api/chat/messages/{rude['id']}", headers=b["maria"]).status_code == 403
+    assert client.delete(f"/api/chat/messages/{uuid.uuid4()}", headers=b["georgi"]).status_code == 404
+
+
+def test_deleting_works_in_direct_chats_and_takes_the_file_away(client, b):
+    png = base64.b64encode(b"\x89PNG fake picture").decode()
+    upload = client.post(
+        f"/api/buildings/{b['building']}/chat/attachments",
+        headers=b["georgi"],
+        json={"filename": "грешка.png", "contentType": "image/png", "data": png},
+    ).json()
+    sent = client.post(
+        f"/api/buildings/{b['building']}/chat/direct/{b['petar_id']}/messages",
+        headers=b["georgi"],
+        json={"clientId": str(uuid.uuid4()), "attachmentId": upload["id"]},
+    ).json()
+    cid, message = sent["conversationId"], sent["message"]
+    assert client.get(f"/api/chat/attachments/{upload['id']}", headers=b["petar"]).status_code == 200
+    # Петър is in the chat but it is not his message; the manager is not in this chat at all.
+    assert client.delete(f"/api/chat/messages/{message['id']}", headers=b["petar"]).status_code == 403
+    assert client.delete(f"/api/chat/messages/{message['id']}", headers=b["maria"]).status_code == 404
+    assert (
+        client.delete(f"/api/chat/messages/{message['id']}", headers=b["georgi"]).json()["attachment"] is None
+    )
+    assert client.get(f"/api/chat/attachments/{upload['id']}", headers=b["petar"]).status_code == 404
+    assert client.get(f"/api/chat/conversations/{cid}/attachments", headers=b["petar"]).json() == []
+    seen = client.get(f"/api/chat/conversations/{cid}/messages", headers=b["petar"]).json()
+    assert [(m["deleted"], m["attachment"]) for m in seen] == [(True, None)]
+
+
+def test_only_the_author_edits_and_everyone_sees_it_was_edited(client, b):
+    general = next(r["id"] for r in chats(client, b, "georgi").json() if r["kind"] == "BUILDING")
+    mine = say(client, b, "georgi", general, "Събранието е в четвъртък").json()
+    assert not mine["edited"]
+    for who, status in (("petar", 403), ("maria", 403), ("ivan", 404)):
+        assert (
+            client.patch(
+                f"/api/chat/messages/{mine['id']}", headers=b[who], json={"text": "Чуждо"}
+            ).status_code
+            == status
+        )
+    assert (
+        client.patch(
+            f"/api/chat/messages/{mine['id']}", headers=b["georgi"], json={"text": "   "}
+        ).status_code
+        == 400
+    )
+    edited = client.patch(
+        f"/api/chat/messages/{mine['id']}", headers=b["georgi"], json={"text": "Събранието е в петък"}
+    ).json()
+    assert edited["edited"] and edited["text"] == "Събранието е в петък"
+    seen = client.get(f"/api/chat/conversations/{general}/messages", headers=b["petar"]).json()
+    assert [(m["text"], m["edited"]) for m in seen] == [("Събранието е в петък", True)]
+    # A deleted message cannot be brought back by editing it.
+    client.delete(f"/api/chat/messages/{mine['id']}", headers=b["georgi"])
+    assert (
+        client.patch(
+            f"/api/chat/messages/{mine['id']}", headers=b["georgi"], json={"text": "Пак"}
+        ).status_code
+        == 409
+    )
+
+
+def test_an_answer_quotes_a_message_of_the_same_conversation(client, b):
+    general = next(r["id"] for r in chats(client, b, "georgi").json() if r["kind"] == "BUILDING")
+    question = say(client, b, "maria", general, "Кой ще дойде в петък?").json()
+    body = {"clientId": str(uuid.uuid4()), "text": "Аз", "replyToId": question["id"]}
+    answer = client.post(f"/api/chat/conversations/{general}/messages", headers=b["georgi"], json=body).json()
+    assert answer["replyTo"]["id"] == question["id"]
+    assert (
+        answer["replyTo"]["senderName"] == "Мария Иванова"
+        and answer["replyTo"]["text"] == "Кой ще дойде в петък?"
+    )
+    # Not a message of another conversation.
+    direct = first_direct(client, b, "georgi", "petar").json()["conversationId"]
+    elsewhere = {"clientId": str(uuid.uuid4()), "text": "Аз", "replyToId": question["id"]}
+    assert (
+        client.post(
+            f"/api/chat/conversations/{direct}/messages", headers=b["georgi"], json=elsewhere
+        ).status_code
+        == 400
+    )
+    # The quoted message is deleted: the quote says so, without its text.
+    client.delete(f"/api/chat/messages/{question['id']}", headers=b["maria"])
+    seen = client.get(f"/api/chat/conversations/{general}/messages", headers=b["petar"]).json()
+    quote = next(m for m in seen if m["id"] == answer["id"])["replyTo"]
+    assert quote["hidden"] and quote["text"] == ""
+
+
+def test_only_the_management_pins_in_the_building_chat(client, b):
+    general = next(r["id"] for r in chats(client, b, "georgi").json() if r["kind"] == "BUILDING")
+    note = say(client, b, "georgi", general, "Асансьорът е поправен").json()
+    pin = f"/api/chat/conversations/{general}/pin"
+    assert not client.get(f"/api/chat/conversations/{general}", headers=b["georgi"]).json()["canPin"]
+    assert client.put(pin, headers=b["georgi"], json={"messageId": note["id"]}).status_code == 403
+    assert client.put(pin, headers=b["ivan"], json={"messageId": note["id"]}).status_code == 404
+    detail = client.put(pin, headers=b["maria"], json={"messageId": note["id"]}).json()
+    assert detail["canPin"] and detail["pinnedMessage"]["id"] == note["id"]
+    seen = client.get(f"/api/chat/conversations/{general}", headers=b["petar"]).json()
+    assert seen["pinnedMessage"]["text"] == "Асансьорът е поправен"
+    assert client.put(pin, headers=b["georgi"], json={"messageId": None}).status_code == 403
+    # Deleting the pinned message takes it down.
+    client.delete(f"/api/chat/messages/{note['id']}", headers=b["georgi"])
+    assert (
+        client.get(f"/api/chat/conversations/{general}", headers=b["petar"]).json()["pinnedMessage"] is None
+    )
+    assert client.put(pin, headers=b["maria"], json={"messageId": note["id"]}).status_code == 400
+
+
+def test_any_member_pins_in_a_group_or_a_direct_chat(client, b):
+    direct = first_direct(client, b, "georgi", "petar", "Ключът е при мен").json()
+    cid, message = direct["conversationId"], direct["message"]
+    pin = f"/api/chat/conversations/{cid}/pin"
+    assert client.get(f"/api/chat/conversations/{cid}", headers=b["petar"]).json()["canPin"]
+    assert (
+        client.put(pin, headers=b["petar"], json={"messageId": message["id"]}).json()["pinnedMessage"]["id"]
+        == (message["id"])
+    )
+    assert client.put(pin, headers=b["georgi"], json={"messageId": None}).json()["pinnedMessage"] is None
+    assert client.put(pin, headers=b["elena"], json={"messageId": message["id"]}).status_code == 404
+    other = say(
+        client,
+        b,
+        "maria",
+        next(r["id"] for r in chats(client, b, "maria").json() if r["kind"] == "BUILDING"),
+        "Друг чат",
+    ).json()
+    assert client.put(pin, headers=b["georgi"], json={"messageId": other["id"]}).status_code == 400

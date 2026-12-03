@@ -16,6 +16,8 @@ import {
   ChevronRight,
   ChevronUp,
   Copy,
+  CornerUpLeft,
+  EyeOff,
   FileText,
   Image as ImageIcon,
   Info,
@@ -23,8 +25,10 @@ import {
   Megaphone,
   MessageCircle,
   MoreVertical,
+  Pencil,
   Phone,
   Pin,
+  PinOff,
   Plus,
   Search,
   SendHorizontal,
@@ -55,6 +59,8 @@ import {
   chatKey,
   clearConversation,
   Contact,
+  deleteMessage,
+  editMessage,
   ConversationDetail,
   conversationKey,
   fetchAttachments,
@@ -68,6 +74,8 @@ import {
   Message,
   Mute,
   newClientId,
+  pinMessage,
+  Quote,
   searchMessages,
   sendDirect,
   sendMessage,
@@ -77,9 +85,35 @@ import {
   setGroupPhoto,
 } from './chat-api';
 import { ContactSheet } from './ContactsScreens';
+import {
+  copyToClipboard,
+  messageActions,
+  type MessageAction,
+  type MessageRights,
+} from './message-actions';
 import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
 
 const PAGE = 50;
+
+/** The composer answers a message, or changes the text of one of mine. */
+type Draft = { kind: 'reply' | 'edit'; message: Message };
+
+/** The words for a message without text: what kind of file it carries. */
+function fileLabel(kind: Attachment['kind'] | null | undefined): string {
+  return kind === 'IMAGE' ? t.chat.photo : kind === 'VIDEO' ? t.chat.video : t.chat.document;
+}
+
+/** Scrolls to a message, if it is loaded, and marks it for a moment. */
+function jumpTo(id: string) {
+  const el = document.getElementById(`m-${id}`);
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.setAttribute('data-hit', 'current');
+  window.setTimeout(
+    () => el.getAttribute('data-hit') === 'current' && el.removeAttribute('data-hit'),
+    1400,
+  );
+}
 
 /** /buildings/:buildingId/chat/direct/:userId — the existing chat with a neighbour, or a new empty one. */
 export function DirectChatScreen() {
@@ -161,12 +195,27 @@ function Conversation({
   const [panel, setPanel] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [moderate, setModerate] = useState<Message | null>(null);
+  const [removing, setRemoving] = useState<Message | null>(null);
+  // The menu of one held (or right-clicked) message, next to its bubble.
+  const [held, setHeld] = useState<{ message: Message; rect: DOMRect } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const back = `/buildings/${buildingId}/community`;
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: conversationKey(conversationId!) });
+    queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
+  };
   const hide = useMutation({
     mutationFn: (id: string) => hideMessage(id),
     onSuccess: () => {
       setModerate(null);
-      queryClient.invalidateQueries({ queryKey: conversationKey(conversationId!) });
+      refresh();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteMessage(id),
+    onSuccess: () => {
+      setRemoving(null);
+      refresh();
     },
   });
 
@@ -192,6 +241,32 @@ function Conversation({
       queryClient.invalidateQueries({ queryKey: chatKey(buildingId) }),
     );
   }, [conversationId, newest, buildingId, queryClient]);
+
+  const pin = useMutation({
+    mutationFn: (messageId: string | null) => pinMessage(conversationId!, messageId),
+    onSuccess: (data, messageId) => {
+      queryClient.setQueryData(conversationKey(conversationId!), data);
+      showToast(messageId ? t.chat.pinnedToast : t.chat.unpinnedToast);
+    },
+  });
+  const rights: MessageRights = {
+    canModerate: Boolean(detail.data?.canModerate),
+    canPin: Boolean(detail.data?.canPin),
+    blocked: Boolean(detail.data?.blocked),
+    pinnedId: detail.data?.pinnedMessage?.id ?? null,
+  };
+  function act(action: MessageAction, message: Message) {
+    if (action === 'reply' || action === 'edit') setDraft({ kind: action, message });
+    else if (action === 'copy')
+      copyToClipboard(message.text).then(
+        () => showToast(t.chat.textCopied),
+        () => undefined,
+      );
+    else if (action === 'pin') pin.mutate(message.id);
+    else if (action === 'unpin') pin.mutate(null);
+    else if (action === 'delete') setRemoving(message);
+    else setModerate(message);
+  }
 
   const conversation = detail.data?.conversation;
   const title = conversation?.title ?? draftFor?.fullName ?? '';
@@ -276,7 +351,9 @@ function Conversation({
             )}
           </div>
         )}
-        {!searchOpen && <PinnedAnnouncement messages={messages} />}
+        {!searchOpen && (
+          <PinnedBanner pinned={detail.data?.pinnedMessage ?? null} messages={messages} />
+        )}
       </header>
 
       <MessageList
@@ -286,8 +363,32 @@ function Conversation({
         hasOlder={Boolean(pages.hasNextPage)}
         onOlder={() => pages.fetchNextPage()}
         empty={!conversationId || (pages.isSuccess && messages.length === 0)}
-        onModerate={detail.data?.canModerate ? setModerate : undefined}
+        rights={rights}
+        heldId={held?.message.id}
+        onHold={conversationId ? (message, rect) => setHeld({ message, rect }) : undefined}
       />
+      {held && (
+        <MessageMenu
+          message={held.message}
+          rect={held.rect}
+          actions={messageActions(held.message, rights)}
+          onClose={() => setHeld(null)}
+          onAction={(action) => act(action, held.message)}
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={t.chat.deleteMessageTitle}
+          text={t.chat.deleteMessageText}
+          confirm={t.chat.deleteMessage}
+          busy={remove.isPending}
+          onConfirm={() => {
+            if (draft?.message.id === removing.id) setDraft(null);
+            remove.mutate(removing.id);
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
       {moderate && (
         <ConfirmDialog
           title={t.manageCommunity.hideTitle}
@@ -308,6 +409,8 @@ function Conversation({
           buildingId={buildingId}
           conversationId={conversationId}
           draftUserId={draftFor?.userId}
+          draft={draft}
+          onDraftDone={() => setDraft(null)}
           onCreated={(id) => navigate(`/buildings/${buildingId}/chat/${id}`, { replace: true })}
         />
       )}
@@ -405,6 +508,112 @@ function OverflowMenu({
       )}
     </Popover>
   );
+}
+
+/**
+ * The menu of one message: held on a phone, right-clicked or opened with „⋯“ on a computer.
+ * It opens under the bubble, on the bubble's own side.
+ */
+function MessageMenu({
+  message,
+  rect,
+  actions,
+  onClose,
+  onAction,
+}: {
+  message: Message;
+  rect: DOMRect;
+  actions: MessageAction[];
+  onClose: () => void;
+  onAction: (action: MessageAction) => void;
+}) {
+  const anchor = useMemo(
+    () => ({ x: message.mine ? rect.right : rect.left, y: rect.bottom + 6 }),
+    [message.mine, rect],
+  );
+  const items: Record<MessageAction, { icon: ReactNode; label: string; danger?: boolean }> = {
+    reply: { icon: <CornerUpLeft size={18} />, label: t.chat.reply },
+    copy: { icon: <Copy size={18} />, label: t.chat.copyText },
+    edit: { icon: <Pencil size={18} />, label: t.chat.editMessage },
+    pin: { icon: <Pin size={18} />, label: t.chat.pinMessage },
+    unpin: { icon: <PinOff size={18} />, label: t.chat.unpinMessage },
+    delete: { icon: <Trash2 size={18} />, label: t.chat.deleteMessage, danger: true },
+    hide: { icon: <EyeOff size={18} />, label: t.manageCommunity.hideMessage, danger: true },
+  };
+  return (
+    <Popover
+      anchor={anchor}
+      onClose={onClose}
+      label={t.chat.messageActions}
+      align={message.mine ? 'end' : 'start'}
+    >
+      {actions.map((action) => (
+        <MenuItem
+          key={action}
+          icon={items[action].icon}
+          danger={items[action].danger}
+          onClick={() => {
+            onClose();
+            onAction(action);
+          }}
+        >
+          {items[action].label}
+        </MenuItem>
+      ))}
+    </Popover>
+  );
+}
+
+/**
+ * Holding a finger on something for half a second (a small move is fine, scrolling cancels it),
+ * or right-clicking it. Calls `onHold` once, with the element's place on the screen.
+ */
+function useHold(onHold: ((rect: DOMRect) => void) | undefined) {
+  const timer = useRef<number | undefined>(undefined);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  if (!onHold) return {};
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    start.current = null;
+  };
+  return {
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      fired.current = false;
+      if (event.button !== 0) return; // the right button opens the menu through contextmenu
+      const element = event.currentTarget;
+      start.current = { x: event.clientX, y: event.clientY };
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => {
+        fired.current = true;
+        start.current = null;
+        navigator.vibrate?.(12);
+        onHold(element.getBoundingClientRect());
+      }, 500);
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      const from = start.current;
+      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 10) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
+      // A right-click, or the phone's own long-press menu (which would select the text instead).
+      event.preventDefault();
+      cancel();
+      onHold(event.currentTarget.getBoundingClientRect());
+    },
+    // The tap that ends a hold must not also open the photo or the document under the finger.
+    onClickCapture: (event: React.MouseEvent<HTMLElement>) => {
+      if (fired.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        fired.current = false;
+      }
+    },
+  };
 }
 
 /** In-chat search: the header becomes a search field with previous / next (overflow menu §4). */
@@ -521,7 +730,9 @@ function MessageList({
   hasOlder,
   onOlder,
   empty,
-  onModerate,
+  rights,
+  heldId,
+  onHold,
 }: {
   messages: Message[];
   group: boolean;
@@ -529,7 +740,9 @@ function MessageList({
   hasOlder: boolean;
   onOlder: () => void;
   empty: boolean;
-  onModerate?: (message: Message) => void;
+  rights: MessageRights;
+  heldId?: string;
+  onHold?: (message: Message, rect: DOMRect) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -598,7 +811,12 @@ function MessageList({
                 message={message}
                 group={group}
                 showName={firstOfRun}
-                onModerate={onModerate}
+                held={message.id === heldId}
+                onHold={
+                  onHold && messageActions(message, rights).length
+                    ? (rect) => onHold(message, rect)
+                    : undefined
+                }
               />
             </Fragment>
           );
@@ -609,33 +827,32 @@ function MessageList({
   );
 }
 
-/** The newest announcement of the management, pinned under the header (tap: jump to it). */
-function PinnedAnnouncement({ messages }: { messages: Message[] }) {
+/**
+ * Under the header: the message pinned in this chat, or else the newest announcement of the
+ * management (tap: jump to it; ✕ closes it until something else is pinned).
+ */
+function PinnedBanner({ pinned, messages }: { pinned: Message | null; messages: Message[] }) {
   const [closed, setClosed] = useState<string | null>(null);
-  const latest = [...messages].reverse().find((m) => m.kind === 'ANNOUNCEMENT' && !m.hidden);
-  if (!latest || closed === latest.id) return null;
+  const shown =
+    pinned ?? [...messages].reverse().find((m) => m.kind === 'ANNOUNCEMENT' && !m.hidden);
+  if (!shown || closed === shown.id) return null;
   return (
     <div className="mt-2 flex items-center gap-2.5 rounded-[16px] bg-surface/95 px-3 py-2 shadow-sm">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-action-soft text-action">
         <Pin size={16} aria-hidden="true" />
       </span>
-      <button
-        type="button"
-        onClick={() =>
-          document
-            .getElementById(`m-${latest.id}`)
-            ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-        }
-        className="min-w-0 flex-1 text-left"
-      >
+      <button type="button" onClick={() => jumpTo(shown.id)} className="min-w-0 flex-1 text-left">
         <span className="type-micro block font-semibold text-action">
-          {t.chat.pinnedAnnouncement}
+          {pinned ? t.chat.pinnedMessage : t.chat.pinnedAnnouncement}
+          {pinned && ` · ${pinned.senderName}`}
         </span>
-        <span className="block truncate text-[13px] text-text">{latest.text}</span>
+        <span className="block truncate text-[13px] text-text">
+          {shown.text || fileLabel(shown.attachment?.kind)}
+        </span>
       </button>
       <button
         type="button"
-        onClick={() => setClosed(latest.id)}
+        onClick={() => setClosed(shown.id)}
         aria-label={t.chat.close}
         className="p-1 text-text-muted"
       >
@@ -669,83 +886,97 @@ function Bubble({
   message,
   group,
   showName,
-  onModerate,
+  held,
+  onHold,
 }: {
   message: Message;
   group: boolean;
   showName: boolean;
-  onModerate?: (message: Message) => void;
+  /** Its menu is open: the bubble stands out a little. */
+  held: boolean;
+  /** Opens the message's menu; absent when there is nothing to offer. */
+  onHold?: (rect: DOMRect) => void;
 }) {
-  const press = useRef<number | undefined>(undefined);
-  // The management holds (or right-clicks) a message in the building chat to hide it.
-  const moderation =
-    onModerate && !message.hidden
-      ? {
-          onContextMenu: (event: React.MouseEvent) => {
-            event.preventDefault();
-            onModerate(message);
-          },
-          onPointerDown: () => {
-            press.current = window.setTimeout(() => onModerate(message), 600);
-          },
-          onPointerUp: () => window.clearTimeout(press.current),
-          onPointerLeave: () => window.clearTimeout(press.current),
-        }
-      : {};
+  const hold = useHold(onHold);
+  const bubble = useRef<HTMLDivElement>(null);
+  // On a phone the finger must not start selecting text or open the browser's own menu.
+  const holdable = onHold
+    ? 'pointer-coarse:select-none [-webkit-touch-callout:none] cursor-default'
+    : '';
+  const ring = held ? 'ring-2 ring-action/40' : '';
+  // On a computer a small „⋯“ appears beside the bubble under the mouse (or with Tab).
+  const more = onHold && (
+    <button
+      type="button"
+      aria-label={t.chat.messageMore}
+      aria-haspopup="menu"
+      onClick={() => bubble.current && onHold(bubble.current.getBoundingClientRect())}
+      className={`hidden size-7 shrink-0 items-center justify-center self-center rounded-pill bg-surface/90 text-text-muted shadow-sm group-focus-within:opacity-100 group-hover:opacity-100 hover:text-action focus-visible:opacity-100 pointer-fine:flex ${held ? 'opacity-100' : 'opacity-0'}`}
+    >
+      <MoreVertical size={16} aria-hidden="true" />
+    </button>
+  );
   const time = new Date(message.createdAt).toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
   });
   if (message.kind === 'ANNOUNCEMENT') {
+    if (message.hidden) return <HiddenNote message={message} />;
     return (
-      <div
-        id={`m-${message.id}`}
-        className="mx-auto my-2.5 max-w-[88%] rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action"
-      >
-        <p className="type-micro flex items-center justify-center gap-1 font-semibold text-action">
-          <Megaphone size={12} aria-hidden="true" />
-          {t.chat.announcement} · {message.senderName} · {time}
-        </p>
-        <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
-          {message.text}
-        </p>
+      <div className="group my-2.5 flex items-center justify-center gap-1.5">
+        <div
+          id={`m-${message.id}`}
+          ref={bubble}
+          {...hold}
+          className={`max-w-[88%] rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action ${holdable} ${ring}`}
+        >
+          <p className="type-micro flex items-center justify-center gap-1 font-semibold text-action">
+            <Megaphone size={12} aria-hidden="true" />
+            {t.chat.announcement} · {message.senderName} · {time}
+            {message.edited && ` · ${t.chat.edited}`}
+          </p>
+          <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
+            {message.text}
+          </p>
+        </div>
+        {more}
       </div>
     );
   }
   const mine = message.mine;
-  if (message.hidden) {
-    return (
-      <p id={`m-${message.id}`} className="type-caption my-2 text-center text-text-muted italic">
-        {t.manageCommunity.hiddenMessage}
-      </p>
-    );
-  }
+  if (message.hidden) return <HiddenNote message={message} />;
   return (
-    <div className={`flex gap-2 ${mine ? 'justify-end' : ''} ${showName ? 'mt-3' : 'mt-1'}`}>
+    <div className={`group flex gap-2 ${mine ? 'justify-end' : ''} ${showName ? 'mt-3' : 'mt-1'}`}>
       {!mine && group && (
         <span className="w-8 shrink-0">
           {showName && <Avatar name={message.senderName} size={32} />}
         </span>
       )}
+      {mine && more}
       <div className={`flex max-w-[78%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
         {!mine && group && showName && (
           <span className="type-micro mb-1 text-action">{message.senderName}</span>
         )}
         <div
           id={`m-${message.id}`}
-          {...moderation}
-          className={`relative rounded-[16px] px-3 pt-1.5 pb-1.5 data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${
+          ref={bubble}
+          {...hold}
+          className={`relative rounded-[16px] px-3 pt-1.5 pb-1.5 transition-shadow data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${holdable} ${ring} ${
             mine
               ? 'rounded-br-[6px] bg-action text-action-text'
               : 'rounded-bl-[6px] bg-surface text-text'
           }`}
         >
+          {message.replyTo && <QuoteView quote={message.replyTo} mine={mine} />}
           {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
           {message.text ? (
             <p className="text-[15px] leading-[20px] break-words whitespace-pre-wrap">
               {message.text}
               {/* Room for the time on the last line; the time itself is placed over it. */}
-              <span className="inline-block w-11" aria-hidden="true" />
+              <span
+                className={`inline-block ${message.edited ? 'w-[104px]' : 'w-11'}`}
+                aria-hidden="true"
+              />
             </p>
           ) : (
             <span className="block h-3" aria-hidden="true" />
@@ -753,11 +984,47 @@ function Bubble({
           <span
             className={`absolute right-2.5 bottom-1 text-[11px] leading-none ${mine ? 'text-action-text/75' : 'text-text-muted'}`}
           >
+            {message.edited && `${t.chat.edited} `}
             {time}
           </span>
         </div>
       </div>
+      {!mine && more}
     </div>
+  );
+}
+
+/** The answered message, small, above the answer (tap: jump to it). */
+function QuoteView({ quote, mine }: { quote: Quote; mine: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => jumpTo(quote.id)}
+      aria-label={t.chat.showOriginal}
+      className={`mb-1 block w-full min-w-[140px] rounded-[10px] border-l-[3px] px-2 py-1 text-left ${
+        mine ? 'border-action-text/70 bg-action-text/15' : 'border-action bg-action-soft'
+      }`}
+    >
+      <span
+        className={`type-micro block truncate font-semibold ${mine ? 'text-action-text' : 'text-action'}`}
+      >
+        {quote.senderName}
+      </span>
+      <span
+        className={`line-clamp-2 text-[13px] leading-[17px] ${mine ? 'text-action-text/85' : 'text-text-muted'} ${quote.hidden ? 'italic' : ''}`}
+      >
+        {quote.hidden ? t.chat.goneQuote : quote.text || fileLabel(quote.attachmentKind)}
+      </span>
+    </button>
+  );
+}
+
+/** A message the management hid, or its author deleted: only a quiet note stays in its place. */
+function HiddenNote({ message }: { message: Message }) {
+  return (
+    <p id={`m-${message.id}`} className="type-caption my-2 text-center text-text-muted italic">
+      {message.deleted ? t.chat.deletedMessage : t.manageCommunity.hiddenMessage}
+    </p>
   );
 }
 
@@ -817,11 +1084,16 @@ function Composer({
   buildingId,
   conversationId,
   draftUserId,
+  draft,
+  onDraftDone,
   onCreated,
 }: {
   buildingId: string;
   conversationId?: string;
   draftUserId?: string;
+  /** Answering a message, or editing one of mine; null for a plain new message. */
+  draft: Draft | null;
+  onDraftDone: () => void;
   onCreated: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -834,6 +1106,48 @@ function Composer({
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const documents = useRef<HTMLInputElement>(null);
+  const editing = draft?.kind === 'edit' ? draft.message : null;
+  // What was being written before an edit started comes back after it.
+  const kept = useRef('');
+
+  // Editing puts the old text in the field; answering only moves the cursor there.
+  const draftId = draft ? `${draft.kind}:${draft.message.id}` : null;
+  useEffect(() => {
+    if (!draft) return;
+    if (draft.kind === 'edit') {
+      setText((current) => {
+        kept.current = current;
+        return draft.message.text;
+      });
+      setSheet(false);
+    }
+    field.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another draft starts
+  }, [draftId]);
+  function cancelDraft() {
+    if (editing) setText(kept.current);
+    kept.current = '';
+    onDraftDone();
+  }
+
+  const save = useMutation({
+    mutationFn: () => editMessage(editing!.id, text),
+    onSuccess: (message) => {
+      queryClient.setQueryData<InfiniteData<Message[]>>(
+        [...conversationKey(message.conversationId), 'messages'],
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => page.map((m) => (m.id === message.id ? message : m))),
+          },
+      );
+      queryClient.invalidateQueries({ queryKey: conversationKey(message.conversationId) });
+      queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
+      setText(kept.current);
+      kept.current = '';
+      onDraftDone();
+    },
+  });
 
   const upload = useMutation({
     mutationFn: (file: File) => uploadAttachment(buildingId, file),
@@ -841,7 +1155,12 @@ function Composer({
   });
   const send = useMutation({
     mutationFn: async () => {
-      const body = { clientId, text, attachmentId: attachment?.id ?? null };
+      const body = {
+        clientId,
+        text,
+        attachmentId: attachment?.id ?? null,
+        replyToId: draft?.kind === 'reply' ? draft.message.id : null,
+      };
       if (conversationId)
         return { conversationId, message: await sendMessage(conversationId, body) };
       return sendDirect(buildingId, draftUserId!, body);
@@ -850,6 +1169,7 @@ function Composer({
       setText('');
       setAttachment(null);
       setClientId(newClientId());
+      if (draft) onDraftDone();
       // A reload of the messages that started before this send (a realtime nudge, marking the chat
       // read) would land after it and overwrite the list without the new message. Cancel it, add
       // the message, then load again: the server has the message by now.
@@ -875,10 +1195,15 @@ function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 4 * 21 + 26)}px`;
   }, [text]);
 
-  const ready = (text.trim() !== '' || attachment !== null) && !upload.isPending;
+  const ready = editing
+    ? text.trim() !== '' && text.trim() !== editing.text
+    : (text.trim() !== '' || attachment !== null) && !upload.isPending;
+  const busy = send.isPending || save.isPending;
   function submit(event?: FormEvent) {
     event?.preventDefault();
-    if (ready && !send.isPending) send.mutate();
+    if (!ready || busy) return;
+    if (editing) save.mutate();
+    else send.mutate();
   }
   function picked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -909,10 +1234,37 @@ function Composer({
           )}
         </div>
       )}
-      {(upload.isError || send.isError) && (
+      {draft && (
+        <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-surface p-2.5">
+          <span className="text-action" aria-hidden="true">
+            {editing ? <Pencil size={18} /> : <CornerUpLeft size={18} />}
+          </span>
+          <span className="min-w-0 flex-1 border-l-[3px] border-action pl-2">
+            <span className="type-micro block font-semibold text-action">
+              {editing ? t.chat.editing : t.chat.replyingTo(draft.message.senderName)}
+            </span>
+            <span className="type-caption block truncate text-text-muted">
+              {draft.message.text || fileLabel(draft.message.attachment?.kind)}
+            </span>
+          </span>
+          <button
+            type="button"
+            aria-label={editing ? t.chat.cancelEdit : t.chat.cancelReply}
+            onClick={cancelDraft}
+            className="p-1 text-text-muted"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+      {(upload.isError || send.isError || save.isError) && (
         <div className="mb-2">
           <FormMessage kind="error">
-            {upload.isError ? fieldErrorMessage(upload.error) : t.chat.sendFailed}
+            {upload.isError
+              ? fieldErrorMessage(upload.error)
+              : save.isError
+                ? errorMessage(save.error)
+                : t.chat.sendFailed}
           </FormMessage>
         </div>
       )}
@@ -921,8 +1273,9 @@ function Composer({
           type="button"
           aria-label={sheet ? t.chat.closeAttach : t.chat.attach}
           aria-expanded={sheet}
+          disabled={Boolean(editing)}
           onClick={() => setSheet((open) => !open)}
-          className={`flex size-11 shrink-0 items-center justify-center rounded-[15px] ${sheet ? 'bg-surface' : 'bg-action-soft'} text-action`}
+          className={`flex size-11 shrink-0 items-center justify-center rounded-[15px] ${sheet ? 'bg-surface' : 'bg-action-soft'} text-action disabled:opacity-40`}
         >
           {sheet ? <X size={22} /> : <Plus size={22} />}
         </button>
@@ -932,6 +1285,11 @@ function Composer({
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
+            if (event.key === 'Escape' && draft) {
+              event.preventDefault();
+              cancelDraft();
+              return;
+            }
             // Enter sends on a computer; Shift+Enter makes a new line. Phones use the button.
             if (
               event.key === 'Enter' &&
@@ -948,11 +1306,11 @@ function Composer({
         />
         <button
           type="submit"
-          aria-label={t.chat.send}
-          disabled={!ready || send.isPending}
+          aria-label={editing ? t.chat.saveEdit : t.chat.send}
+          disabled={!ready || busy}
           className="flex size-11 shrink-0 items-center justify-center rounded-[15px] bg-action text-action-text disabled:bg-border disabled:text-text-muted"
         >
-          <SendHorizontal size={20} />
+          {editing ? <Check size={20} /> : <SendHorizontal size={20} />}
         </button>
       </form>
       {sheet && (

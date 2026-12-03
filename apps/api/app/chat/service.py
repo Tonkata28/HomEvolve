@@ -45,8 +45,11 @@ from app.chat.schemas import (
     GroupIn,
     LastMessageOut,
     MemberOut,
+    MessageEditIn,
     MessageIn,
     MessageOut,
+    PinIn,
+    QuoteOut,
     SearchHitOut,
     SharingIn,
     SharingOut,
@@ -124,6 +127,8 @@ def conversation(db: DbSession, user: User, conversation_id: uuid.UUID) -> Conve
         can_hide=conv.kind == ConversationKind.GROUP,
         can_clear=conv.kind == ConversationKind.DIRECT,
         can_moderate=conv.kind == ConversationKind.BUILDING and manages_building(db, user, conv.building_id),
+        can_pin=_can_pin(db, user, conv),
+        pinned_message=_pinned(db, user, conv),
     )
 
 
@@ -139,8 +144,7 @@ def messages(
     if before:
         query = query.where(Message.created_at < before.replace(tzinfo=None))
     page = db.scalars(query.order_by(Message.created_at.desc()).limit(limit)).all()
-    names = _names(db, {m.sender_id for m in page if m.sender_id})
-    return [_message_out(m, user, names) for m in reversed(page)]
+    return _messages_out(db, user, list(reversed(page)))
 
 
 def send(db: DbSession, user: User, conversation_id: uuid.UUID, data: MessageIn) -> MessageOut:
@@ -340,7 +344,7 @@ def attachments(db: DbSession, user: User, conversation_id: uuid.UUID) -> list[A
     query = (
         select(ChatAttachment)
         .join(Message, Message.attachment_id == ChatAttachment.id)
-        .where(Message.conversation_id == conv.id)
+        .where(Message.conversation_id == conv.id, Message.hidden_at.is_(None))
     )
     if state and state.cleared_at:
         query = query.where(Message.created_at > state.cleared_at)
@@ -396,7 +400,13 @@ def attachment_file(db: DbSession, user: User, attachment_id: uuid.UUID) -> Chat
     holders = db.scalars(
         select(Conversation)
         .outerjoin(Message, Message.conversation_id == Conversation.id)
-        .where(or_(Message.attachment_id == attachment.id, Conversation.photo_id == attachment.id))
+        .where(
+            or_(
+                # A hidden or deleted message no longer shares its file.
+                (Message.attachment_id == attachment.id) & Message.hidden_at.is_(None),
+                Conversation.photo_id == attachment.id,
+            )
+        )
         .distinct()
     ).all()
     if any(_can_see(db, user, c) for c in holders):
@@ -532,9 +542,68 @@ def hide_message(db: DbSession, user: User, message_id: uuid.UUID) -> MessageOut
     if message.hidden_at is None:
         message.hidden_at = utcnow()
         message.hidden_by_id = user.id
+        _unpin(conv, message)
         db.commit()
         hub.publish(_member_ids(db, conv), _event(conv))
-    return _message_out(message, user, _names(db, {message.sender_id}))
+    return _messages_out(db, user, [message])[0]
+
+
+def delete_message(db: DbSession, user: User, message_id: uuid.UUID) -> MessageOut:
+    """The author takes back their own message, in any chat they can still see.
+
+    Like moderation, the row stays (who wrote, when) but its text and file are no longer sent;
+    everyone sees „Съобщението е изтрито“. Nobody else can delete it: the management of the
+    building chat hides a neighbour's message instead (hide_message).
+    """
+    message, conv = _own_message(db, user, message_id, "Можеш да изтриеш само свое съобщение")
+    if message.hidden_at is None:
+        message.hidden_at = utcnow()
+        message.hidden_by_id = user.id
+        _unpin(conv, message)
+        db.commit()
+        hub.publish(_member_ids(db, conv), _event(conv))
+    return _messages_out(db, user, [message])[0]
+
+
+def edit_message(db: DbSession, user: User, message_id: uuid.UUID, data: MessageEditIn) -> MessageOut:
+    """The author changes the text of their own message, in any chat; it shows „редактирано“."""
+    message, conv = _own_message(db, user, message_id, "Можеш да редактираш само свое съобщение")
+    if message.hidden_at is not None:
+        raise ApiError(409, ErrorCode.FORBIDDEN, "Message is gone", {"_": "Съобщението вече е изтрито"})
+    _refuse_if_blocked(db, user, conv)
+    text = data.text.strip()
+    if not text:
+        raise _invalid("text", "Напиши съобщение")
+    if text != message.text:
+        message.text = text
+        message.edited_at = utcnow()
+        db.commit()
+        hub.publish(_member_ids(db, conv), _event(conv))
+    return _messages_out(db, user, [message])[0]
+
+
+def pin_message(db: DbSession, user: User, conversation_id: uuid.UUID, data: PinIn) -> ConversationDetailOut:
+    """Pins one message under the header for everyone, or takes it down (message_id None).
+
+    The building chat: only its management. A group or a direct chat: any member (no roles there).
+    """
+    conv = _open(db, user, conversation_id)
+    if not _can_pin(db, user, conv):
+        raise ApiError(
+            403,
+            ErrorCode.FORBIDDEN,
+            "Only the management pins",
+            {"_": "В общия чат закача само управлението"},
+        )
+    if data.message_id is not None:
+        message = db.get(Message, data.message_id)
+        if message is None or message.conversation_id != conv.id or message.hidden_at is not None:
+            raise _invalid("messageId", "Съобщението не е намерено")
+    if conv.pinned_message_id != data.message_id:
+        conv.pinned_message_id = data.message_id
+        db.commit()
+        hub.publish(_member_ids(db, conv), _event(conv))
+    return conversation(db, user, conv.id)
 
 
 def announce(db: DbSession, user: User, building_id: uuid.UUID, text: str) -> MessageOut:
@@ -557,16 +626,12 @@ def _send(
         select(Message).where(Message.sender_id == user.id, Message.client_id == data.client_id)
     )
     if existing is not None:
-        return _message_out(existing, user, {user.id: user.full_name})
-    if conv.kind == ConversationKind.DIRECT:
-        other = next((i for i in _member_ids(db, conv) if i != user.id), None)
-        if other is not None and _blocked_between(db, user.id, other):
-            raise ApiError(
-                403,
-                ErrorCode.FORBIDDEN,
-                "Blocked",
-                {"_": "Не можете да си пишете: единият е блокирал другия"},
-            )
+        return _messages_out(db, user, [existing])[0]
+    _refuse_if_blocked(db, user, conv)
+    if data.reply_to_id is not None:
+        original = db.get(Message, data.reply_to_id)
+        if original is None or original.conversation_id != conv.id or original.hidden_at is not None:
+            raise _invalid("replyToId", "Съобщението, на което отговаряш, не е намерено")
     attachment = None
     if data.attachment_id:
         attachment = db.get(ChatAttachment, data.attachment_id)
@@ -584,6 +649,7 @@ def _send(
         kind=kind,
         text=text,
         attachment_id=attachment.id if attachment else None,
+        reply_to_id=data.reply_to_id,
         created_at=now,
     )
     db.add(message)
@@ -593,7 +659,7 @@ def _send(
     state.hidden_at = None
     db.commit()
     hub.publish(_member_ids(db, conv), _event(conv))
-    return _message_out(message, user, {user.id: user.full_name})
+    return _messages_out(db, user, [message])[0]
 
 
 def _row(db: DbSession, user: User, conv: Conversation) -> ConversationOut:
@@ -655,7 +721,82 @@ def _row(db: DbSession, user: User, conv: Conversation) -> ConversationOut:
     )
 
 
-def _message_out(message: Message, user: User, names: dict[uuid.UUID, str]) -> MessageOut:
+def _refuse_if_blocked(db: DbSession, user: User, conv: Conversation) -> None:
+    """A direct chat where either side blocked the other: nobody writes, nobody edits."""
+    if conv.kind != ConversationKind.DIRECT:
+        return
+    other = next((i for i in _member_ids(db, conv) if i != user.id), None)
+    if other is not None and _blocked_between(db, user.id, other):
+        raise ApiError(
+            403,
+            ErrorCode.FORBIDDEN,
+            "Blocked",
+            {"_": "Не можете да си пишете: единият е блокирал другия"},
+        )
+
+
+def _own_message(
+    db: DbSession, user: User, message_id: uuid.UUID, refusal: str
+) -> tuple[Message, Conversation]:
+    """My own message in a chat I can still see. Someone else's: refused; an unknown one: not found."""
+    message = db.get(Message, message_id)
+    conv = db.get(Conversation, message.conversation_id) if message else None
+    if conv is None or not _can_see(db, user, conv):
+        raise _not_found()
+    if message.sender_id != user.id:
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Not your message", {"_": refusal})
+    return message, conv
+
+
+def _can_pin(db: DbSession, user: User, conv: Conversation) -> bool:
+    if conv.kind == ConversationKind.BUILDING:
+        return manages_building(db, user, conv.building_id)
+    return True  # a group or a direct chat: every member, as everything else there
+
+
+def _unpin(conv: Conversation, message: Message) -> None:
+    if conv.pinned_message_id == message.id:
+        conv.pinned_message_id = None
+
+
+def _pinned(db: DbSession, user: User, conv: Conversation) -> MessageOut | None:
+    """The pinned message, unless it is gone or older than the history I cleared."""
+    if conv.pinned_message_id is None:
+        return None
+    message = db.get(Message, conv.pinned_message_id)
+    state = _state_of(db, user, conv.id)
+    if message is None or message.hidden_at is not None:
+        return None
+    if state and state.cleared_at and message.created_at <= state.cleared_at:
+        return None
+    return _messages_out(db, user, [message])[0]
+
+
+def _messages_out(db: DbSession, user: User, page: list[Message]) -> list[MessageOut]:
+    """Messages with their senders' names and the quotes of the messages they answer."""
+    quoted_ids = {m.reply_to_id for m in page if m.reply_to_id}
+    quoted = (
+        {q.id: q for q in db.scalars(select(Message).where(Message.id.in_(quoted_ids)))} if quoted_ids else {}
+    )
+    senders = {m.sender_id for m in page} | {q.sender_id for q in quoted.values()}
+    names = _names(db, senders | {user.id})
+    return [_message_out(m, user, names, quoted.get(m.reply_to_id) if m.reply_to_id else None) for m in page]
+
+
+def _quote_out(message: Message, names: dict[uuid.UUID, str]) -> QuoteOut:
+    hidden = message.hidden_at is not None
+    return QuoteOut(
+        id=message.id,
+        sender_name=_sender(message, names),
+        text="" if hidden else message.text,
+        attachment_kind=message.attachment.kind if message.attachment and not hidden else None,
+        hidden=hidden,
+    )
+
+
+def _message_out(
+    message: Message, user: User, names: dict[uuid.UUID, str], quoted: Message | None = None
+) -> MessageOut:
     hidden = message.hidden_at is not None
     return MessageOut(
         id=message.id,
@@ -669,6 +810,10 @@ def _message_out(message: Message, user: User, names: dict[uuid.UUID, str]) -> M
         attachment=_attachment_out(message.attachment) if message.attachment and not hidden else None,
         created_at=_utc(message.created_at),
         hidden=hidden,
+        # Taken back by its author rather than hidden by the management.
+        deleted=hidden and message.sender_id is not None and message.hidden_by_id == message.sender_id,
+        edited=message.edited_at is not None and not hidden,
+        reply_to=_quote_out(quoted, names) if quoted is not None and not hidden else None,
     )
 
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   addNeighbour,
   expectNoHorizontalOverflow,
@@ -14,6 +14,30 @@ import { MailCatcher } from './mail-catcher';
  */
 
 const mail = new MailCatcher();
+
+/** Opens a message's menu: a held finger on a phone, a right-click on a computer. */
+async function holdMessage(page: Page, text: string) {
+  const bubble = page.locator('[id^="m-"]').filter({ hasText: text }).last();
+  if (!test.info().project.use.hasTouch) {
+    await bubble.click({ button: 'right' });
+    return;
+  }
+  const box = (await bubble.boundingBox())!;
+  const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+  await bubble.dispatchEvent('pointerdown', {
+    ...at,
+    button: 0,
+    pointerType: 'touch',
+    isPrimary: true,
+  });
+  await page.waitForTimeout(650);
+  await bubble.dispatchEvent('pointerup', {
+    ...at,
+    button: 0,
+    pointerType: 'touch',
+    isPrimary: true,
+  });
+}
 
 test.beforeAll(() => mail.start());
 test.afterAll(() => mail.stop());
@@ -46,6 +70,62 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await expect(page.getByText('Добре дошли в общия чат!')).toBeVisible();
   await expect(georgiPage.getByText('Добре дошли в общия чат!')).toBeVisible({ timeout: 10_000 });
   await shot(georgiPage, 'chat-realtime');
+
+  // Holding a neighbour's message (right-click on a computer) offers only what is allowed:
+  // a neighbour in the building chat answers and copies, but does not pin.
+  await holdMessage(georgiPage, 'Добре дошли в общия чат!');
+  const theirs = georgiPage.getByRole('menu', { name: 'Действия със съобщението' });
+  await expect(theirs.getByRole('menuitem')).toHaveText(['Отговори', 'Копирай текста']);
+  await shot(georgiPage, 'chat-message-menu-other');
+  await theirs.getByRole('menuitem', { name: 'Отговори' }).click();
+  await expect(georgiPage.getByText('Отговор на Мария Касиерова')).toBeVisible();
+  await georgiPage.getByLabel('Напиши съобщение...').fill('Благодаря!');
+  await georgiPage.getByRole('button', { name: 'Изпрати' }).click();
+  const answer = georgiPage.locator('[id^="m-"]').filter({ hasText: 'Благодаря!' });
+  await expect(
+    answer.getByRole('button', { name: 'Покажи съобщението, на което е отговорът' }),
+  ).toContainText('Добре дошли в общия чат!');
+  await expect(page.locator('[id^="m-"]').filter({ hasText: 'Благодаря!' })).toContainText(
+    'Мария Касиерова',
+    { timeout: 10_000 },
+  );
+
+  // My own message, as the manager: answer, copy, edit, pin and delete.
+  await page.getByLabel('Напиши съобщение...').fill('Събранието е в четвъртък');
+  await send.click();
+  await holdMessage(page, 'Събранието е в четвъртък');
+  const mine = page.getByRole('menu', { name: 'Действия със съобщението' });
+  await expect(mine.getByRole('menuitem')).toHaveText([
+    'Отговори',
+    'Копирай текста',
+    'Редактирай',
+    'Закачи',
+    'Изтрий съобщението',
+  ]);
+  await shot(page, 'chat-message-menu-mine');
+  await mine.getByRole('menuitem', { name: 'Редактирай' }).click();
+  await expect(page.getByText('Редактиране на съобщение')).toBeVisible();
+  await page.getByLabel('Напиши съобщение...').fill('Събранието е в петък');
+  await page.getByRole('button', { name: 'Запази' }).click();
+  await expect(page.getByText('Събранието е в петък')).toBeVisible();
+  await expect(
+    georgiPage.locator('[id^="m-"]').filter({ hasText: 'Събранието е в петък' }),
+  ).toContainText('редактирано', { timeout: 10_000 });
+
+  // Pinned by the manager: everyone sees it under the header.
+  await holdMessage(page, 'Събранието е в петък');
+  await mine.getByRole('menuitem', { name: 'Закачи' }).click();
+  await expect(page.getByText('Съобщението е закачено за всички.')).toBeVisible();
+  await georgiPage.reload();
+  await expect(georgiPage.getByText(/^Закачено съобщение/)).toBeVisible();
+
+  // Deleting leaves a note for everyone and takes the pinned message down.
+  await holdMessage(page, 'Събранието е в петък');
+  await mine.getByRole('menuitem', { name: 'Изтрий съобщението' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Изтрий съобщението' }).click();
+  await expect(page.getByText('Съобщението е изтрито.')).toBeVisible();
+  await expect(page.getByText('Събранието е в петък')).toHaveCount(0);
+  await expect(georgiPage.getByText('Съобщението е изтрито.')).toBeVisible({ timeout: 10_000 });
 
   // Георги answers privately, starting from Contacts (the chat exists only after the first message).
   await georgiPage.getByRole('button', { name: 'Назад' }).click();
