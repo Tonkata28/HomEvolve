@@ -53,6 +53,15 @@ body {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;
   }
+
+  /*
+   * A fieldset is by default never narrower than its widest content (min-width: min-content).
+   * One long select option then made the whole protocol form wider than the column and cut it
+   * off on the right. With 0 it follows the column like any other block.
+   */
+  fieldset {
+    min-width: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

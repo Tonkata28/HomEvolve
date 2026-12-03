@@ -700,7 +700,7 @@ function ProtocolForm({ data, buildingId }: { data: ProtocolData; buildingId: st
                                 result: result.passes ? 'ACCEPTED' : 'REJECTED',
                               });
                             }}
-                            className="type-body h-(--control-height) rounded-md border border-border-strong bg-surface px-3 text-text"
+                            className="type-body h-(--control-height) w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-text"
                           >
                             {MAJORITIES.map((m) => (
                               <option key={m} value={m}>
