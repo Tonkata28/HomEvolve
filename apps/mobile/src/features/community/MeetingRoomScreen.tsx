@@ -14,7 +14,15 @@ import {
   type LocalUserChoices,
 } from '@livekit/components-react';
 import { Track, type Participant } from 'livekit-client';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   ArrowLeft,
   CalendarDays,
@@ -104,12 +112,30 @@ export default function MeetingRoomScreen() {
   const data = room.data;
   const terminal = data?.state === 'ENDED' || data?.state === 'CANCELLED';
   const connected = inCall && !!join.data && !terminal && !accessLost;
-  function leave() {
+  // The status is polled every 3 s and each answer carries a new serverNow, so this screen
+  // re-renders often. LiveKit restarts the preview camera (PreJoin) or calls connect() again
+  // (LiveKitRoom) whenever a callback or media option changes identity, so all of them stay stable.
+  const refetchRoom = room.refetch;
+  const leave = useCallback(() => {
     setInCall(false);
-    join.reset();
+    resetJoin();
     setDisconnected(true);
-    void room.refetch();
-  }
+    void refetchRoom();
+  }, [resetJoin, refetchRoom]);
+  const onMediaError = useCallback(() => setMediaError(true), []);
+  const fullName = auth.user?.fullName ?? '';
+  const preJoinDefaults = useMemo(
+    () => ({ username: fullName, audioEnabled: false, videoEnabled: false }),
+    [fullName],
+  );
+  const audioOptions = useMemo(
+    () => (choices?.audioEnabled ? { deviceId: choices.audioDeviceId } : false),
+    [choices],
+  );
+  const videoOptions = useMemo(
+    () => (choices?.videoEnabled ? { deviceId: choices.videoDeviceId } : false),
+    [choices],
+  );
   return (
     <div className="meeting-room min-h-dvh bg-bg text-text" data-in-call={connected}>
       <header className="meeting-header">
@@ -181,11 +207,11 @@ export default function MeetingRoomScreen() {
                   key={join.data!.token}
                   serverUrl={join.data!.url}
                   token={join.data!.token}
-                  audio={choices?.audioEnabled ? { deviceId: choices.audioDeviceId } : false}
-                  video={choices?.videoEnabled ? { deviceId: choices.videoDeviceId } : false}
+                  audio={audioOptions}
+                  video={videoOptions}
                   onDisconnected={leave}
-                  onError={() => setMediaError(true)}
-                  onMediaDeviceFailure={() => setMediaError(true)}
+                  onError={onMediaError}
+                  onMediaDeviceFailure={onMediaError}
                   data-lk-theme="default"
                 >
                   <CallContent onLeave={leave} />
@@ -212,11 +238,7 @@ export default function MeetingRoomScreen() {
                         {t.profile.name}
                       </label>
                       <PreJoin
-                        defaults={{
-                          username: auth.user?.fullName ?? '',
-                          audioEnabled: false,
-                          videoEnabled: false,
-                        }}
+                        defaults={preJoinDefaults}
                         persistUserChoices={false}
                         joinLabel={disconnected ? t.videoMeeting.retry : t.videoMeeting.join}
                         userLabel={t.profile.name}
@@ -226,7 +248,7 @@ export default function MeetingRoomScreen() {
                           setChoices(values);
                           join.mutate();
                         }}
-                        onError={() => setMediaError(true)}
+                        onError={onMediaError}
                       />
                     </div>
                   </div>
