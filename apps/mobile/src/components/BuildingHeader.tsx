@@ -119,9 +119,12 @@ function BuildingSwitcher({
 export function ViewTabs({
   value,
   onChange,
+  personalLabel = t.home.personal,
 }: {
   value: 'personal' | 'management';
   onChange: (value: 'personal' | 'management') => void;
+  /** „Общност“ names its left side by what it is (shared with everyone), not „Личен изглед“. */
+  personalLabel?: string;
 }) {
   return (
     <div role="tablist" className="mx-3 mt-4 flex rounded-pill bg-action-soft p-1">
@@ -134,7 +137,7 @@ export function ViewTabs({
           onClick={() => onChange(option)}
           className={`type-caption-strong h-[30px] flex-1 rounded-pill ${value === option ? 'bg-surface text-text' : 'text-action'}`}
         >
-          {option === 'personal' ? t.home.personal : t.home.management}
+          {option === 'personal' ? personalLabel : t.home.management}
         </button>
       ))}
     </div>

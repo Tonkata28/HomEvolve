@@ -45,6 +45,8 @@ export function CommunityScreen() {
         )}
         {hasManagement && (
           <ViewTabs
+            // Chat, polls, signals and meetings are the manager's too: not a personal view.
+            personalLabel={t.home.nav.community}
             value={management ? 'management' : 'personal'}
             onChange={(value) =>
               setParams(value === 'management' ? { view: 'management' } : { tab }, {
