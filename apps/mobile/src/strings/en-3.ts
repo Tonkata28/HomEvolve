@@ -114,6 +114,7 @@ export const en3 = {
     splitTotal: (amount: string) => `${amount} in total, split equally`,
     fromMonth: (month: string) => `from ${month}`,
     untilMonth: (month: string) => `until the end of ${month}`,
+    upcomingVersion: (month: string) => `From ${month}:`,
     dueDay: (day: number) => `due on day ${day}`,
     newRule: 'New item',
     editRule: 'Edit item',

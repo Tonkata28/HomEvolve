@@ -1004,6 +1004,7 @@ export const bg = {
     splitTotal: (amount: string) => `${amount} общо, поравно`,
     fromMonth: (month: string) => `от ${month}`,
     untilMonth: (month: string) => `до края на ${month}`,
+    upcomingVersion: (month: string) => `От ${month}:`,
     dueDay: (day: number) => `падеж ${day}-о число`,
     newRule: 'Нова категория',
     editRule: 'Промяна на категорията',

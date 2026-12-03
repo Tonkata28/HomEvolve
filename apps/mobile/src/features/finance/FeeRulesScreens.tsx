@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Clock, Plus } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
@@ -59,17 +59,19 @@ export function FeeRulesScreen() {
       )}
       {rules.data && rules.data.length > 0 && (
         <Group title={t.finance.category}>
-          {rules.data.map((rule) => (
-            <li key={rule.id}>
+          {byCategory(rules.data).map(({ category, shown, upcoming }) => (
+            <li key={category} className="py-3.5">
               <Link
-                to={`${base}/edit?condominium=${condominiumId}&rule=${rule.id}`}
-                className="flex items-center gap-3 py-3.5"
+                to={`${base}/edit?condominium=${condominiumId}&rule=${shown.id}`}
+                className="flex items-center gap-3"
               >
                 <span className="min-w-0 flex-1">
                   <span className="type-body-strong block text-text">
-                    {t.finance.categories[rule.category]}
+                    {t.finance.categories[category]}
                   </span>
-                  <span className="type-caption block text-text-muted">{describe(rule)}</span>
+                  <span className="type-caption block text-text-muted">
+                    {describe(shown, shown.starts > currentMonth())}
+                  </span>
                 </span>
                 <ChevronRight
                   size={18}
@@ -78,6 +80,28 @@ export function FeeRulesScreen() {
                   aria-hidden="true"
                 />
               </Link>
+              {upcoming.map((rule) => (
+                <Link
+                  key={rule.id}
+                  to={`${base}/edit?condominium=${condominiumId}&rule=${rule.id}`}
+                  className="mt-2 flex items-start gap-2 rounded-lg bg-action-soft px-3 py-2"
+                >
+                  <Clock
+                    size={16}
+                    strokeWidth={2}
+                    className="mt-0.5 shrink-0 text-action"
+                    aria-hidden="true"
+                  />
+                  <span className="type-caption min-w-0 flex-1 text-action">
+                    <span className="type-caption-strong">
+                      {t.finance.upcomingVersion(
+                        `${monthName(rule.starts)} ${rule.starts.slice(0, 4)}`,
+                      )}
+                    </span>{' '}
+                    {describe(rule, false)}
+                  </span>
+                </Link>
+              ))}
             </li>
           ))}
         </Group>
@@ -381,7 +405,24 @@ const ANIMAL_CATEGORIES: FeeCategory[] = ['ELECTRICITY', 'CLEANING', 'ELEVATOR']
 
 const rulesKey = (condominiumId: string) => ['fee-rules', condominiumId] as const;
 
-function describe(rule: FeeRule): string {
+/**
+ * One entry per category: the version that applies this month (or, if none does yet, the first
+ * one to come), and the versions that start later. Versions that have ended are left out here;
+ * they stay in the charges they made and in the reports.
+ */
+function byCategory(rules: FeeRule[]) {
+  const now = currentMonth();
+  return CATEGORIES.flatMap((category) => {
+    const versions = rules
+      .filter((r) => r.category === category && (r.ends === null || r.ends > now))
+      .sort((a, b) => a.starts.localeCompare(b.starts));
+    const [shown, ...upcoming] = versions;
+    return shown ? [{ category, shown, upcoming }] : [];
+  });
+}
+
+/** `withStart`: "от октомври 2026" is left out where it says nothing (the version applies now). */
+function describe(rule: FeeRule, withStart = true): string {
   const amount = euro(rule.amountCents);
   const parts = [
     rule.basis === 'PER_UNIT'
@@ -393,8 +434,10 @@ function describe(rule: FeeRule): string {
           : rule.basis === 'CUSTOM'
             ? t.finance.custom(amount)
             : t.finance.splitTotal(amount),
-    t.finance.fromMonth(`${monthName(rule.starts)} ${rule.starts.slice(0, 4)}`),
   ];
+  if (withStart) {
+    parts.push(t.finance.fromMonth(`${monthName(rule.starts)} ${rule.starts.slice(0, 4)}`));
+  }
   if (rule.ends) {
     const last = new Date(Number(rule.ends.slice(0, 4)), Number(rule.ends.slice(5, 7)) - 2, 1);
     parts.push(t.finance.untilMonth(t.home.months[last.getMonth()]!));
