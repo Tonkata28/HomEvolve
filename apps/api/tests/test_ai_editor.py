@@ -1,5 +1,8 @@
 """The AI editor for protocols (MEET06): it may reword, never invent. Gemini is replaced by a fake."""
 
+import io
+import json
+import urllib.error
 from types import SimpleNamespace
 
 import pytest
@@ -121,3 +124,59 @@ def test_checks_by_themselves():
     assert not ai_editor._acceptable("ремонт", "", decided=False)
     assert not ai_editor._acceptable("кратко", "много " * 100, decided=False)
     assert not ai_editor._acceptable("⟦1⟧ говори", "⟦1⟧ и ⟦2⟧ говориха", decided=False)
+
+
+# ── talking to Gemini: one more try when it does not answer in time ──
+
+
+class _Answer:
+    def __init__(self, items):
+        self.body = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": json.dumps({"items": items})}]}}]}
+        ).encode()
+
+    def __enter__(self):
+        return io.BytesIO(self.body)
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_a_hang_is_tried_once_more_within_the_deadline(monkeypatch):
+    timeouts = []
+
+    def urlopen(request, timeout):
+        timeouts.append(timeout)
+        if len(timeouts) == 1:
+            raise TimeoutError("The read operation timed out")
+        return _Answer([{"id": "a", "text": "Ясно."}])
+
+    monkeypatch.setattr(ai_editor.urllib.request, "urlopen", urlopen)
+    assert ai_editor._ask_gemini("key", "model", [{"id": "a", "text": "ясно"}]) == [
+        {"id": "a", "text": "Ясно."}
+    ]
+    assert len(timeouts) == 2
+    # Both tries together stay under Heroku's 30 s limit, so our own message reaches the user.
+    assert sum(timeouts) <= ai_editor.DEADLINE_SECONDS < 30
+
+
+def test_a_refused_key_is_not_tried_again(monkeypatch):
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", None, None)
+
+    monkeypatch.setattr(ai_editor.urllib.request, "urlopen", urlopen)
+    with pytest.raises(ai_editor.AiUnavailable):
+        ai_editor._ask_gemini("bad", "model", [{"id": "a", "text": "x"}])
+    assert len(calls) == 1
+
+
+def test_two_hangs_give_up(monkeypatch):
+    def urlopen(request, timeout):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(ai_editor.urllib.request, "urlopen", urlopen)
+    with pytest.raises(ai_editor.AiUnavailable):
+        ai_editor._ask_gemini("key", "model", [{"id": "a", "text": "x"}])

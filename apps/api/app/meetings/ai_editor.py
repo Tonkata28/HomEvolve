@@ -18,6 +18,7 @@ What makes it safe enough for a legal-ish document:
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -36,7 +37,12 @@ from app.rate_limit import limiter, limiter_enabled
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 CALLS_PER_MINUTE = 6
-TIMEOUT_SECONDS = 40
+# Heroku cuts every request at 30 s (H12) and shows its own error page instead of ours. Gemini
+# sometimes hangs on one request and answers the next in a few seconds, so two short tries fit
+# where one long wait did not; the deadline keeps both together under the router's limit.
+TIMEOUT_SECONDS = 12
+ATTEMPTS = 2
+DEADLINE_SECONDS = 25
 
 INSTRUCTIONS = """Ти си редактор на протоколи от общи събрания на етажна собственост в България.
 Получаваш JSON списък с бележки, които домоуправителят вече е написал. Върни същия списък със
@@ -67,7 +73,9 @@ class _Field:
 
 
 class AiUnavailable(Exception):
-    pass
+    def __init__(self, message: str, retry: bool = False) -> None:
+        super().__init__(message)
+        self.retry = retry  # True when asking again may help (no answer in time, a server error)
 
 
 def suggest(db: DbSession, user: User, meeting: Meeting, data: ProtocolIn) -> AiSuggestionsOut:
@@ -212,6 +220,19 @@ def _numbers(text: str) -> list[str]:
 
 
 def _ask_gemini(key: str, model: str, items: list[dict]) -> list[dict]:
+    """Asks again once if Gemini does not answer in time. A refusal (bad key, bad request) is final."""
+    started = time.monotonic()
+    for attempt in range(ATTEMPTS):
+        left = DEADLINE_SECONDS - (time.monotonic() - started)
+        try:
+            return _ask_gemini_once(key, model, items, timeout=min(TIMEOUT_SECONDS, left))
+        except AiUnavailable as error:
+            if not error.retry or attempt == ATTEMPTS - 1 or left < TIMEOUT_SECONDS / 2:
+                raise
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _ask_gemini_once(key: str, model: str, items: list[dict], timeout: float) -> list[dict]:
     body = {
         "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
         "contents": [{"role": "user", "parts": [{"text": json.dumps({"items": items}, ensure_ascii=False)}]}],
@@ -224,11 +245,16 @@ def _ask_gemini(key: str, model: str, items: list[dict]) -> list[dict]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (fixed https URL)
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 (fixed https URL)
             payload = json.load(response)
         text = payload["candidates"][0]["content"]["parts"][0]["text"]
         items_out = json.loads(text)["items"]
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError) as error:
+    except urllib.error.HTTPError as error:
+        # 4xx (a wrong key, a bad request) will not change by asking again; 5xx and 429 may.
+        raise AiUnavailable(f"HTTP {error.code}", retry=error.code >= 500 or error.code == 429) from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise AiUnavailable(str(error), retry=True) from error
+    except (KeyError, IndexError, TypeError, ValueError) as error:
         raise AiUnavailable(str(error)) from error
     if not isinstance(items_out, list):
         raise AiUnavailable("items is not a list")
