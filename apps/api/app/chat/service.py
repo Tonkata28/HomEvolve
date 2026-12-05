@@ -59,6 +59,7 @@ from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.notifications import service as notifications
 from app.notifications.service import Kind
+from app.profile.models import NotificationPreference
 from app.realtime import hub
 
 BUILDING_CHAT_TITLE = "Общ чат на сградата"
@@ -282,6 +283,7 @@ def mark_read(db: DbSession, user: User, conversation_id: uuid.UUID) -> None:
     state = _ensure_state(db, user, conv.id)
     state.last_read_at = utcnow()
     state.manual_unread = False
+    notifications.mark_chat_read(db, user.id, conv.id)
     db.commit()
     hub.publish({user.id}, _event(conv))  # my other devices update their badges
 
@@ -543,6 +545,7 @@ def hide_message(db: DbSession, user: User, message_id: uuid.UUID) -> MessageOut
         message.hidden_at = utcnow()
         message.hidden_by_id = user.id
         _unpin(conv, message)
+        notifications.forget_chat_message(db, message.id)
         db.commit()
         hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]
@@ -560,6 +563,7 @@ def delete_message(db: DbSession, user: User, message_id: uuid.UUID) -> MessageO
         message.hidden_at = utcnow()
         message.hidden_by_id = user.id
         _unpin(conv, message)
+        notifications.forget_chat_message(db, message.id)
         db.commit()
         hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]
@@ -577,6 +581,7 @@ def edit_message(db: DbSession, user: User, message_id: uuid.UUID, data: Message
     if text != message.text:
         message.text = text
         message.edited_at = utcnow()
+        notifications.edit_chat_message(db, message.id, text)
         db.commit()
         hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]
@@ -657,6 +662,40 @@ def _send(
     state = _ensure_state(db, user, conv.id)
     state.last_read_at = now  # my own message is read
     state.hidden_at = None
+    if kind != MessageKind.ANNOUNCEMENT:
+        db.flush()
+        recipients = _member_ids(db, conv) & access.building_user_ids(db, conv.building_id) - {user.id}
+        muted = set(
+            db.scalars(
+                select(ConversationState.user_id).where(
+                    ConversationState.conversation_id == conv.id,
+                    ConversationState.muted_until > now,
+                )
+            )
+        )
+        if conv.kind == ConversationKind.BUILDING:
+            muted |= {
+                p.user_id
+                for p in db.scalars(
+                    select(NotificationPreference).where(
+                        NotificationPreference.building_id == conv.building_id,
+                        NotificationPreference.user_id.in_(recipients),
+                    )
+                )
+                if p.settings.get("muteChat") is True
+            }
+        notifications.notify(
+            db,
+            recipients - muted,
+            conv.building_id,
+            Kind.CHAT_MESSAGE,
+            {
+                "conversationId": str(conv.id),
+                "messageId": str(message.id),
+                "author": user.full_name,
+                "text": text[:160],
+            },
+        )
     db.commit()
     hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]

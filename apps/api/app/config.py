@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     livekit_url: str = ""
     livekit_api_key: SecretStr = SecretStr("")
     livekit_api_secret: SecretStr = SecretStr("")
+    # Push notifications (app/push). Web Push: a VAPID key pair (scripts in docs/push.md); empty
+    # turns browser push off. Android: the Firebase service account JSON (as is, or base64);
+    # empty turns phone push off. Neither is needed for the bell inside the app.
+    vapid_public_key: str = ""
+    vapid_private_key: SecretStr = SecretStr("")
+    vapid_subject: str = "mailto:homevolve.team@gmail.com"
+    firebase_service_account: SecretStr = SecretStr("")
 
     @field_validator("device_master_key")
     @classmethod

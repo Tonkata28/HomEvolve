@@ -263,6 +263,11 @@ export function monthName(iso: string, capital = false): string {
   return capital ? name[0]!.toUpperCase() + name.slice(1) : name;
 }
 
+/** "2026-12-01" → "декември 2026"; anything else is shown as it came. */
+export function monthYear(iso: string): string {
+  return /^\d{4}-\d{2}/.test(iso) ? `${monthName(iso)} ${iso.slice(0, 4)}` : iso;
+}
+
 /** "2026-11-10" → "10 ноември". */
 export function dayMonth(iso: string): string {
   return `${day(iso).getDate()} ${monthName(iso)}`;

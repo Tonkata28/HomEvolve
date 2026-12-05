@@ -14,6 +14,7 @@ import { useAuth } from '../auth/auth-context';
 import { setSignOutNotice } from '../../lib/return-to';
 import { PhotoPicker } from '../../components/PhotoPicker';
 import { imageSrc, setProfilePhoto } from '../../lib/photos';
+import { usePushDevice } from '../notifications/push-ui';
 import './profile.css';
 
 type Building = { id: string; name: string; roles: { kind: string; unit: string | null }[] };
@@ -717,6 +718,7 @@ const preferenceLabels: [keyof Prefs, string][] = [
   ['important', t.profile.prefs.important],
 ];
 export function NotificationSettingsScreen() {
+  const queryClient = useQueryClient();
   const p = useProfile();
   const auth = useAuth();
   const [building, setBuilding] = useState('');
@@ -751,7 +753,8 @@ export function NotificationSettingsScreen() {
     setBusy(true);
     setError('');
     try {
-      await api('PUT', `/profile/notifications/${building}`, prefs);
+      const savedPrefs = await api<Prefs>('PUT', `/profile/notifications/${building}`, prefs);
+      queryClient.setQueryData(['notification-preferences', auth.user?.id, building], savedPrefs);
       setDirty(false);
       setSaved(true);
     } catch (e) {
@@ -762,6 +765,8 @@ export function NotificationSettingsScreen() {
   }
   return (
     <Layout title={t.profile.prefs.title}>
+      <PushSettings />
+      <h2 className="profile-section-title">{t.profile.prefs.inAppTitle}</h2>
       {p.isPending ? (
         <p role="status">{t.common.loading}</p>
       ) : p.error ? (
@@ -841,6 +846,85 @@ export function NotificationSettingsScreen() {
     </Layout>
   );
 }
+type PushPrefs = Record<keyof typeof t.profile.prefs.push, boolean>;
+const pushKeys = Object.keys(t.profile.prefs.push) as (keyof PushPrefs)[];
+
+/**
+ * Push: whether THIS device gets them (browser or phone permission), and which kinds come as push
+ * for the whole account (all on by default). A switch saves at once.
+ */
+function PushSettings() {
+  const auth = useAuth();
+  const device = usePushDevice();
+  const queryClient = useQueryClient();
+  const key = ['push-preferences', auth.user?.id];
+  const q = useQuery({
+    queryKey: key,
+    refetchOnWindowFocus: false,
+    queryFn: () => api<PushPrefs>('GET', '/push/preferences'),
+  });
+  const [saving, setSaving] = useState<keyof PushPrefs | null>(null);
+  const [error, setError] = useState('');
+  async function toggle(name: keyof PushPrefs) {
+    if (!q.data || saving) return;
+    const next = { ...q.data, [name]: !q.data[name] };
+    setSaving(name);
+    setError('');
+    queryClient.setQueryData(key, next);
+    try {
+      queryClient.setQueryData(key, await api<PushPrefs>('PUT', '/push/preferences', next));
+    } catch (e) {
+      queryClient.setQueryData(key, q.data);
+      setError(message(e));
+    } finally {
+      setSaving(null);
+    }
+  }
+  const deviceNote =
+    device.state === 'unsupported'
+      ? t.profile.prefs.pushUnsupported
+      : device.state === 'blocked'
+        ? t.profile.prefs.pushBlocked
+        : null;
+  return (
+    <section className="profile-group">
+      <h2>{t.profile.prefs.pushTitle}</h2>
+      <div className="profile-card">
+        <Switch
+          label={t.profile.prefs.pushDevice}
+          hint={deviceNote ?? t.profile.prefs.pushDeviceHint}
+          checked={device.state === 'on'}
+          disabled={device.busy || device.state === null || !!deviceNote}
+          onClick={() => void device.toggle()}
+        />
+      </div>
+      <p className="profile-hint profile-push-kinds">{t.profile.prefs.pushKinds}</p>
+      {q.error ? (
+        <>
+          <ErrorMessage text={message(q.error)} />
+          <Button onClick={() => q.refetch()}>{t.profile.retry}</Button>
+        </>
+      ) : !q.data ? (
+        <p role="status">{t.common.loading}</p>
+      ) : (
+        <div className="profile-card">
+          {pushKeys.map((name) => (
+            <Switch
+              key={name}
+              label={t.profile.prefs.push[name]}
+              checked={q.data[name]}
+              disabled={saving !== null}
+              onClick={() => void toggle(name)}
+            />
+          ))}
+        </div>
+      )}
+      <p className="profile-hint mt-2">{t.profile.prefs.pushKindsHint}</p>
+      <ErrorMessage text={error} />
+    </section>
+  );
+}
+
 function Switch({
   label,
   checked,

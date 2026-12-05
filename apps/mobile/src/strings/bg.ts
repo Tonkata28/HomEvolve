@@ -567,6 +567,10 @@ export const bg = {
     settings: 'Настройки на известията',
     unread: 'Непрочетено',
     sections: {
+      POLL_DEADLINE: 'Анкети',
+      ISSUE_CREATED: 'Сигнали',
+      FEE_CHARGED: 'Финанси',
+      CHAT_MESSAGE: 'Чат',
       POLL: 'Анкети',
       MEETING: 'Събрания',
       MEETING_CANCELLED: 'Събрания',
@@ -582,6 +586,11 @@ export const bg = {
       HOUSE_BOOK_DUE: 'Домова книга',
       FEE_REMINDER: 'Финанси',
     },
+    pollDeadlineTitle: (question: string) => `Анкетата приключва скоро: ${question}`,
+    issueCreated: (title: string) => `Нов сигнал: ${title}`,
+    feeCharged: 'Нови начислени такси',
+    chatMessage: (author: string) => `Ново съобщение от ${author}`,
+    chatAttachment: 'Прикачен файл',
     poll: (question: string) => `Нова анкета: ${question}`,
     pollDeadline: (date: string) => `Краен срок: ${date}`,
     meeting: (kind: string) => `Покана за ${kind.toLocaleLowerCase('bg-BG')}`,
@@ -611,6 +620,11 @@ export const bg = {
     payment: 'Плащането е прието',
     buildingDeleted: (name: string) => `${name} е изтрита от приложението`,
     buildingDeletedBy: (name: string) => `Изтри я домоуправителят ${name}`,
+    pushInviteTitle: 'Известия и когато приложението е затворено',
+    pushInviteText: 'Включи push известията на това устройство.',
+    pushInviteOn: 'Включи',
+    pushInviteLater: 'По-късно',
+    opening: 'Отваряне на известието…',
   },
 
   deleteBuilding: {
@@ -1823,9 +1837,28 @@ export const bg = {
       important: 'Важни съобщения от управлението',
       alwaysOn: 'Винаги включени',
       muteChat: 'Заглуши общия чат',
-      muteChatHint: 'Споменаванията продължават да идват',
+      muteChatHint: 'Личните съобщения продължават да идват',
       perBuilding: 'Настройките са отделни за всяка сграда.',
       saved: 'Настройките са запазени.',
+      inAppTitle: 'Известия в приложението',
+      pushTitle: 'Push известия',
+      pushDevice: 'На това устройство',
+      pushDeviceHint: 'Показват се и когато приложението е затворено',
+      pushUnsupported: 'Това устройство или браузър не поддържа push известия.',
+      pushBlocked:
+        'Известията са забранени за HomEvolve. Разреши ги от настройките на браузъра или телефона.',
+      pushKinds: 'Кои известия да идват като push',
+      pushKindsHint: 'Важи за целия акаунт и за всички устройства.',
+      push: {
+        chat: 'Съобщения в чата',
+        polls: 'Анкети и срокове',
+        meetings: 'Събрания и протоколи',
+        issues: 'Сигнали',
+        finance: 'Финанси, плащания и напомняния',
+        announcements: 'Обявления от управлението',
+        requests: 'Заявки за присъединяване',
+        buildings: 'Сгради и домова книга',
+      },
     },
     errors: {
       invalid: 'Невалидни данни.',
@@ -1977,6 +2010,7 @@ export const bg = {
 
   /** Messages for API error codes that are not tied to a specific field. */
   errors: {
+    [ErrorCode.UNAUTHENTICATED]: 'Сесията ти е изтекла или е прекратена. Влез отново в профила си.',
     [ErrorCode.RATE_LIMITED]: 'Твърде много опити. Изчакай минута и опитай отново.',
     [ErrorCode.INTERNAL]: 'Нещо се обърка при нас. Опитай отново след малко.',
     [ErrorCode.EMAIL_NOT_VERIFIED]: 'Имейлът още не е потвърден. Изпратихме ти нов линк.',

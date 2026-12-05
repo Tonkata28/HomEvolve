@@ -19,6 +19,7 @@ from app.library import models as _library_models  # noqa: F401
 from app.meetings import models as _meeting_models  # noqa: F401
 from app.notifications import models as _notification_models  # noqa: F401
 from app.profile import models as _profile_models  # noqa: F401
+from app.push import models as _push_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

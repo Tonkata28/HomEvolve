@@ -6,9 +6,10 @@ and router (see docs/how-it-works.md). New modules are added in `create_app`.
 Run locally:  uv run uvicorn app.main:app --reload --port 3000
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -35,8 +36,10 @@ from app.finance.router import router as finance_router
 from app.images.router import router as images_router
 from app.library.router import router as library_router
 from app.meetings.router import router as meetings_router
+from app.notifications.reminders import run_reminders
 from app.notifications.router import router as notifications_router
 from app.profile.router import router as profile_router
+from app.push.router import router as push_router
 from app.rate_limit import DEFAULT_LIMIT, check
 from app.web import WEB_CSP, install_web_app
 
@@ -72,8 +75,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
                 generate_current_month(db)
         except Exception:
             logging.getLogger("homevolve").exception("Monthly charges failed at start-up")
-    yield
-    await _app.state.device_connections.close()
+    reminders = asyncio.create_task(run_reminders()) if get_settings().app_env != "test" else None
+    try:
+        yield
+    finally:
+        if reminders:
+            reminders.cancel()
+            with suppress(asyncio.CancelledError):
+                await reminders
+        await _app.state.device_connections.close()
 
 
 def create_app() -> FastAPI:
@@ -137,6 +147,7 @@ def create_app() -> FastAPI:
     app.include_router(device_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
+    app.include_router(push_router, prefix="/api")
     app.include_router(images_router, prefix="/api")
     # Last: everything that is not an API address is the web app (only when it is built).
     install_web_app(app, settings.web_dist_dir)

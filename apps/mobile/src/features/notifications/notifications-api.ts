@@ -3,7 +3,11 @@ import { api } from '../../lib/api-client';
 /** Shapes from apps/api/app/notifications. The app writes the text from `kind` and `params`. */
 
 export type NotificationKind =
+  | 'CHAT_MESSAGE'
   | 'POLL'
+  | 'POLL_DEADLINE'
+  | 'ISSUE_CREATED'
+  | 'FEE_CHARGED'
   | 'MEETING'
   | 'MEETING_CANCELLED'
   | 'PROTOCOL'

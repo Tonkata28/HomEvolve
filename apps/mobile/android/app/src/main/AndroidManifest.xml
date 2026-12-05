@@ -24,6 +24,18 @@
 
         </activity>
 
+        <!-- Push messages (Firebase): the white status-bar icon, its tint and the channel used
+             when a message names none (src/lib/push.ts creates the "homevolve" channel). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_homevolve" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="homevolve" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -41,6 +53,8 @@
     <!-- Online meetings request camera/microphone access only when the user enables them. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Android 13+: push messages are shown only after the person allows them (asked once). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Meetings also work with media disabled; these devices are not required to install. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />

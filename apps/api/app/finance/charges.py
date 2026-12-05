@@ -37,6 +37,7 @@ from app.finance.schemas import (
     FeeRuleOut,
     UnitAmountOut,
 )
+from app.notifications import service as notifications
 
 logger = logging.getLogger("homevolve.finance")
 
@@ -135,6 +136,7 @@ def generate_month(db: DbSession, condominium_id: uuid.UUID, month: date) -> int
     if not units:
         return 0
     created = 0
+    totals: dict[uuid.UUID, int] = {}
     today = local_today()
     for rule in active_rules(db, condominium_id, month):
         due_date = month.replace(day=rule.due_day)
@@ -171,6 +173,7 @@ def generate_month(db: DbSession, condominium_id: uuid.UUID, month: date) -> int
             .returning(Charge.id, Charge.unit_id, Charge.category, Charge.amount_cents)
         ).all()
         for charge_id, unit_id, category, amount in inserted:
+            totals[unit_id] = totals.get(unit_id, 0) + amount
             db.add(
                 JournalEntry(
                     condominium_id=condominium_id,
@@ -182,6 +185,16 @@ def generate_month(db: DbSession, condominium_id: uuid.UUID, month: date) -> int
                 )
             )
         created += len(inserted)
+    if totals:
+        building_id = notifications.building_of(db, condominium_id)
+        for unit_id, total in totals.items():
+            notifications.notify(
+                db,
+                notifications.unit_payer_ids(db, unit_id),
+                building_id,
+                notifications.Kind.FEE_CHARGED,
+                {"unitId": str(unit_id), "amountCents": total, "period": month.isoformat()},
+            )
     return created
 
 

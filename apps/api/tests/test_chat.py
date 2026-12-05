@@ -273,8 +273,9 @@ def test_websocket_nudges_the_other_person(client, b):
         line.send_json({"type": "auth", "token": token})
         assert line.receive_json() == {"type": "ready"}
         cid = first_direct(client, b, "georgi", "petar").json()["conversationId"]
-        event = line.receive_json()
-        assert event == {"type": "chat", "buildingId": b["building"], "conversationId": cid}
+        events = [line.receive_json(), line.receive_json()]
+        assert {"type": "chat", "buildingId": b["building"], "conversationId": cid} in events
+        assert {"type": "notifications"} in events
 
 
 def test_websocket_refuses_a_bad_token(client):

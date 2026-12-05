@@ -269,3 +269,13 @@
   color: var(--color-text);
   margin-bottom: 4px;
 }
+
+/* Notification settings: push first, then the per-building settings of the bell. */
+.profile-section-title {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin: 8px 4px 8px;
+}
+.profile-push-kinds {
+  margin: 16px 4px 8px;
+}

@@ -11,6 +11,7 @@ import {
   ListChecks,
   LucideIcon,
   Megaphone,
+  MessageCircle,
   UserPlus,
   Wallet,
   Wrench,
@@ -23,7 +24,7 @@ import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import { receiptNumber } from '../finance/cash-api';
-import { euro } from '../finance/finance-api';
+import { euro, monthYear } from '../finance/finance-api';
 import { BackButton } from '../home/HelpScreen';
 import {
   AppNotification,
@@ -33,11 +34,13 @@ import {
   NotificationKind,
   notificationsKey,
 } from './notifications-api';
+import { PushInvite } from './push-ui';
 
 /**
  * "Известия" (Figma 740:1715, empty 722:6523): what happened in my buildings, newest first,
  * split into today and earlier. Tapping one marks it read and opens the place it is about.
- * Push to the phone is not part of this yet; the list fills while the app is closed all the same.
+ * Every notification here is also sent as push to the devices where it is on (push-ui.tsx);
+ * the card at the top offers to switch it on for this device.
  */
 export function NotificationsScreen() {
   const navigate = useNavigate();
@@ -73,6 +76,7 @@ export function NotificationsScreen() {
         ) : undefined
       }
     >
+      <PushInvite />
       {list.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
       {list.isError && <FormMessage kind="error">{errorMessage(list.error)}</FormMessage>}
       {list.data && items.length === 0 && (
@@ -121,7 +125,11 @@ function Group({
 }
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
+  CHAT_MESSAGE: MessageCircle,
   POLL: ListChecks,
+  POLL_DEADLINE: ListChecks,
+  ISSUE_CREATED: Wrench,
+  FEE_CHARGED: Wallet,
   MEETING: CalendarDays,
   MEETING_CANCELLED: CalendarX,
   PROTOCOL: FileText,
@@ -190,6 +198,20 @@ function describe(item: AppNotification): { title: string; detail: string | null
   const text = (key: string) => String(p[key] ?? '');
   const n = t.notifications;
   switch (item.kind) {
+    case 'CHAT_MESSAGE':
+      return { title: n.chatMessage(text('author')), detail: text('text') || n.chatAttachment };
+    case 'ISSUE_CREATED':
+      return { title: n.issueCreated(text('title')), detail: text('author') };
+    case 'FEE_CHARGED':
+      return {
+        title: n.feeCharged,
+        detail: `${euro(Number(p.amountCents))} · ${monthYear(text('period'))}`,
+      };
+    case 'POLL_DEADLINE':
+      return {
+        title: n.pollDeadlineTitle(text('question')),
+        detail: n.pollDeadline(dateOf(text('closesAt'))),
+      };
     case 'POLL':
       return { title: n.poll(text('question')), detail: n.pollDeadline(dateOf(text('closesAt'))) };
     case 'MEETING':
@@ -273,12 +295,16 @@ function describe(item: AppNotification): { title: string; detail: string | null
 function target(item: AppNotification): string {
   const building = `/buildings/${item.buildingId}`;
   switch (item.kind) {
+    case 'CHAT_MESSAGE':
+      return `${building}/chat/${String(item.params.conversationId)}`;
     case 'POLL':
+    case 'POLL_DEADLINE':
       return `${building}/community?tab=polls`;
     case 'MEETING':
     case 'MEETING_CANCELLED':
     case 'PROTOCOL':
       return `${building}/community?tab=meetings`;
+    case 'ISSUE_CREATED':
     case 'ISSUE_STATUS':
     case 'WITHDRAWAL_DECIDED':
       return `${building}/community?tab=signals`;
@@ -291,6 +317,7 @@ function target(item: AppNotification): string {
     case 'CASH_RECEIPT':
       return `${building}/finance/cash/receipts/${String(item.params.receiptId)}`;
     case 'PAYMENT':
+    case 'FEE_CHARGED':
       return `${building}/finance`;
     case 'BUILDING_DELETED':
       return '/home';

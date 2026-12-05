@@ -3,7 +3,8 @@
 Modules call `notify` in the same transaction as the event itself, so a notification exists
 exactly when the event does. Each person's settings for the building decide what they get
 (Профил → Известия); important ones, such as announcements and join requests, always arrive.
-After the transaction commits, the open apps get a nudge over the real-time line.
+After the transaction commits, the open apps get a nudge over the real-time line, and each new
+notification also goes out as a push message to the person's phones and browsers (app/push).
 """
 
 import uuid
@@ -29,13 +30,18 @@ from app.errors import ApiError, ErrorCode
 from app.notifications.models import Notification
 from app.notifications.schemas import NotificationOut, NotificationsOut
 from app.profile.models import NotificationPreference
+from app.push import sender as push
 from app.realtime import hub
 
 LIST_LIMIT = 100
 
 
 class Kind(StrEnum):
+    CHAT_MESSAGE = "CHAT_MESSAGE"
     POLL = "POLL"
+    POLL_DEADLINE = "POLL_DEADLINE"
+    ISSUE_CREATED = "ISSUE_CREATED"
+    FEE_CHARGED = "FEE_CHARGED"
     MEETING = "MEETING"
     MEETING_CANCELLED = "MEETING_CANCELLED"
     PROTOCOL = "PROTOCOL"
@@ -53,7 +59,11 @@ class Kind(StrEnum):
 
 # The switch in the settings that turns a kind off; None means it cannot be turned off.
 SETTING: dict[Kind, str | None] = {
+    Kind.CHAT_MESSAGE: "chat",
     Kind.POLL: "polls",
+    Kind.POLL_DEADLINE: "polls",
+    Kind.ISSUE_CREATED: "issues",
+    Kind.FEE_CHARGED: "finance",
     Kind.MEETING: "meetings",
     Kind.MEETING_CANCELLED: "meetings",
     Kind.PROTOCOL: "meetings",
@@ -95,9 +105,17 @@ def notify(
             if pref.settings.get(setting) is False
         }
         wanted -= off
+    created: set[uuid.UUID] = set()
     for user_id in wanted:
-        db.add(Notification(user_id=user_id, building_id=building_id, kind=kind.value, params=params))
-    _nudge_after_commit(db, wanted)
+        # The id is set here, so the push after commit knows which rows to send.
+        notification_id = uuid.uuid4()
+        created.add(notification_id)
+        db.add(
+            Notification(
+                id=notification_id, user_id=user_id, building_id=building_id, kind=kind.value, params=params
+            )
+        )
+    _nudge_after_commit(db, wanted, created)
 
 
 def condominium_user_ids(db: DbSession, condominium_id: uuid.UUID) -> set[uuid.UUID]:
@@ -200,17 +218,72 @@ def mark_all_read(db: DbSession, user: User) -> None:
     db.commit()
 
 
-def _nudge_after_commit(db: DbSession, user_ids: set[uuid.UUID]) -> None:
-    """The open apps reload the bell only once the notifications are really saved."""
+def _chat_notices(db: DbSession, message_id: uuid.UUID) -> list[Notification]:
+    return list(
+        db.scalars(
+            select(Notification).where(
+                Notification.kind == Kind.CHAT_MESSAGE.value,
+                Notification.params["messageId"].astext == str(message_id),
+            )
+        )
+    )
+
+
+def forget_chat_message(db: DbSession, message_id: uuid.UUID) -> None:
+    """A deleted or hidden chat message leaves the bell too: its text must not stay readable there.
+
+    A push already shown on a phone cannot be taken back. The caller commits.
+    """
+    notices = _chat_notices(db, message_id)
+    for notice in notices:
+        db.delete(notice)
+    _nudge_after_commit(db, {n.user_id for n in notices}, set())
+
+
+def edit_chat_message(db: DbSession, message_id: uuid.UUID, text: str) -> None:
+    """An edited chat message shows its new text in the bell. The caller commits."""
+    notices = _chat_notices(db, message_id)
+    for notice in notices:
+        notice.params = {**notice.params, "text": text[:160]}
+    _nudge_after_commit(db, {n.user_id for n in notices}, set())
+
+
+def mark_chat_read(db: DbSession, user_id: uuid.UUID, conversation_id: uuid.UUID) -> None:
+    """Reading a chat also reads its message notifications in the bell. The caller commits."""
+    result = db.execute(
+        update(Notification)
+        .where(
+            Notification.user_id == user_id,
+            Notification.kind == Kind.CHAT_MESSAGE.value,
+            Notification.params["conversationId"].astext == str(conversation_id),
+            Notification.read_at.is_(None),
+        )
+        .values(read_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount:
+        # The bell on this person's other screens and devices drops the unread mark too.
+        _nudge_after_commit(db, {user_id}, set())
+
+
+def _nudge_after_commit(db: DbSession, user_ids: set[uuid.UUID], notification_ids: set[uuid.UUID]) -> None:
+    """The open apps reload the bell, and push goes out, only once the notifications are really saved.
+
+    A rolled-back notification is never sent: push looks the rows up again and finds nothing.
+    """
     if not user_ids:
         return
     waiting: set[uuid.UUID] = db.info.setdefault("notify_users", set())
+    pending: set[uuid.UUID] = db.info.setdefault("notify_push", set())
     if not waiting:
 
         def send(session: DbSession) -> None:
             users = session.info.pop("notify_users", set())
+            created = session.info.pop("notify_push", set())
             if users:
                 hub.publish(users, {"type": "notifications"})
+            push.schedule(created)
 
         event.listen(db, "after_commit", send, once=True)
     waiting.update(user_ids)
+    pending.update(notification_ids)

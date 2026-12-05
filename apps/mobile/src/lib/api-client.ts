@@ -1,7 +1,8 @@
 import { ApiErrorBody, ErrorCode, SessionDto } from '@homevolve/shared';
 import { config } from '../config';
 import { tokenStore } from './token-store';
-import { lang } from '../strings';
+import { lang, t } from '../strings';
+import { clearSignOutNotice, setSignOutNotice } from './return-to';
 import { englishLabels } from './server-labels';
 
 /** Thrown for every failed API call, so screens handle one error type. */
@@ -47,32 +48,60 @@ export async function renewAccessToken(): Promise<string | null> {
 
 /** Remembers a session returned by login, verification or refresh. */
 export async function adoptSession(session: SessionDto): Promise<void> {
+  clearSignOutNotice();
   accessToken = session.accessToken;
   await tokenStore.set(session.refreshToken);
   sessionListener(session);
 }
 
 export async function dropSession(): Promise<void> {
-  window.sessionStorage.removeItem('profile-change');
   accessToken = null;
-  await tokenStore.clear();
-  sessionListener(null);
+  try {
+    window.sessionStorage.removeItem('profile-change');
+  } finally {
+    try {
+      await tokenStore.clear();
+    } finally {
+      sessionListener(null);
+    }
+  }
+}
+
+async function expireSession(): Promise<void> {
+  setSignOutNotice(t.errors.UNAUTHENTICATED);
+  await dropSession();
 }
 
 /** Uses the stored refresh token to get a fresh session; returns null when signed out. */
-export function refreshSession(): Promise<SessionDto | null> {
+export function refreshSession(expired = false): Promise<SessionDto | null> {
+  const refresh = async (): Promise<SessionDto | null> => {
+    const refreshToken = await tokenStore.get();
+    if (!refreshToken) {
+      // A stale signed-in screen (for example after a development reload) must also leave.
+      if (expired) await expireSession();
+      else await dropSession();
+      return null;
+    }
+    let session: SessionDto;
+    try {
+      session = await rawRequest<SessionDto>('POST', '/auth/refresh', { refreshToken });
+    } catch (error) {
+      // Network failures, 429 and server failures do not invalidate a stored session.
+      if (!(error instanceof ApiRequestError) || ![401, 403].includes(error.status)) throw error;
+      await expireSession();
+      return null;
+    }
+    await adoptSession(session);
+    return session;
+  };
   refreshInFlight ??= (async () => {
     try {
-      const refreshToken = await tokenStore.get();
-      if (!refreshToken) return null;
-      const session = await rawRequest<SessionDto>('POST', '/auth/refresh', { refreshToken });
-      await adoptSession(session);
-      return session;
-    } catch (error) {
-      // An unreachable server is not a sign-out: keep the token and let the caller retry later.
-      if (error instanceof ApiRequestError && error.code === 'NETWORK') throw error;
-      await dropSession();
-      return null;
+      // Refresh tokens rotate. Serialize across browser tabs, and read storage inside the lock,
+      // so another tab never presents a token which this tab has already exchanged.
+      if (typeof navigator !== 'undefined' && navigator.locks) {
+        return await navigator.locks.request('homevolve.session-refresh', refresh);
+      }
+      return await refresh();
     } finally {
       refreshInFlight = null;
     }
@@ -80,7 +109,14 @@ export function refreshSession(): Promise<SessionDto | null> {
   return refreshInFlight;
 }
 
+/** Work to finish while the session still exists, such as forgetting this device's push (push.ts). */
+const beforeSignOut: (() => Promise<void>)[] = [];
+export function onBeforeSignOut(task: () => Promise<void>): void {
+  beforeSignOut.push(task);
+}
+
 export async function signOut(): Promise<void> {
+  await Promise.all(beforeSignOut.map((task) => task().catch(() => undefined)));
   const refreshToken = await tokenStore.get();
   if (refreshToken) {
     // Best effort: the local session ends even if the server cannot be reached.
@@ -93,40 +129,59 @@ export async function signOut(): Promise<void> {
  * Calls the API. Adds the access token, and on 401 refreshes the session once and retries.
  * Returns undefined for responses without a body (204 and 202).
  */
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  try {
-    return await rawRequest<T>(method, path, body, accessToken);
-  } catch (error) {
-    const expired =
-      error instanceof ApiRequestError &&
-      error.code === ErrorCode.UNAUTHENTICATED &&
-      accessToken !== null;
-    if (!expired) throw error;
+export function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return withSession((token) => rawRequest<T>(method, path, body, token));
+}
 
-    const session = await refreshSession();
-    if (!session) throw error;
-    return rawRequest<T>(method, path, body, session.accessToken);
+function needsSession(error: unknown): error is ApiRequestError {
+  return (
+    error instanceof ApiRequestError &&
+    error.status === 401 &&
+    error.code !== ErrorCode.INVALID_CREDENTIALS
+  );
+}
+
+/** Recover once, including when the in-memory token was lost; never loop on a revoked session. */
+async function withSession<T>(send: (token: string | null) => Promise<T>): Promise<T> {
+  const sentToken = accessToken;
+  try {
+    return await send(sentToken);
+  } catch (error) {
+    if (!needsSession(error)) throw error;
+    // A slow 401 may arrive after another request has already refreshed. Use that result.
+    const retryToken =
+      accessToken && accessToken !== sentToken
+        ? accessToken
+        : (await refreshSession(true))?.accessToken;
+    if (!retryToken) throw new ApiRequestError(401, ErrorCode.UNAUTHENTICATED);
+    try {
+      return await send(retryToken);
+    } catch (retryError) {
+      if (needsSession(retryError) && accessToken === retryToken) await expireSession();
+      throw retryError;
+    }
   }
 }
 
-/** Downloads a file (e.g. the CSV report) with the same sign-in and token refresh as api(). */
-export async function apiFile(path: string): Promise<Blob> {
-  const send = async (token: string | null) => {
+/** Downloads a file with the same token recovery and sign-out handling as JSON requests. */
+export function apiFile(path: string): Promise<Blob> {
+  return withSession(async (token) => {
+    let response: Response;
     try {
-      return await fetch(`${config.apiUrl}${path}`, {
+      response = await fetch(`${config.apiUrl}${path}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
     } catch {
       throw new ApiRequestError(0, 'NETWORK');
     }
-  };
-  let response = await send(accessToken);
-  if (response.status === 401 && accessToken !== null) {
-    const session = await refreshSession();
-    if (session) response = await send(session.accessToken);
-  }
-  if (!response.ok) throw new ApiRequestError(response.status, ErrorCode.INTERNAL);
-  return response.blob();
+    if (!response.ok) {
+      throw new ApiRequestError(
+        response.status,
+        response.status === 401 ? ErrorCode.UNAUTHENTICATED : ErrorCode.INTERNAL,
+      );
+    }
+    return response.blob();
+  });
 }
 
 async function rawRequest<T>(
@@ -158,7 +213,7 @@ async function rawRequest<T>(
   const errorBody = (await response.json().catch(() => null)) as ApiErrorBody | null;
   throw new ApiRequestError(
     response.status,
-    errorBody?.code ?? ErrorCode.INTERNAL,
+    errorBody?.code ?? (response.status === 401 ? ErrorCode.UNAUTHENTICATED : ErrorCode.INTERNAL),
     errorBody?.fields,
   );
 }

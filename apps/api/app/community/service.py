@@ -102,6 +102,19 @@ def report(db: DbSession, user: User, building_id: uuid.UUID, data: IssueIn) -> 
     db.add(item)
     db.flush()
     _event(db, item, user, IssueEventKind.CREATED, IssueStatus.NEW)
+    managers = {
+        person.id
+        for person in db.scalars(select(User).where(User.id.in_(access.building_user_ids(db, building_id))))
+        if _manages(db, person, item)
+    }
+    notifications.notify(
+        db,
+        managers,
+        building_id,
+        Kind.ISSUE_CREATED,
+        {"issueId": str(item.id), "title": item.title, "author": user.full_name},
+        skip=user.id,
+    )
     db.commit()
     _nudge(db, building_id)
     return _issue_out(db, user, item, with_history=True)

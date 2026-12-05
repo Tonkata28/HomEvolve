@@ -400,9 +400,28 @@ export const en4 = {
       important: 'Important messages from the management',
       alwaysOn: 'Always on',
       muteChat: 'Mute the building chat',
-      muteChatHint: 'Mentions still come through',
+      muteChatHint: 'Direct messages still come through',
       perBuilding: 'Settings are separate for each building.',
       saved: 'Settings saved.',
+      inAppTitle: 'Notifications in the app',
+      pushTitle: 'Push notifications',
+      pushDevice: 'On this device',
+      pushDeviceHint: 'Shown even when the app is closed',
+      pushUnsupported: 'This device or browser does not support push notifications.',
+      pushBlocked:
+        'Notifications are blocked for HomEvolve. Allow them in the browser or phone settings.',
+      pushKinds: 'Which notifications come as push',
+      pushKindsHint: 'Applies to the whole account and all devices.',
+      push: {
+        chat: 'Chat messages',
+        polls: 'Polls and deadlines',
+        meetings: 'Meetings and minutes',
+        issues: 'Reports',
+        finance: 'Finance, payments and reminders',
+        announcements: 'Announcements from the management',
+        requests: 'Requests to join',
+        buildings: 'Buildings and house book',
+      },
     },
     errors: {
       invalid: 'Invalid data.',
@@ -551,6 +570,7 @@ export const en4 = {
   },
 
   errors: {
+    [ErrorCode.UNAUTHENTICATED]: 'Your session has expired or ended. Sign in again.',
     [ErrorCode.RATE_LIMITED]: 'Too many tries. Wait a minute and try again.',
     [ErrorCode.INTERNAL]: 'Something went wrong on our side. Try again shortly.',
     [ErrorCode.EMAIL_NOT_VERIFIED]: "Your email isn't confirmed yet. We sent you a new link.",

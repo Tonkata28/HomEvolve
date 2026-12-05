@@ -43,7 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     Promise.all([refreshSession().catch(() => null), splashDelay]).then(([session]) => {
       if (cancelled) return;
       // refreshSession already notified the listener on success; this covers "no session".
-      if (!session) setState({ status: 'signedOut', user: null });
+      // Only while still starting: a sign-in made during the splash must not be undone here.
+      if (!session)
+        setState((s) => (s.status === 'loading' ? { status: 'signedOut', user: null } : s));
     });
 
     return () => {

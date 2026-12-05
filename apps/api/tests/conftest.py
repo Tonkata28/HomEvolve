@@ -28,6 +28,7 @@ from app.config import get_settings  # noqa: E402
 from app.db import get_session_factory  # noqa: E402
 from app.mail.service import mail_service  # noqa: E402
 from app.main import app  # noqa: E402
+from app.push import sender as push_sender  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
 
 MARIA = {
@@ -54,6 +55,7 @@ def clean_state():
         db.execute(text("TRUNCATE TABLE email_tokens, sessions, users, buildings CASCADE"))
         db.commit()
     mail_service.outbox.clear()
+    push_sender.outbox.clear()
     limiter.reset()
 
 
