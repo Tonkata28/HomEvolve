@@ -2,7 +2,7 @@
 
 Everything on the other side of this border (the WebSocket endpoint the controllers connect to,
 how a controller proves who it is, how the command is signed, which lines are open, the firmware)
-is written separately; see docs/esp32-endpoint.md.
+is handled separately, in device_endpoint.py and firmware/esp32.
 
 The access module needs exactly two things from that side, described by `DeviceLink`, and gives
 back one function, `service.device_answered`, to call when a controller reports the result.
