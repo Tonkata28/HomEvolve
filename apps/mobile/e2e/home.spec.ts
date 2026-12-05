@@ -136,7 +136,7 @@ test('the personal home shows what is due, the open poll, meetings and the month
   page,
 }) => {
   await signIn(page, 'sobstvenik@example.com', DEMO_PASSWORD);
-  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
 
   const due = page.getByRole('region', { name: /За плащане ·/ });
   await expect(due).toBeVisible();
@@ -159,7 +159,7 @@ test('the management home shows what was collected and the signals to process', 
   page,
 }) => {
   await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
-  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
   await expect(page.getByText(/Събрано за /)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Предстоящи' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -171,7 +171,7 @@ test('"Още" has the four items of the design, in its order', async ({ page })
   const menu = page.locator('ul').filter({ has: page.getByRole('button', { name: 'Документи' }) });
 
   await signIn(page, 'sobstvenik@example.com', DEMO_PASSWORD);
-  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
   await expect(menu.getByRole('button')).toHaveText(['Помощ', 'Профил', 'Контакти', 'Документи']);
   await shot(page, 'more-resident');
@@ -182,7 +182,7 @@ test('"Още" has the four items of the design, in its order', async ({ page })
   await page.getByRole('button', { name: 'Профил' }).click();
   await page.getByRole('button', { name: 'Изход' }).click();
   await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
-  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
   await expect(menu.getByRole('button')).toHaveText([
     'Управление',

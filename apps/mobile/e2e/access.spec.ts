@@ -105,7 +105,7 @@ test('a tenant can open "Моят вход" before a controller is fitted', asyn
   await page.getByLabel('Имейл').fill('naematel@example.com');
   await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Влез' }).click();
-  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
   await page.getByRole('link', { name: 'Отключи входа' }).click();
   await expect(page.getByRole('heading', { name: 'Наемател' })).toBeVisible();
   await expect(page.getByText('Няма устройство на входа')).toBeVisible();

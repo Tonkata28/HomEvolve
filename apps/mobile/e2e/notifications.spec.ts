@@ -38,7 +38,7 @@ test('an announcement reaches the bell and opens the building chat', async ({ pa
   expect(sent.status()).toBe(201);
 
   await signIn(page, 'sobstvenik@example.com');
-  await page.getByRole('link', { name: /Блок „Изгрев“/ }).click();
+  await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
   await page.getByRole('button', { name: /Известия, \d+ непрочетени/ }).click();
   await expect(page.getByRole('heading', { name: 'Известия' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Днес' })).toBeVisible();
