@@ -1,4 +1,4 @@
-"""Profile photos of buildings and people, kept in PostgreSQL (docs/decisions.md: no file storage).
+"""Profile photos of buildings and people, kept in PostgreSQL (no separate file storage).
 
 The same rules as every other upload: at most 5 MB, and only JPEG or PNG, decided by the first
 bytes of the file, never by its name or the type the browser claims. The app shrinks the photo to

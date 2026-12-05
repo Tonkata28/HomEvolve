@@ -1,7 +1,7 @@
 """Sends e-mail over SMTP (Mailpit locally).
 
 In tests nothing leaves the process: messages are collected in `outbox`.
-In production the provider's SMTP (Mailgun on port 587 with STARTTLS, see docs/decisions.md).
+In production the provider's SMTP (Mailgun on port 587 with STARTTLS).
 """
 
 import logging
