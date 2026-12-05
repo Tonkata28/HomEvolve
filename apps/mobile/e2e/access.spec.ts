@@ -36,7 +36,7 @@ async function openLipite(page: Page, email: string): Promise<void> {
   await page.getByLabel('Имейл').fill(email);
   await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Влез' }).click();
-  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+  await page.getByRole('link', { name: /^Сграда „Липите“/ }).click();
 }
 
 test('an owner opens "Моят вход" and an offline controller is reported at once', async ({

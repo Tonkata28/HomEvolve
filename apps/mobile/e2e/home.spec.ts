@@ -63,7 +63,7 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   const newcomer = await newcomerAsking(request);
 
   await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
-  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+  await page.getByRole('link', { name: /^Сграда „Липите“/ }).click();
 
   // Owner-manager: personal view first, management one tab away.
   await expect(page.getByRole('tab', { name: 'Личен изглед' })).toHaveAttribute(
@@ -114,7 +114,7 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await page.getByRole('button', { name: 'Профил' }).click();
   await page.getByRole('button', { name: 'Изход' }).click();
   await signIn(page, newcomer.email, PASSWORD);
-  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+  await page.getByRole('link', { name: /^Сграда „Липите“/ }).click();
   await expect(page.getByRole('region', { name: /За плащане ·/ })).toBeVisible();
   // Not a manager: no tabs and no "Управление" in "Още".
   await expect(page.getByRole('tab')).toHaveCount(0);

@@ -23,7 +23,7 @@ async function openController(page: Page) {
   await page.getByLabel('Имейл').fill('sobstvenik@example.com');
   await page.getByLabel('Парола', { exact: true }).fill('HomEvolve-Demo-2026');
   await page.getByRole('button', { name: 'Влез', exact: true }).click();
-  await page.getByRole('link', { name: /Сграда „Липите“/ }).click();
+  await page.getByRole('link', { name: /^Сграда „Липите“/ }).click();
   await page.getByRole('link', { name: 'Отключи входа' }).click();
 }
 
