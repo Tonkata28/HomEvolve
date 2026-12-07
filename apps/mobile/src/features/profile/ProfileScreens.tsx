@@ -66,13 +66,22 @@ function useProfileBack(fallback: string) {
     else navigate(-1);
   };
 }
-function Layout({ title, children }: { title: string; children: ReactNode }) {
+function Layout({
+  title,
+  children,
+  onBack,
+}: {
+  title: string;
+  children: ReactNode;
+  /** Instead of one step back, e.g. past a form that is already saved. */
+  onBack?: () => void;
+}) {
   const back = useProfileBack('/profile');
   return (
     <AppLayout
       title={title}
       leading={
-        <RoundButton label={t.common.back} onClick={back}>
+        <RoundButton label={t.common.back} onClick={onBack ?? back}>
           <ArrowLeft size={22} />
         </RoundButton>
       }
@@ -582,7 +591,9 @@ export function VerifyProfileScreen() {
     return (
       <Layout title={t.profile.verify.title}>
         <p>{t.profile.verify.noPending}</p>
-        <Link to="/profile">{t.profile.verify.toProfile}</Link>
+        <Link to="/profile" replace>
+          {t.profile.verify.toProfile}
+        </Link>
       </Layout>
     );
   const expired = now >= Date.parse(challenge.expiresAt);
@@ -629,19 +640,16 @@ export function VerifyProfileScreen() {
       setBusy(false);
     }
   }
+  // After saving, the form behind this screen is done: back skips it and returns to the profile.
+  const toProfile = () =>
+    location.state?.profileFlow ? nav(-2) : nav('/profile', { replace: true });
   if (success)
     return (
-      <Layout title={t.profile.verify.savedTitle}>
+      <Layout title={t.profile.verify.savedTitle} onBack={toProfile}>
         <div className="profile-success" role="status">
           <Check size={40} />
           <p>{t.profile.verify.nameSaved}</p>
-          <Button
-            onClick={() =>
-              location.state?.profileFlow ? nav(-2) : nav('/profile', { replace: true })
-            }
-          >
-            {t.profile.verify.toProfile}
-          </Button>
+          <Button onClick={toProfile}>{t.profile.verify.toProfile}</Button>
         </div>
       </Layout>
     );
@@ -683,7 +691,19 @@ export function VerifyProfileScreen() {
         {expired && (
           <p role="alert">
             {t.profile.verify.expired}{' '}
-            <Link to={`/profile/${challenge.kind}`}>{t.profile.verify.restart}</Link>
+            <Link
+              to={`/profile/${challenge.kind}`}
+              replace
+              onClick={(e) => {
+                // The form is the step before this screen: go back to it, not forward to a copy.
+                if (location.state?.profileFlow) {
+                  e.preventDefault();
+                  nav(-1);
+                }
+              }}
+            >
+              {t.profile.verify.restart}
+            </Link>
           </p>
         )}
         <ErrorMessage text={error} />

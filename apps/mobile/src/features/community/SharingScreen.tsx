@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { errorMessage } from '../../lib/error-message';
@@ -18,6 +18,11 @@ const ROWS: [Key, string][] = [
 /** „Видимост за съседите“ (CONTACTS01): everything is private until switched on here. */
 export function SharingScreen() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Back returns to the profile it came from; pushing /profile again made the profile's own back
+  // button return here, round and round.
+  const back = () =>
+    location.key === 'default' ? navigate('/profile', { replace: true }) : navigate(-1);
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['sharing'], queryFn: fetchSharing });
   const save = useMutation({
@@ -31,7 +36,7 @@ export function SharingScreen() {
 
   return (
     <AppLayout
-      leading={<BackButton onClick={() => navigate('/profile')} />}
+      leading={<BackButton onClick={back} />}
       title={t.chat.sharingTitle}
       description={t.chat.sharingHint}
     >
