@@ -34,6 +34,7 @@ from app.library.schemas import (
     TopicOut,
 )
 from app.meetings.models import Meeting, Protocol, ProtocolStatus
+from app.notifications import service as notifications
 
 RECENT = 5
 SHELVES: list[Shelf] = ["PROTOCOLS", "FINANCE", "OFFERS", "RULES", "TECHNICAL", "MINE"]
@@ -93,6 +94,15 @@ def add_item(db: DbSession, user: User, condominium_id: uuid.UUID, data: Library
         created_by_name=user.full_name,
     )
     db.add(item)
+    db.flush()
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, condominium_id),
+        notifications.building_of(db, condominium_id),
+        notifications.Kind.DOCUMENT_ADDED,
+        {"itemId": str(item.id), "title": item.title, "category": item.category.value},
+        skip=user.id,
+    )
     db.commit()
     return _item_out(item, can_remove=True)
 
@@ -130,6 +140,15 @@ def create_topic(db: DbSession, user: User, condominium_id: uuid.UUID, data: Top
         created_by_id=user.id,
     )
     db.add(topic)
+    db.flush()
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, condominium_id),
+        notifications.building_of(db, condominium_id),
+        notifications.Kind.OFFER_TOPIC,
+        {"topicId": str(topic.id), "title": topic.title},
+        skip=user.id,
+    )
     db.commit()
     return _topic_out(db, user, topic)
 
@@ -150,6 +169,19 @@ def add_offer(db: DbSession, user: User, topic_id: uuid.UUID, data: OfferIn) -> 
             created_by_name=user.full_name,
         )
     )
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, topic.condominium_id),
+        notifications.building_of(db, topic.condominium_id),
+        notifications.Kind.OFFER_ADDED,
+        {
+            "topicId": str(topic.id),
+            "title": topic.title,
+            "company": data.company.strip(),
+            "amountCents": data.amount_cents,
+        },
+        skip=user.id,
+    )
     db.commit()
     db.refresh(topic)
     return _topic_out(db, user, topic)
@@ -164,6 +196,19 @@ def choose(db: DbSession, user: User, offer_id: uuid.UUID, data: ChooseIn) -> To
     db.flush()
     offer.chosen_at = utcnow()
     offer.chosen_note = (data.note or "").strip() or None
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, topic.condominium_id),
+        notifications.building_of(db, topic.condominium_id),
+        notifications.Kind.OFFER_CHOSEN,
+        {
+            "topicId": str(topic.id),
+            "title": topic.title,
+            "company": offer.company,
+            "amountCents": offer.amount_cents,
+        },
+        skip=user.id,
+    )
     db.commit()
     db.refresh(topic)
     return _topic_out(db, user, topic)

@@ -301,7 +301,10 @@ def save_rule(
     if finish:
         if starts == this_month():
             # A rule for the current month is charged right away, not at the next restart.
+            # The new charge is the notice then; a second one about the rules would only repeat it.
             generate_month(db, condominium_id, starts)
+        else:
+            _tell_rules_changed(db, user, condominium_id, starts)
         db.commit()
     return _rule_out(rule)
 
@@ -377,6 +380,8 @@ def change_basis(db: DbSession, user: User, condominium_id: uuid.UUID, data: Bas
             save_rule(db, user, condominium_id, plan, finish=False)
         if any(plan.starts == this_month() for plan in plans):
             generate_month(db, condominium_id, this_month())
+        elif plans:
+            _tell_rules_changed(db, user, condominium_id, min(plan.starts for plan in plans))
         db.commit()
     return BasisChangeOut(changes=changes, applied=data.apply)
 
@@ -401,7 +406,20 @@ def stop_rule(db: DbSession, user: User, rule_id: uuid.UUID) -> None:
         db.delete(rule)
     elif rule.ends is None or rule.ends > ends:
         rule.ends = ends
+    _tell_rules_changed(db, user, rule.condominium_id, ends)
     db.commit()
+
+
+def _tell_rules_changed(db: DbSession, user: User, condominium_id: uuid.UUID, starts: date) -> None:
+    """Everyone who pays hears that the monthly fees change, and from which month."""
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, condominium_id),
+        notifications.building_of(db, condominium_id),
+        notifications.Kind.FEE_RULES_CHANGED,
+        {"starts": starts.isoformat(), "by": user.full_name},
+        skip=user.id,
+    )
 
 
 def require_not_disputed(db: DbSession, condominium_id: uuid.UUID) -> None:

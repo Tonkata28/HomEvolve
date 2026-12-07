@@ -90,6 +90,31 @@ TEXT = {
         ),
         "feeReminder": "Напомняне за неплатени такси",
         "feeReminderDetail": "{} · {} · от {}",
+        "issueNote": "Ново по сигнала ти: {}",
+        "issueConfirmed": "{} потвърди сигнала ти",
+        "withdrawalRequested": "Заявка за оттегляне на сигнал",
+        "pollClosed": "Анкетата приключи: {}",
+        "pollResults": "Виж резултатите",
+        "meetingSoon": "Скоро започва: {}",
+        "online": "онлайн",
+        "meetingStarted": "Започна: {}",
+        "meetingJoin": "Влез във видеосрещата",
+        "expenseAdded": "Нов разход: {}",
+        "expenseDisputed": "Оспорен разход: {}",
+        "expenseApproved": "Контрольорът одобри разход",
+        "expenseRejected": "Контрольорът отхвърли разход",
+        "cashCheck": "Проверка на касата",
+        "cashCheckOk": "Без нарушения · провери {}",
+        "cashCheckViolation": "Установено нарушение · провери {}",
+        "controllerAppointed": "Избран си за контрольор",
+        "by": "от {}",
+        "feeRulesChanged": "Месечните такси се променят",
+        "fromMonth": "от {}",
+        "documentAdded": "Нов документ: {}",
+        "offerTopic": "Събират се оферти: {}",
+        "offerAdded": "Нова оферта: {}",
+        "offerChosen": "Избрана оферта: {}",
+        "groupAdded": "{} те добави в група",
         "fallback": "Ново известие",
     },
     "en": {
@@ -127,6 +152,31 @@ TEXT = {
         ),
         "feeReminder": "Reminder about unpaid fees",
         "feeReminderDetail": "{} · {} · from {}",
+        "issueNote": "Update on your report: {}",
+        "issueConfirmed": "{} confirmed your report",
+        "withdrawalRequested": "Request to withdraw a report",
+        "pollClosed": "Poll closed: {}",
+        "pollResults": "See the results",
+        "meetingSoon": "Starting soon: {}",
+        "online": "online",
+        "meetingStarted": "Started: {}",
+        "meetingJoin": "Join the video meeting",
+        "expenseAdded": "New expense: {}",
+        "expenseDisputed": "Expense disputed: {}",
+        "expenseApproved": "The controller approved an expense",
+        "expenseRejected": "The controller rejected an expense",
+        "cashCheck": "Cash check",
+        "cashCheckOk": "No issues found · checked by {}",
+        "cashCheckViolation": "A violation was found · checked by {}",
+        "controllerAppointed": "You were made the controller",
+        "by": "by {}",
+        "feeRulesChanged": "The monthly fees are changing",
+        "fromMonth": "from {}",
+        "documentAdded": "New document: {}",
+        "offerTopic": "Collecting offers: {}",
+        "offerAdded": "New offer: {}",
+        "offerChosen": "Offer chosen: {}",
+        "groupAdded": "{} added you to a group",
         "fallback": "New notification",
     },
 }
@@ -209,6 +259,54 @@ def message(kind: str, params: dict[str, Any], building_name: str, lang: str) ->
             detail = n["feeReminderDetail"].format(
                 text("unitLabel"), _euro(_int(params.get("dueCents")), lang), text("managerName")
             )
+        case "ISSUE_NOTE":
+            title = n["issueNote"].format(text("title"))
+            detail = text("note")
+        case "ISSUE_CONFIRMED":
+            title = n["issueConfirmed"].format(text("by"))
+            detail = text("title")
+        case "WITHDRAWAL_REQUESTED":
+            title = n["withdrawalRequested"]
+            detail = f"{text('title')} · {text('author')}"
+        case "POLL_CLOSED":
+            title = n["pollClosed"].format(text("question"))
+            detail = n["pollResults"]
+        case "MEETING_SOON":
+            title = n["meetingSoon"].format(kind_name())
+            place = n["online"] if params.get("online") and not text("place") else text("place")
+            detail = f"{_day_month_time(text('startsAt'), lang)} · {place}"
+        case "MEETING_STARTED":
+            title = n["meetingStarted"].format(kind_name())
+            detail = n["meetingJoin"]
+        case "EXPENSE_ADDED":
+            title = n["expenseAdded"].format(text("supplier"))
+            detail = _euro(_int(params.get("amountCents")), lang)
+        case "EXPENSE_DISPUTED":
+            title = n["expenseDisputed"].format(text("supplier"))
+            detail = f"{text('author')}: {text('text')}"
+        case "EXPENSE_DECIDED":
+            title = n["expenseApproved"] if params.get("approved") else n["expenseRejected"]
+            detail = f"{text('supplier')} · {_euro(_int(params.get('amountCents')), lang)}"
+        case "CASH_CHECK":
+            title = n["cashCheck"]
+            key = "cashCheckOk" if text("result") == "OK" else "cashCheckViolation"
+            detail = n[key].format(text("by"))
+        case "CONTROLLER_APPOINTED":
+            title = n["controllerAppointed"]
+            detail = n["by"].format(text("by"))
+        case "FEE_RULES_CHANGED":
+            title = n["feeRulesChanged"]
+            detail = n["fromMonth"].format(_month_year(text("starts"), lang))
+        case "DOCUMENT_ADDED":
+            title = n["documentAdded"].format(text("title"))
+        case "OFFER_TOPIC":
+            title = n["offerTopic"].format(text("title"))
+        case "OFFER_ADDED" | "OFFER_CHOSEN":
+            title = n["offerAdded" if kind == "OFFER_ADDED" else "offerChosen"].format(text("title"))
+            detail = f"{text('company')} · {_euro(_int(params.get('amountCents')), lang)}"
+        case "CHAT_GROUP_ADDED":
+            title = n["groupAdded"].format(text("author"))
+            detail = text("name")
     # A deleted building has its name in the title already.
     body = detail if kind == "BUILDING_DELETED" or not building_name else f"{detail} · {building_name}"
     return title, body.strip(" ·")
@@ -218,8 +316,28 @@ def target(kind: str, params: dict[str, Any], building_id: str) -> str:
     """Where tapping the message leads; the same places as the bell's list."""
     building = f"/buildings/{building_id}"
     match kind:
-        case "CHAT_MESSAGE":
+        case "CHAT_MESSAGE" | "CHAT_GROUP_ADDED":
             return f"{building}/chat/{params.get('conversationId', '')}"
+        case "ISSUE_NOTE" | "ISSUE_CONFIRMED":
+            return f"{building}/community?tab=signals"
+        case "WITHDRAWAL_REQUESTED":
+            return f"{building}/community/withdrawals"
+        case "POLL_CLOSED":
+            return f"{building}/community?tab=polls"
+        case "MEETING_SOON":
+            return f"{building}/community?tab=meetings"
+        case "MEETING_STARTED":
+            return f"{building}/community/meetings/{params.get('meetingId', '')}/room"
+        case "EXPENSE_ADDED" | "EXPENSE_DISPUTED" | "EXPENSE_DECIDED":
+            return f"{building}/finance/expenses/{params.get('expenseId', '')}"
+        case "CASH_CHECK":
+            return f"{building}/finance/cash"
+        case "CONTROLLER_APPOINTED" | "FEE_RULES_CHANGED":
+            return f"{building}/finance"
+        case "DOCUMENT_ADDED":
+            return f"{building}/documents"
+        case "OFFER_TOPIC" | "OFFER_ADDED" | "OFFER_CHOSEN":
+            return f"{building}/documents/offers"
         case "POLL" | "POLL_DEADLINE":
             return f"{building}/community?tab=polls"
         case "MEETING" | "MEETING_CANCELLED" | "PROTOCOL":

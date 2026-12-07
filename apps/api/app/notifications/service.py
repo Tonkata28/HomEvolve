@@ -55,6 +55,24 @@ class Kind(StrEnum):
     BUILDING_DELETED = "BUILDING_DELETED"
     HOUSE_BOOK_DUE = "HOUSE_BOOK_DUE"  # ЗУЕС чл. 7, ал. 3: 15 days to give the house book data
     FEE_REMINDER = "FEE_REMINDER"  # the manager's „Напомни“ about unpaid fees (finance/reminders.py)
+    # Everything else that changes in a building reaches the people it concerns too.
+    ISSUE_NOTE = "ISSUE_NOTE"  # the manager's „Последна актуализация“ on my signal
+    ISSUE_CONFIRMED = "ISSUE_CONFIRMED"  # a neighbour: „И при мен е така“ on my signal
+    WITHDRAWAL_REQUESTED = "WITHDRAWAL_REQUESTED"  # to the managers who decide it
+    POLL_CLOSED = "POLL_CLOSED"  # closed by the manager or its deadline passed: the results
+    MEETING_SOON = "MEETING_SOON"  # about an hour before it starts (notifications/reminders.py)
+    MEETING_STARTED = "MEETING_STARTED"  # the organizer opened the video room
+    EXPENSE_ADDED = "EXPENSE_ADDED"
+    EXPENSE_DISPUTED = "EXPENSE_DISPUTED"  # to the managers and the controller
+    EXPENSE_DECIDED = "EXPENSE_DECIDED"  # the controller's decision, to the managers
+    CASH_CHECK = "CASH_CHECK"  # the controller counted the cash
+    CONTROLLER_APPOINTED = "CONTROLLER_APPOINTED"  # to the new controller
+    FEE_RULES_CHANGED = "FEE_RULES_CHANGED"
+    DOCUMENT_ADDED = "DOCUMENT_ADDED"  # a new document in „Документи“
+    OFFER_TOPIC = "OFFER_TOPIC"  # a new repair job collecting offers
+    OFFER_ADDED = "OFFER_ADDED"
+    OFFER_CHOSEN = "OFFER_CHOSEN"
+    CHAT_GROUP_ADDED = "CHAT_GROUP_ADDED"  # someone made a group with me in it
 
 
 # The switch in the settings that turns a kind off; None means it cannot be turned off.
@@ -78,6 +96,25 @@ SETTING: dict[Kind, str | None] = {
     Kind.HOUSE_BOOK_DUE: None,
     # Not switchable: a debt to the building is not a newsletter, and it comes at most once a day.
     Kind.FEE_REMINDER: None,
+    Kind.ISSUE_NOTE: "issues",
+    Kind.ISSUE_CONFIRMED: "issues",
+    # The manager must decide it, like a join request.
+    Kind.WITHDRAWAL_REQUESTED: None,
+    Kind.POLL_CLOSED: "polls",
+    Kind.MEETING_SOON: "meetings",
+    Kind.MEETING_STARTED: "meetings",
+    Kind.EXPENSE_ADDED: "finance",
+    # Addressed to the people who must act on it.
+    Kind.EXPENSE_DISPUTED: None,
+    Kind.EXPENSE_DECIDED: "finance",
+    Kind.CASH_CHECK: "finance",
+    Kind.CONTROLLER_APPOINTED: None,
+    Kind.FEE_RULES_CHANGED: "finance",
+    Kind.DOCUMENT_ADDED: None,
+    Kind.OFFER_TOPIC: None,
+    Kind.OFFER_ADDED: None,
+    Kind.OFFER_CHOSEN: None,
+    Kind.CHAT_GROUP_ADDED: "chat",
 }
 
 
@@ -161,6 +198,22 @@ def unit_payer_ids(db: DbSession, unit_id: uuid.UUID) -> set[uuid.UUID]:
             )
         )
     return ids
+
+
+def managers_of(db: DbSession, condominium_id: uuid.UUID) -> set[uuid.UUID]:
+    """The accounts that manage a condominium."""
+    from app.buildings import access
+
+    users = db.scalars(select(User).where(User.id.in_(condominium_user_ids(db, condominium_id))))
+    return {u.id for u in users if access.is_manager(db, u, condominium_id)}
+
+
+def controllers_of(db: DbSession, condominium_id: uuid.UUID) -> set[uuid.UUID]:
+    """The account of the condominium's controller (контрольор), if one is chosen and registered."""
+    from app.buildings import access
+
+    users = db.scalars(select(User).where(User.id.in_(condominium_user_ids(db, condominium_id))))
+    return {u.id for u in users if access.is_controller(db, u, condominium_id)}
 
 
 def building_of(db: DbSession, condominium_id: uuid.UUID) -> uuid.UUID:

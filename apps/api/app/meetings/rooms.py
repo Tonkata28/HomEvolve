@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.meetings.models import Meeting, Protocol, ProtocolStatus
+from app.notifications import service as notifications
 from app.realtime import hub
 
 
@@ -188,6 +189,14 @@ def start(db: Session, user: User, meeting_id: uuid.UUID) -> RoomOut:
         raise ApiError(409, ErrorCode.VALIDATION_FAILED, "The scheduled start time has not arrived")
     if m.room_started_at is None:
         m.room_started_at = utcnow()
+        notifications.notify(
+            db,
+            notifications.condominium_user_ids(db, m.condominium_id),
+            m.building_id,
+            notifications.Kind.MEETING_STARTED,
+            {"meetingId": str(m.id), "kind": m.kind.value, "startsAt": m.starts_at.isoformat()},
+            skip=user.id,
+        )
     db.commit()
     _nudge(db, m)
     return _out(db, user, m)

@@ -50,6 +50,23 @@ CATEGORY: dict[str, str] = {
     "JOIN_DECIDED": "requests",
     "BUILDING_DELETED": "buildings",
     "HOUSE_BOOK_DUE": "buildings",
+    "ISSUE_NOTE": "issues",
+    "ISSUE_CONFIRMED": "issues",
+    "WITHDRAWAL_REQUESTED": "issues",
+    "POLL_CLOSED": "polls",
+    "MEETING_SOON": "meetings",
+    "MEETING_STARTED": "meetings",
+    "EXPENSE_ADDED": "finance",
+    "EXPENSE_DISPUTED": "finance",
+    "EXPENSE_DECIDED": "finance",
+    "CASH_CHECK": "finance",
+    "CONTROLLER_APPOINTED": "finance",
+    "FEE_RULES_CHANGED": "finance",
+    "DOCUMENT_ADDED": "buildings",
+    "OFFER_TOPIC": "buildings",
+    "OFFER_ADDED": "buildings",
+    "OFFER_CHOSEN": "buildings",
+    "CHAT_GROUP_ADDED": "chat",
 }
 
 # A message the phone could not get within a day is no longer worth showing.

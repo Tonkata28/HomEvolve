@@ -18,6 +18,7 @@ from app.cash.schemas import CashCheckIn, CashCheckOut, CashChecksOut
 from app.cash.service import cash_balance
 from app.db import local_today
 from app.errors import ApiError, ErrorCode
+from app.notifications import service as notifications
 
 
 def checks(db: DbSession, user: User, condominium_id: uuid.UUID) -> CashChecksOut:
@@ -54,6 +55,20 @@ def add_check(db: DbSession, user: User, condominium_id: uuid.UUID, data: CashCh
         author_name=user.full_name,
     )
     db.add(check)
+    db.flush()
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, condominium_id),
+        notifications.building_of(db, condominium_id),
+        notifications.Kind.CASH_CHECK,
+        {
+            "checkId": str(check.id),
+            "result": check.result,
+            "differenceCents": check.counted_cents - check.book_cents,
+            "by": user.full_name,
+        },
+        skip=user.id,
+    )
     db.commit()
     return _out(check)
 

@@ -20,7 +20,24 @@ export type NotificationKind =
   | 'PAYMENT'
   | 'BUILDING_DELETED'
   | 'HOUSE_BOOK_DUE'
-  | 'FEE_REMINDER';
+  | 'FEE_REMINDER'
+  | 'ISSUE_NOTE'
+  | 'ISSUE_CONFIRMED'
+  | 'WITHDRAWAL_REQUESTED'
+  | 'POLL_CLOSED'
+  | 'MEETING_SOON'
+  | 'MEETING_STARTED'
+  | 'EXPENSE_ADDED'
+  | 'EXPENSE_DISPUTED'
+  | 'EXPENSE_DECIDED'
+  | 'CASH_CHECK'
+  | 'CONTROLLER_APPOINTED'
+  | 'FEE_RULES_CHANGED'
+  | 'DOCUMENT_ADDED'
+  | 'OFFER_TOPIC'
+  | 'OFFER_ADDED'
+  | 'OFFER_CHOSEN'
+  | 'CHAT_GROUP_ADDED';
 
 export interface AppNotification {
   id: string;

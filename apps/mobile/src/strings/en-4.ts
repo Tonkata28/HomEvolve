@@ -420,7 +420,7 @@ export const en4 = {
         finance: 'Finance, payments and reminders',
         announcements: 'Announcements from the management',
         requests: 'Requests to join',
-        buildings: 'Buildings and house book',
+        buildings: 'Building, house book and documents',
       },
     },
     errors: {

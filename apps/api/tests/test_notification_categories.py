@@ -46,6 +46,22 @@ PARAMS = {
     "receivedBy": "Мария",
     "buildingName": "Тестова",
     "by": "Мария",
+    "byId": "user-1",
+    "note": "Подменена",
+    "reason": "Грешка",
+    "meetingId": "meeting-1",
+    "online": True,
+    "expenseId": "expense-1",
+    "supplier": "ЕВН",
+    "needsCheck": False,
+    "checkId": "check-1",
+    "result": "OK",
+    "differenceCents": 0,
+    "starts": "2026-12-01",
+    "itemId": "item-1",
+    "category": "CONTRACT",
+    "topicId": "topic-1",
+    "company": "Ремонт ООД",
 }
 
 

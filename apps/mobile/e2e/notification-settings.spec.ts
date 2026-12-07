@@ -95,7 +95,7 @@ test('all push categories save independently and building preferences stay separ
     finance: 'Финанси, плащания и напомняния',
     announcements: 'Обявления от управлението',
     requests: 'Заявки за присъединяване',
-    buildings: 'Сгради и домова книга',
+    buildings: 'Сграда, домова книга и документи',
   };
   for (const [key, label] of Object.entries(labels)) {
     const toggle = page.getByRole('switch', { name: label, exact: true }).first();

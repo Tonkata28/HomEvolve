@@ -48,6 +48,7 @@ from app.db import utcnow
 from app.errors import ApiError, ErrorCode
 from app.finance.charges import units_of
 from app.notifications import service as notifications
+from app.notifications.models import Notification
 from app.notifications.service import Kind
 from app.realtime import hub
 
@@ -102,14 +103,9 @@ def report(db: DbSession, user: User, building_id: uuid.UUID, data: IssueIn) -> 
     db.add(item)
     db.flush()
     _event(db, item, user, IssueEventKind.CREATED, IssueStatus.NEW)
-    managers = {
-        person.id
-        for person in db.scalars(select(User).where(User.id.in_(access.building_user_ids(db, building_id))))
-        if _manages(db, person, item)
-    }
     notifications.notify(
         db,
-        managers,
+        _managers(db, item),
         building_id,
         Kind.ISSUE_CREATED,
         {"issueId": str(item.id), "title": item.title, "author": user.full_name},
@@ -132,6 +128,23 @@ def confirm(db: DbSession, user: User, issue_id: uuid.UUID, on: bool) -> IssueOu
     )
     if on and existing is None:
         db.add(IssueConfirmation(issue_id=item.id, user_id=user.id))
+        # Once per neighbour: taking it back and confirming again does not tell the author twice.
+        told = db.scalar(
+            select(Notification.id).where(
+                Notification.kind == Kind.ISSUE_CONFIRMED.value,
+                Notification.params["issueId"].astext == str(item.id),
+                Notification.params["byId"].astext == str(user.id),
+            )
+        )
+        if item.author_id and told is None:
+            notifications.notify(
+                db,
+                [item.author_id],
+                item.building_id,
+                Kind.ISSUE_CONFIRMED,
+                {"issueId": str(item.id), "title": item.title, "by": user.full_name, "byId": str(user.id)},
+                skip=user.id,
+            )
     elif not on and existing is not None:
         db.delete(existing)
     try:
@@ -175,6 +188,15 @@ def add_note(db: DbSession, user: User, issue_id: uuid.UUID, text: str) -> Issue
     item.last_update = text.strip()
     item.updated_at = utcnow()
     _event(db, item, user, IssueEventKind.NOTE, None, item.last_update)
+    if item.author_id:
+        notifications.notify(
+            db,
+            [item.author_id],
+            item.building_id,
+            Kind.ISSUE_NOTE,
+            {"issueId": str(item.id), "title": item.title, "note": item.last_update[:160]},
+            skip=user.id,
+        )
     db.commit()
     _nudge(db, item.building_id)
     return _issue_out(db, user, item, with_history=True)
@@ -198,6 +220,14 @@ def request_withdrawal(db: DbSession, user: User, issue_id: uuid.UUID, reason: s
             )
         )
         _event(db, item, user, IssueEventKind.WITHDRAWAL_REQUESTED, None, reason)
+        notifications.notify(
+            db,
+            _managers(db, item),
+            item.building_id,
+            Kind.WITHDRAWAL_REQUESTED,
+            {"issueId": str(item.id), "title": item.title, "author": user.full_name, "reason": reason[:160]},
+            skip=user.id,
+        )
         db.commit()
     except IntegrityError:
         # A request is already waiting (a second tap, or another phone): the database refused it.
@@ -331,9 +361,22 @@ def close_poll(db: DbSession, user: User, poll_id: uuid.UUID) -> PollOut:
         raise _not_found()
     if poll.closed_at is None:
         poll.closed_at = utcnow()
+        notify_poll_closed(db, poll, skip=user.id)
         db.commit()
         _nudge(db, poll.building_id)
     return _poll_out(db, user, poll)
+
+
+def notify_poll_closed(db: DbSession, poll: Poll, skip: uuid.UUID | None = None) -> None:
+    """The results are in: everyone who could vote hears it. The caller commits."""
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, poll.condominium_id),
+        poll.building_id,
+        Kind.POLL_CLOSED,
+        {"pollId": str(poll.id), "question": poll.question},
+        skip=skip,
+    )
 
 
 # --- The manager's overview ----------------------------------------------------------------------
@@ -528,6 +571,12 @@ def _my_units(db: DbSession, user: User, condominium_id: uuid.UUID) -> list[uuid
 
 def _closed(poll: Poll, now: datetime) -> bool:
     return poll.closed_at is not None or poll.closes_at <= now
+
+
+def _managers(db: DbSession, item: Issue) -> set[uuid.UUID]:
+    """Who decides about the signal: the accounts for which `_manages` holds."""
+    people = db.scalars(select(User).where(User.id.in_(access.building_user_ids(db, item.building_id))))
+    return {person.id for person in people if _manages(db, person, item)}
 
 
 def _manages(db: DbSession, user: User, item: Issue) -> bool:

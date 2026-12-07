@@ -92,8 +92,11 @@ def test_group_only_notifies_its_current_members(client, b):  # noqa: F811
     group_id = group.json()["id"]
     assert client.post(f"/api/chat/conversations/{group_id}/leave", headers=b["petar"]).status_code == 204
     assert say(client, b, "maria", group_id, "Само за останалите участници").status_code == 201
-    assert len(bell(client, b, "georgi")) == 1
-    assert bell(client, b, "petar") == bell(client, b, "elena") == []
+    kinds = sorted(n["kind"] for n in bell(client, b, "georgi"))
+    assert kinds == ["CHAT_GROUP_ADDED", "CHAT_MESSAGE"]
+    assert [n["kind"] for n in bell(client, b, "petar")] == ["CHAT_GROUP_ADDED"]
+    assert bell(client, b, "elena") == []
+    assert bell(client, b, "maria") == []  # the author is not told about her own group
 
 
 def test_chat_texts_and_destination_in_english():

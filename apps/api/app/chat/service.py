@@ -213,6 +213,14 @@ def create_group(db: DbSession, user: User, building_id: uuid.UUID, data: GroupI
     db.add(conv)
     db.flush()
     db.add_all([ConversationMember(conversation_id=conv.id, user_id=i) for i in {user.id, *members}])
+    notifications.notify(
+        db,
+        members,
+        building_id,
+        Kind.CHAT_GROUP_ADDED,
+        {"conversationId": str(conv.id), "name": conv.name, "author": user.full_name},
+        skip=user.id,
+    )
     db.commit()
     hub.publish({user.id, *members}, _event(conv))
     return _row(db, user, conv)

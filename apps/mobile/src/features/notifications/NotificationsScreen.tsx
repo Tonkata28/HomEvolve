@@ -16,6 +16,14 @@ import {
   Wallet,
   Wrench,
   BookUser,
+  Calculator,
+  FileCheck,
+  FilePlus2,
+  Handshake,
+  ShieldCheck,
+  Users,
+  Video,
+  Vote,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
@@ -143,6 +151,23 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   BUILDING_DELETED: Building2,
   HOUSE_BOOK_DUE: BookUser,
   FEE_REMINDER: BellRing,
+  ISSUE_NOTE: Wrench,
+  ISSUE_CONFIRMED: Wrench,
+  WITHDRAWAL_REQUESTED: Wrench,
+  POLL_CLOSED: Vote,
+  MEETING_SOON: CalendarDays,
+  MEETING_STARTED: Video,
+  EXPENSE_ADDED: Wallet,
+  EXPENSE_DISPUTED: Wallet,
+  EXPENSE_DECIDED: FileCheck,
+  CASH_CHECK: Calculator,
+  CONTROLLER_APPOINTED: ShieldCheck,
+  FEE_RULES_CHANGED: Wallet,
+  DOCUMENT_ADDED: FilePlus2,
+  OFFER_TOPIC: Handshake,
+  OFFER_ADDED: Handshake,
+  OFFER_CHOSEN: Handshake,
+  CHAT_GROUP_ADDED: Users,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -200,6 +225,54 @@ function describe(item: AppNotification): { title: string; detail: string | null
   switch (item.kind) {
     case 'CHAT_MESSAGE':
       return { title: n.chatMessage(text('author')), detail: text('text') || n.chatAttachment };
+    case 'ISSUE_NOTE':
+      return { title: n.issueNote(text('title')), detail: text('note') };
+    case 'ISSUE_CONFIRMED':
+      return { title: n.issueConfirmed(text('by')), detail: text('title') };
+    case 'WITHDRAWAL_REQUESTED':
+      return { title: n.withdrawalRequested, detail: `${text('title')} · ${text('author')}` };
+    case 'POLL_CLOSED':
+      return { title: n.pollClosed(text('question')), detail: n.pollResults };
+    case 'MEETING_SOON':
+      return {
+        title: n.meetingSoon(kindName(text('kind'))),
+        detail: `${dateTimeOf(text('startsAt'))} · ${text('place') || (p.online ? n.online : '')}`,
+      };
+    case 'MEETING_STARTED':
+      return { title: n.meetingStarted(kindName(text('kind'))), detail: n.meetingJoin };
+    case 'EXPENSE_ADDED':
+      return { title: n.expenseAdded(text('supplier')), detail: euro(Number(p.amountCents)) };
+    case 'EXPENSE_DISPUTED':
+      return {
+        title: n.expenseDisputed(text('supplier')),
+        detail: `${text('author')}: ${text('text')}`,
+      };
+    case 'EXPENSE_DECIDED':
+      return {
+        title: p.approved ? n.expenseApproved : n.expenseRejected,
+        detail: `${text('supplier')} · ${euro(Number(p.amountCents))}`,
+      };
+    case 'CASH_CHECK':
+      return {
+        title: n.cashCheck,
+        detail: (text('result') === 'OK' ? n.cashCheckOk : n.cashCheckViolation)(text('by')),
+      };
+    case 'CONTROLLER_APPOINTED':
+      return { title: n.controllerAppointed, detail: n.by(text('by')) };
+    case 'FEE_RULES_CHANGED':
+      return { title: n.feeRulesChanged, detail: n.fromMonth(monthYear(text('starts'))) };
+    case 'DOCUMENT_ADDED':
+      return { title: n.documentAdded(text('title')), detail: null };
+    case 'OFFER_TOPIC':
+      return { title: n.offerTopic(text('title')), detail: null };
+    case 'OFFER_ADDED':
+    case 'OFFER_CHOSEN':
+      return {
+        title: (item.kind === 'OFFER_ADDED' ? n.offerAdded : n.offerChosen)(text('title')),
+        detail: `${text('company')} · ${euro(Number(p.amountCents))}`,
+      };
+    case 'CHAT_GROUP_ADDED':
+      return { title: n.groupAdded(text('author')), detail: text('name') };
     case 'ISSUE_CREATED':
       return { title: n.issueCreated(text('title')), detail: text('author') };
     case 'FEE_CHARGED':
@@ -296,7 +369,34 @@ function target(item: AppNotification): string {
   const building = `/buildings/${item.buildingId}`;
   switch (item.kind) {
     case 'CHAT_MESSAGE':
+    case 'CHAT_GROUP_ADDED':
       return `${building}/chat/${String(item.params.conversationId)}`;
+    case 'ISSUE_NOTE':
+    case 'ISSUE_CONFIRMED':
+      return `${building}/community?tab=signals`;
+    case 'WITHDRAWAL_REQUESTED':
+      return `${building}/community/withdrawals`;
+    case 'POLL_CLOSED':
+      return `${building}/community?tab=polls`;
+    case 'MEETING_SOON':
+      return `${building}/community?tab=meetings`;
+    case 'MEETING_STARTED':
+      return `${building}/community/meetings/${String(item.params.meetingId)}/room`;
+    case 'EXPENSE_ADDED':
+    case 'EXPENSE_DISPUTED':
+    case 'EXPENSE_DECIDED':
+      return `${building}/finance/expenses/${String(item.params.expenseId)}`;
+    case 'CASH_CHECK':
+      return `${building}/finance/cash`;
+    case 'CONTROLLER_APPOINTED':
+    case 'FEE_RULES_CHANGED':
+      return `${building}/finance`;
+    case 'DOCUMENT_ADDED':
+      return `${building}/documents`;
+    case 'OFFER_TOPIC':
+    case 'OFFER_ADDED':
+    case 'OFFER_CHOSEN':
+      return `${building}/documents/offers`;
     case 'POLL':
     case 'POLL_DEADLINE':
       return `${building}/community?tab=polls`;

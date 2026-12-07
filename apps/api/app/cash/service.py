@@ -237,6 +237,21 @@ def record_expense(db: DbSession, user: User, condominium_id: uuid.UUID, data: E
         created_by_name=user.full_name,
     )
     db.add(expense)
+    db.flush()
+    expense_params = {
+        "expenseId": str(expense.id),
+        "amountCents": expense.amount_cents,
+        "supplier": expense.supplier,
+    }
+    building_id = notifications.building_of(db, condominium_id)
+    notifications.notify(
+        db,
+        notifications.condominium_user_ids(db, condominium_id),
+        building_id,
+        Kind.EXPENSE_ADDED,
+        expense_params | {"needsCheck": expense.needs_controller},
+        skip=user.id,
+    )
     db.commit()
     return _expense_out(db, user, expense)
 
@@ -258,6 +273,21 @@ def dispute_expense(db: DbSession, user: User, expense_id: uuid.UUID, text: str)
     db.add(
         ExpenseDispute(expense_id=expense.id, user_id=user.id, author_name=user.full_name, text=text.strip())
     )
+    notifications.notify(
+        db,
+        notifications.managers_of(db, expense.condominium_id)
+        | notifications.controllers_of(db, expense.condominium_id),
+        notifications.building_of(db, expense.condominium_id),
+        Kind.EXPENSE_DISPUTED,
+        {
+            "expenseId": str(expense.id),
+            "supplier": expense.supplier,
+            "amountCents": expense.amount_cents,
+            "author": user.full_name,
+            "text": text.strip()[:160],
+        },
+        skip=user.id,
+    )
     db.commit()
     return _expense_out(db, user, expense)
 
@@ -272,6 +302,20 @@ def decide_expense(db: DbSession, user: User, expense_id: uuid.UUID, approve: bo
         ExpenseDecision(
             expense_id=expense.id, approved=approve, decided_by_id=user.id, decided_by_name=user.full_name
         )
+    )
+    notifications.notify(
+        db,
+        notifications.managers_of(db, expense.condominium_id),
+        notifications.building_of(db, expense.condominium_id),
+        Kind.EXPENSE_DECIDED,
+        {
+            "expenseId": str(expense.id),
+            "supplier": expense.supplier,
+            "amountCents": expense.amount_cents,
+            "approved": approve,
+            "by": user.full_name,
+        },
+        skip=user.id,
     )
     db.commit()
     return _expense_out(db, user, expense)
@@ -533,6 +577,16 @@ def set_controller(db: DbSession, user: User, condominium_id: uuid.UUID, data: C
         db.add(
             Membership(condominium_id=condominium_id, person_id=data.person_id, role=MemberRole.CONTROLLER)
         )
+        person = db.get(Person, data.person_id)
+        if person is not None and person.user_id is not None:
+            notifications.notify(
+                db,
+                [person.user_id],
+                notifications.building_of(db, condominium_id),
+                Kind.CONTROLLER_APPOINTED,
+                {"by": user.full_name},
+                skip=user.id,
+            )
     db.commit()
     return controller(db, user, condominium_id)
 
