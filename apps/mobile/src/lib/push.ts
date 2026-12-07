@@ -19,6 +19,8 @@ import { api, onBeforeSignOut } from './api-client';
 export type PushState =
   /** This browser or build cannot receive push, or the server has no keys for it. */
   | 'unsupported'
+  /** iPhone or iPad: push works only once HomEvolve is added to the home screen and opened there. */
+  | 'install'
   /** The person refused notifications in the browser or phone settings. */
   | 'blocked'
   | 'off'
@@ -65,6 +67,7 @@ export async function pushState(): Promise<PushState> {
       const token = (await Preferences.get({ key: TOKEN_KEY })).value;
       return permission === 'granted' && token ? 'on' : 'off';
     }
+    if (needsHomeScreen()) return 'install';
     if (!webSupported() || !(await pushConfig()).webPublicKey) return 'unsupported';
     if (Notification.permission === 'denied') return 'blocked';
     const registration = await navigator.serviceWorker.getRegistration(SW_URL);
@@ -263,6 +266,22 @@ async function forgetAndroidToken(): Promise<void> {
 }
 
 // ── Web ──
+
+/**
+ * Every browser on iPhone and iPad is Safari underneath, and Safari gives push only to a site that
+ * was added to the home screen and opened from there (iOS 16.4 and newer).
+ */
+function needsHomeScreen(): boolean {
+  if (isNative || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent ?? '';
+  const ios =
+    /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
+  if (!ios) return false;
+  const standalone =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia?.('(display-mode: standalone)').matches === true;
+  return !standalone;
+}
 
 /** Whether the person switched push off here, and whether the browser was asked once already. */
 const webStore = {

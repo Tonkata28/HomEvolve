@@ -664,6 +664,8 @@ export const bg = {
     buildingDeletedBy: (name: string) => `Изтри я домоуправителят ${name}`,
     pushInviteTitle: 'Известия и когато приложението е затворено',
     pushInviteText: 'Включи push известията на това устройство.',
+    pushInviteInstall:
+      'На iPhone известията работят, когато HomEvolve е добавен към началния екран. В Safari или Chrome натисни „Сподели“ → „Добави към началния екран“ и отвори приложението оттам.',
     pushInviteOn: 'Включи',
     pushInviteLater: 'По-късно',
     opening: 'Отваряне на известието…',
@@ -1886,6 +1888,8 @@ export const bg = {
       pushTitle: 'Push известия',
       pushDevice: 'На това устройство',
       pushDeviceHint: 'Показват се и когато приложението е затворено',
+      pushInstall:
+        'На iPhone известията работят, когато HomEvolve е добавен към началния екран: „Сподели“ → „Добави към началния екран“, после го отвори оттам.',
       pushUnsupported: 'Това устройство или браузър не поддържа push известия.',
       pushBlocked:
         'Известията са забранени за HomEvolve. Разреши ги от настройките на браузъра или телефона.',

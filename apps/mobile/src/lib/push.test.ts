@@ -150,6 +150,16 @@ describe('browser push subscriptions', () => {
     await expect(push.enablePush()).rejects.toThrow('registration failed');
   });
 
+  it('on iPhone outside the home screen it explains how to add the app instead of failing', async () => {
+    const nav = navigator as unknown as Record<string, unknown>;
+    nav.userAgent =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) CriOS/131.0 Mobile Safari/604.1';
+    const push = await import('./push');
+    await expect(push.pushState()).resolves.toBe('install');
+    nav.standalone = true; // opened from the home screen: an ordinary switch again
+    await expect(push.pushState()).resolves.toBe('off');
+  });
+
   it('removes this device on explicit sign-out', async () => {
     getSubscription.mockResolvedValue(subscription);
     const push = await import('./push');

@@ -191,6 +191,8 @@ export const en2 = {
     buildingDeletedBy: (name: string) => `Deleted by the manager ${name}`,
     pushInviteTitle: 'Notifications even when the app is closed',
     pushInviteText: 'Turn on push notifications on this device.',
+    pushInviteInstall:
+      'On iPhone, notifications work once HomEvolve is on the home screen. In Safari or Chrome tap Share → Add to Home Screen, then open the app from there.',
     pushInviteOn: 'Turn on',
     pushInviteLater: 'Later',
     opening: 'Opening the notification…',

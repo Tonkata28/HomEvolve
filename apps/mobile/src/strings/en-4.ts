@@ -407,6 +407,8 @@ export const en4 = {
       pushTitle: 'Push notifications',
       pushDevice: 'On this device',
       pushDeviceHint: 'Shown even when the app is closed',
+      pushInstall:
+        'On iPhone, notifications work once HomEvolve is on the home screen: Share → Add to Home Screen, then open it from there.',
       pushUnsupported: 'This device or browser does not support push notifications.',
       pushBlocked:
         'Notifications are blocked for HomEvolve. Allow them in the browser or phone settings.',

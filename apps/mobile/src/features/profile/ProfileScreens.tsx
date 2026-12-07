@@ -881,11 +881,13 @@ function PushSettings() {
     }
   }
   const deviceNote =
-    device.state === 'unsupported'
-      ? t.profile.prefs.pushUnsupported
-      : device.state === 'blocked'
-        ? t.profile.prefs.pushBlocked
-        : null;
+    device.state === 'install'
+      ? t.profile.prefs.pushInstall
+      : device.state === 'unsupported'
+        ? t.profile.prefs.pushUnsupported
+        : device.state === 'blocked'
+          ? t.profile.prefs.pushBlocked
+          : null;
   return (
     <section className="profile-group">
       <h2>{t.profile.prefs.pushTitle}</h2>

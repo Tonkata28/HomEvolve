@@ -86,7 +86,8 @@ const DISMISSED_KEY = 'homevolve.pushInviteDismissed';
 export function PushInvite() {
   const device = usePushDevice();
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY) === '1');
-  if (dismissed || device.state !== 'off') return null;
+  if (dismissed || (device.state !== 'off' && device.state !== 'install')) return null;
+  const install = device.state === 'install';
   return (
     <div className="mb-5 flex items-start gap-3 rounded-xl bg-action-soft p-4">
       <BellRing
@@ -97,15 +98,19 @@ export function PushInvite() {
       />
       <div className="min-w-0 flex-1">
         <p className="type-body-strong text-text">{t.notifications.pushInviteTitle}</p>
-        <p className="type-caption mt-0.5 text-text">{t.notifications.pushInviteText}</p>
-        <button
-          type="button"
-          disabled={device.busy}
-          onClick={() => void device.toggle()}
-          className="type-body-strong mt-2 text-action disabled:opacity-60"
-        >
-          {t.notifications.pushInviteOn}
-        </button>
+        <p className="type-caption mt-0.5 text-text">
+          {install ? t.notifications.pushInviteInstall : t.notifications.pushInviteText}
+        </p>
+        {!install && (
+          <button
+            type="button"
+            disabled={device.busy}
+            onClick={() => void device.toggle()}
+            className="type-body-strong mt-2 text-action disabled:opacity-60"
+          >
+            {t.notifications.pushInviteOn}
+          </button>
+        )}
       </div>
       <button
         type="button"
