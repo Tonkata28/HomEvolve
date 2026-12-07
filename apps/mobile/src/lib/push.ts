@@ -29,10 +29,10 @@ type PushConfig = { webPublicKey: string | null; android: boolean };
 const isNative = Capacitor.isNativePlatform();
 const androidPushBuilt = import.meta.env.VITE_ANDROID_PUSH === 'true';
 const SW_URL = '/push-sw.js';
-/** Android: the Firebase token the server knows, and whether the person switched push off. */
+/** Android: the Firebase token the server knows. Both: whether the person switched push off. */
 const TOKEN_KEY = 'homevolve.pushToken';
 const OFF_KEY = 'homevolve.pushOff';
-/** Android: the phone's permission question was shown once already; it is not repeated by itself. */
+/** The permission question was shown once already; it is not repeated by itself. */
 const ASKED_KEY = 'homevolve.pushAsked';
 const CHANNEL = 'homevolve';
 
@@ -83,17 +83,10 @@ export async function enablePush(): Promise<PushState> {
   }
   const key = (await pushConfig()).webPublicKey;
   if (!webSupported() || !key) return 'unsupported';
+  webStore.remove(OFF_KEY);
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
-  const registration = await navigator.serviceWorker.register(SW_URL);
-  await navigator.serviceWorker.ready;
-  const subscription =
-    (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: base64UrlToBytes(key),
-    }));
-  await saveWebSubscription(subscription);
+  await subscribeWeb(key);
   return 'on';
 }
 
@@ -105,6 +98,7 @@ export async function disablePush(): Promise<PushState> {
     await PushNotifications.unregister().catch(() => undefined);
     return 'off';
   }
+  webStore.set(OFF_KEY, '1');
   const registration = webSupported()
     ? await navigator.serviceWorker.getRegistration(SW_URL)
     : null;
@@ -119,10 +113,12 @@ export async function disablePush(): Promise<PushState> {
 }
 
 /**
- * After signing in or opening the app: tells the server again that this device belongs to the
- * signed-in account (the device may have been used by someone else, or its address changed).
- * On Android it also asks once for permission, the way phone apps do; in a browser it never asks
- * by itself, the person switches push on in the bell or in the settings.
+ * After signing in or opening the app: push is on by default, unless the person switched it off on
+ * this device. The server hears again that this device belongs to the signed-in account (it may
+ * have been used by someone else, or its address changed).
+ * Android asks for the phone's permission once, the way phone apps do. A browser shows its
+ * permission question only after a tap, so it is asked once, at the first tap after signing in;
+ * where permission is already given, the device is registered without asking.
  */
 export async function resumePush(): Promise<void> {
   try {
@@ -134,17 +130,45 @@ export async function resumePush(): Promise<void> {
       await registerAndroid(!asked);
       return;
     }
-    if (!webSupported() || Notification.permission !== 'granted') return;
-    const registration = await navigator.serviceWorker.getRegistration(SW_URL);
-    const subscription = await registration?.pushManager.getSubscription();
-    if (subscription) await saveWebSubscription(subscription);
+    if (!webSupported() || webStore.get(OFF_KEY)) return;
+    const key = (await pushConfig()).webPublicKey;
+    if (!key) return;
+    if (Notification.permission === 'granted') {
+      await subscribeWeb(key);
+    } else if (Notification.permission === 'default' && !webStore.get(ASKED_KEY)) {
+      askAtFirstTap(key);
+    }
   } catch {
     // Push is extra; the bell works without it.
   }
 }
 
+let disarmTap: (() => void) | null = null;
+
+/** The browser's permission question needs a tap; the first one after signing in asks it, once. */
+function askAtFirstTap(key: string): void {
+  if (disarmTap) return;
+  const disarm = () => {
+    window.removeEventListener('pointerup', ask, true);
+    window.removeEventListener('keydown', ask, true);
+    disarmTap = null;
+  };
+  const ask = () => {
+    disarm();
+    webStore.set(ASKED_KEY, '1');
+    // Still inside the tap: some browsers allow the question only there, not after an await.
+    void Notification.requestPermission()
+      .then((permission) => (permission === 'granted' ? subscribeWeb(key) : undefined))
+      .catch(() => undefined);
+  };
+  window.addEventListener('pointerup', ask, true);
+  window.addEventListener('keydown', ask, true);
+  disarmTap = disarm;
+}
+
 /** Before signing out: the next person on this device must not get this account's messages. */
 export async function forgetPushBeforeSignOut(): Promise<void> {
+  disarmTap?.(); // the sign-in screen does not ask on behalf of nobody
   try {
     if (isNative) {
       await forgetAndroidToken();
@@ -239,6 +263,43 @@ async function forgetAndroidToken(): Promise<void> {
 }
 
 // ── Web ──
+
+/** Whether the person switched push off here, and whether the browser was asked once already. */
+const webStore = {
+  get: (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Private mode without storage: push simply is not remembered.
+    }
+  },
+  remove: (key: string) => {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // As above.
+    }
+  },
+};
+
+async function subscribeWeb(key: string): Promise<void> {
+  const registration = await navigator.serviceWorker.register(SW_URL);
+  await navigator.serviceWorker.ready;
+  const subscription =
+    (await registration.pushManager.getSubscription()) ??
+    (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64UrlToBytes(key),
+    }));
+  await saveWebSubscription(subscription);
+}
 
 async function saveWebSubscription(subscription: PushSubscription): Promise<void> {
   const json = subscription.toJSON();

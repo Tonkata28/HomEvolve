@@ -15,6 +15,7 @@ let requestPermission: ReturnType<typeof vi.fn>;
 let subscribe: ReturnType<typeof vi.fn>;
 let getSubscription: ReturnType<typeof vi.fn>;
 let register: ReturnType<typeof vi.fn>;
+let listeners: Partial<Record<string, () => void>>;
 
 beforeEach(() => {
   vi.resetModules();
@@ -25,7 +26,20 @@ beforeEach(() => {
   const registration = { pushManager: { subscribe, getSubscription } };
   register = vi.fn(async () => registration);
   vi.stubGlobal('Notification', { permission: 'granted', requestPermission });
-  vi.stubGlobal('window', { isSecureContext: true, PushManager: {}, Notification: {} });
+  listeners = {};
+  vi.stubGlobal('window', {
+    isSecureContext: true,
+    PushManager: {},
+    Notification: {},
+    addEventListener: vi.fn((type: string, fn: () => void) => (listeners[type] = fn)),
+    removeEventListener: vi.fn((type: string) => delete listeners[type]),
+  });
+  const stored = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => stored.set(k, v),
+    removeItem: (k: string) => stored.delete(k),
+  });
   vi.stubGlobal('navigator', {
     serviceWorker: {
       register,
@@ -76,12 +90,43 @@ describe('browser push subscriptions', () => {
     expect(requestPermission).not.toHaveBeenCalled();
   });
 
-  it('never asks browser permission automatically on sign-in', async () => {
+  it('asks once, at the first tap after sign-in, and then switches push on', async () => {
     vi.stubGlobal('Notification', { permission: 'default', requestPermission });
     const push = await import('./push');
     await push.resumePush();
+    expect(requestPermission).not.toHaveBeenCalled(); // never without a tap
+    listeners.pointerup?.();
+    expect(requestPermission).toHaveBeenCalledTimes(1); // still inside the tap
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1));
+    expect(listeners.pointerup).toBeUndefined();
+    await push.resumePush();
+    expect(listeners.pointerup).toBeUndefined(); // asked already: the bell card remains
+  });
+
+  it('switches on without asking where permission was given before', async () => {
+    const push = await import('./push');
+    await push.resumePush();
     expect(requestPermission).not.toHaveBeenCalled();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays off on a device where the person switched it off', async () => {
+    getSubscription.mockResolvedValue(subscription);
+    const push = await import('./push');
+    await push.disablePush();
+    getSubscription.mockResolvedValue(null);
+    await push.resumePush();
     expect(subscribe).not.toHaveBeenCalled();
+    await push.enablePush();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask on the sign-in screen after signing out', async () => {
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission });
+    const push = await import('./push');
+    await push.resumePush();
+    await push.forgetPushBeforeSignOut();
+    expect(listeners.pointerup).toBeUndefined();
   });
 
   it('reuses an existing subscription and attaches it to the current account', async () => {
