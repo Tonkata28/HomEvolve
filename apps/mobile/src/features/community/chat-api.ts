@@ -33,12 +33,13 @@ export interface Message {
   edited: boolean;
   /** The message this one answers, as a small quote above it. */
   replyTo: Quote | null;
+  // The three below may be missing from a server older than the app (or a test's stand-in).
   /** Neighbours tagged in the text („@Мария Иванова“); the bubble marks them. */
-  mentions: Mention[];
+  mentions?: Mention[];
   /** I am one of them. */
-  mentionsMe: boolean;
+  mentionsMe?: boolean;
   /** One entry per emoji, in the order each was first chosen. */
-  reactions: Reaction[];
+  reactions?: Reaction[];
 }
 
 export interface Mention {

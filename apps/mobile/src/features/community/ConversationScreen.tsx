@@ -281,7 +281,7 @@ function Conversation({
   });
   function react(message: Message, emoji: string) {
     if (reaction.isPending) return;
-    const mine = message.reactions.find((r) => r.mine)?.emoji;
+    const mine = (message.reactions ?? []).find((r) => r.mine)?.emoji;
     reaction.mutate({ id: message.id, emoji: mine === emoji ? null : emoji });
   }
   const rights: MessageRights = {
@@ -570,7 +570,7 @@ function MessageMenu({
   /** The row of reactions on top; absent where one may not react. */
   onReact?: (emoji: string) => void;
 }) {
-  const mine = message.reactions.find((r) => r.mine)?.emoji;
+  const mine = (message.reactions ?? []).find((r) => r.mine)?.emoji;
   const anchor = useMemo(
     () => ({ x: message.mine ? rect.right : rect.left, y: rect.bottom + 6 }),
     [message.mine, rect],
@@ -1013,9 +1013,9 @@ function Bubble({
             {message.edited && ` · ${t.chat.edited}`}
           </p>
           <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
-            <MessageText text={message.text} mentions={message.mentions} mine={false} />
+            <MessageText text={message.text} mentions={message.mentions ?? []} mine={false} />
           </p>
-          <Reactions reactions={message.reactions} mine={false} onReact={onReact} />
+          <Reactions reactions={message.reactions ?? []} mine={false} onReact={onReact} />
         </div>
         {more}
       </div>
@@ -1050,7 +1050,7 @@ function Bubble({
           {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
           {message.text ? (
             <p className="text-[15px] leading-[20px] break-words whitespace-pre-wrap">
-              <MessageText text={message.text} mentions={message.mentions} mine={mine} />
+              <MessageText text={message.text} mentions={message.mentions ?? []} mine={mine} />
               {/* Room for the time on the last line; the time itself is placed over it. */}
               <span
                 className={`inline-block ${message.edited ? 'w-[104px]' : 'w-11'}`}
@@ -1067,7 +1067,7 @@ function Bubble({
             {time}
           </span>
         </div>
-        <Reactions reactions={message.reactions} mine={mine} onReact={onReact} />
+        <Reactions reactions={message.reactions ?? []} mine={mine} onReact={onReact} />
       </div>
       {!mine && more}
     </div>
