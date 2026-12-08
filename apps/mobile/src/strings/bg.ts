@@ -602,6 +602,7 @@ export const bg = {
       OFFER_ADDED: 'Оферти',
       OFFER_CHOSEN: 'Оферти',
       CHAT_GROUP_ADDED: 'Чат',
+      CHAT_MENTION: 'Чат',
     },
     issueNote: (title: string) => `Ново по сигнала ти: ${title}`,
     issueConfirmed: (name: string) => `${name} потвърди сигнала ти`,
@@ -628,6 +629,7 @@ export const bg = {
     offerAdded: (title: string) => `Нова оферта: ${title}`,
     offerChosen: (title: string) => `Избрана оферта: ${title}`,
     groupAdded: (name: string) => `${name} те добави в група`,
+    chatMention: (name: string) => `${name} те спомена`,
     pollDeadlineTitle: (question: string) => `Анкетата приключва скоро: ${question}`,
     issueCreated: (title: string) => `Нов сигнал: ${title}`,
     feeCharged: 'Нови начислени такси',
@@ -1357,6 +1359,14 @@ export const bg = {
     edited: 'редактирано',
     goneQuote: 'Съобщението вече го няма',
     showOriginal: 'Покажи съобщението, на което е отговорът',
+    // Tagging with @ and reactions
+    mentionSuggestions: 'Кого да отбележиш',
+    react: 'Реагирай',
+    reactWith: (emoji: string) => `Реагирай с ${emoji}`,
+    reactionBy: (emoji: string, names: string) => `${emoji} · ${names}`,
+    reactionToggle: (emoji: string, count: number, mine: boolean) =>
+      `${emoji}, ${count} ${count === 1 ? 'реакция' : 'реакции'}${mine ? ', включително твоята. Натисни, за да я махнеш' : '. Натисни, за да добавиш своята'}`,
+    reactFailed: 'Реакцията не беше записана. Опитай отново.',
     // Overflow menu (conversation_overflow_menu.md)
     mute: 'Заглуши известията',
     unmute: 'Включи известията',

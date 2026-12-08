@@ -40,6 +40,14 @@ export function messageActions(message: Message, rights: MessageRights): Message
   return actions;
 }
 
+/**
+ * Whether the row of reactions shows on top of the menu: any message that is still there, while one
+ * may write here (not in a direct chat where one blocked the other).
+ */
+export function canReact(message: Message, rights: MessageRights): boolean {
+  return !message.hidden && !rights.blocked;
+}
+
 /** Copies text; falls back to a hidden field where the clipboard API is missing (plain http). */
 export async function copyToClipboard(text: string): Promise<void> {
   if (navigator.clipboard && window.isSecureContext) {

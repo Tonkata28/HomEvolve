@@ -28,6 +28,7 @@ from app.chat.schemas import (
     MessageIn,
     MessageOut,
     PinIn,
+    ReactionIn,
     SearchHitOut,
     SharingIn,
     SharingOut,
@@ -183,6 +184,11 @@ def delete_message(message_id: uuid.UUID, user: CurrentUser, db: Db) -> MessageO
 @router.patch("/chat/messages/{message_id}")
 def edit_message(message_id: uuid.UUID, body: MessageEditIn, user: CurrentUser, db: Db) -> MessageOut:
     return service.edit_message(db, user, message_id, body)
+
+
+@router.put("/chat/messages/{message_id}/reaction")
+def react(message_id: uuid.UUID, body: ReactionIn, user: CurrentUser, db: Db) -> MessageOut:
+    return service.react(db, user, message_id, body)
 
 
 @router.put("/chat/conversations/{conversation_id}/pin")

@@ -8,6 +8,7 @@ WebSocket (app/realtime.py) and reload.
 
 import base64
 import binascii
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -27,6 +28,7 @@ from app.chat.models import (
     ConversationState,
     Message,
     MessageKind,
+    MessageReaction,
     UserBlock,
 )
 from app.chat.schemas import (
@@ -34,6 +36,7 @@ from app.chat.schemas import (
     DAILY_ATTACHMENTS,
     MAX_ATTACHMENT_BYTES,
     MAX_PINNED,
+    REACTIONS,
     AttachmentIn,
     AttachmentOut,
     ContactFiltersOut,
@@ -45,11 +48,14 @@ from app.chat.schemas import (
     GroupIn,
     LastMessageOut,
     MemberOut,
+    MentionOut,
     MessageEditIn,
     MessageIn,
     MessageOut,
     PinIn,
     QuoteOut,
+    ReactionIn,
+    ReactionOut,
     SearchHitOut,
     SharingIn,
     SharingOut,
@@ -587,10 +593,58 @@ def edit_message(db: DbSession, user: User, message_id: uuid.UUID, data: Message
     if not text:
         raise _invalid("text", "Напиши съобщение")
     if text != message.text:
+        before = set(message.mention_ids or [])
         message.text = text
         message.edited_at = utcnow()
+        message.mention_ids = _mentions(db, conv, user.id, text)
         notifications.edit_chat_message(db, message.id, text)
+        # Someone tagged only now hears about it once; those tagged before are not told again.
+        _notify_mentions(db, user, conv, message, set(message.mention_ids) - before)
         db.commit()
+        hub.publish(_member_ids(db, conv), _event(conv))
+    return _messages_out(db, user, [message])[0]
+
+
+def react(db: DbSession, user: User, message_id: uuid.UUID, data: ReactionIn) -> MessageOut:
+    """My one reaction to a message in a chat I can see: set, replace, or take back (emoji None).
+
+    Anyone who can read the message may react, except in a direct chat where one blocked the other.
+    A hidden or deleted message takes no reactions.
+    """
+    message = db.get(Message, message_id)
+    conv = db.get(Conversation, message.conversation_id) if message else None
+    if conv is None or not _can_see(db, user, conv):
+        raise _not_found()
+    if message.hidden_at is not None:
+        raise ApiError(409, ErrorCode.FORBIDDEN, "Message is gone", {"_": "Съобщението вече е изтрито"})
+    state = _state_of(db, user, conv.id)
+    if state and state.cleared_at and message.created_at <= state.cleared_at:
+        raise _not_found()
+    _refuse_if_blocked(db, user, conv)
+    if data.emoji is not None and data.emoji not in REACTIONS:
+        raise _invalid("emoji", "Тази реакция не се поддържа")
+    mine = db.scalar(
+        select(MessageReaction).where(
+            MessageReaction.message_id == message.id, MessageReaction.user_id == user.id
+        )
+    )
+    changed = False
+    if data.emoji is None:
+        if mine is not None:
+            db.delete(mine)
+            changed = True
+    elif mine is None:
+        db.add(MessageReaction(message_id=message.id, user_id=user.id, emoji=data.emoji))
+        changed = True
+    elif mine.emoji != data.emoji:
+        mine.emoji = data.emoji
+        mine.created_at = utcnow()
+        changed = True
+    if changed:
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # the same person reacted twice at the same moment; the first one stays
         hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]
 
@@ -663,6 +717,7 @@ def _send(
         text=text,
         attachment_id=attachment.id if attachment else None,
         reply_to_id=data.reply_to_id,
+        mention_ids=_mentions(db, conv, user.id, text),
         created_at=now,
     )
     db.add(message)
@@ -692,9 +747,12 @@ def _send(
                 )
                 if p.settings.get("muteChat") is True
             }
+        # A tagged neighbour hears about it even in a muted chat (that is what tagging is for);
+        # they get „спомена те“ instead of the ordinary message notification.
+        tagged = _notify_mentions(db, user, conv, message, set(message.mention_ids))
         notifications.notify(
             db,
-            recipients - muted,
+            recipients - muted - tagged,
             conv.building_id,
             Kind.CHAT_MESSAGE,
             {
@@ -768,6 +826,51 @@ def _row(db: DbSession, user: User, conv: Conversation) -> ConversationOut:
     )
 
 
+def _mentions(db: DbSession, conv: Conversation, sender_id: uuid.UUID, text: str) -> list[uuid.UUID]:
+    """Who „@<full name>“ in the text points at: members of this group or of the building chat.
+
+    A direct chat has nobody else to tag. Capitals do not matter (casefold knows Cyrillic); the name
+    must not run on into a longer word („@Мария Иванова,“ tags her, „@Мария Ивановска“ does not).
+    """
+    if conv.kind == ConversationKind.DIRECT or "@" not in text:
+        return []
+    names = _names(db, _member_ids(db, conv) - {sender_id})
+    folded = text.casefold()
+    found = []
+    for user_id, name in names.items():
+        pattern = r"(?<!\w)@" + re.escape(name.casefold()) + r"(?!\w)"
+        if name.strip() and re.search(pattern, folded):
+            found.append(user_id)
+    return sorted(found, key=str)
+
+
+def _notify_mentions(
+    db: DbSession, user: User, conv: Conversation, message: Message, mentioned: set[uuid.UUID]
+) -> set[uuid.UUID]:
+    """„<автор> те спомена“ to the tagged people who still belong here and did not block the author.
+
+    Returns who was told, so they do not also get the ordinary message notification.
+    """
+    if not mentioned or message.kind == MessageKind.ANNOUNCEMENT:
+        return set()
+    blocked_me = set(db.scalars(select(UserBlock.blocker_id).where(UserBlock.blocked_id == user.id)))
+    told = mentioned & _member_ids(db, conv) & access.building_user_ids(db, conv.building_id) - blocked_me
+    told -= {user.id}
+    notifications.notify(
+        db,
+        told,
+        conv.building_id,
+        Kind.CHAT_MENTION,
+        {
+            "conversationId": str(conv.id),
+            "messageId": str(message.id),
+            "author": user.full_name,
+            "text": message.text[:160],
+        },
+    )
+    return told
+
+
 def _refuse_if_blocked(db: DbSession, user: User, conv: Conversation) -> None:
     """A direct chat where either side blocked the other: nobody writes, nobody edits."""
     if conv.kind != ConversationKind.DIRECT:
@@ -825,9 +928,41 @@ def _messages_out(db: DbSession, user: User, page: list[Message]) -> list[Messag
     quoted = (
         {q.id: q for q in db.scalars(select(Message).where(Message.id.in_(quoted_ids)))} if quoted_ids else {}
     )
+    reactions: dict[uuid.UUID, list[MessageReaction]] = {}
+    ids = [m.id for m in page if m.hidden_at is None]
+    if ids:
+        for reaction in db.scalars(
+            select(MessageReaction)
+            .where(MessageReaction.message_id.in_(ids))
+            .order_by(MessageReaction.created_at, MessageReaction.id)
+        ):
+            reactions.setdefault(reaction.message_id, []).append(reaction)
     senders = {m.sender_id for m in page} | {q.sender_id for q in quoted.values()}
-    names = _names(db, senders | {user.id})
-    return [_message_out(m, user, names, quoted.get(m.reply_to_id) if m.reply_to_id else None) for m in page]
+    tagged = {i for m in page for i in (m.mention_ids or [])}
+    reactors = {r.user_id for rows in reactions.values() for r in rows}
+    names = _names(db, senders | tagged | reactors | {user.id})
+    return [
+        _message_out(
+            m, user, names, quoted.get(m.reply_to_id) if m.reply_to_id else None, reactions.get(m.id, [])
+        )
+        for m in page
+    ]
+
+
+def _reactions_out(rows: list[MessageReaction], user: User, names: dict[uuid.UUID, str]) -> list[ReactionOut]:
+    """Grouped by emoji, in the order each emoji was first chosen."""
+    grouped: dict[str, list[MessageReaction]] = {}
+    for row in rows:
+        grouped.setdefault(row.emoji, []).append(row)
+    return [
+        ReactionOut(
+            emoji=emoji,
+            count=len(group),
+            mine=any(r.user_id == user.id for r in group),
+            names=[names.get(r.user_id, DELETED_USER) for r in group],
+        )
+        for emoji, group in grouped.items()
+    ]
 
 
 def _quote_out(message: Message, names: dict[uuid.UUID, str]) -> QuoteOut:
@@ -842,9 +977,14 @@ def _quote_out(message: Message, names: dict[uuid.UUID, str]) -> QuoteOut:
 
 
 def _message_out(
-    message: Message, user: User, names: dict[uuid.UUID, str], quoted: Message | None = None
+    message: Message,
+    user: User,
+    names: dict[uuid.UUID, str],
+    quoted: Message | None = None,
+    reactions: list[MessageReaction] | None = None,
 ) -> MessageOut:
     hidden = message.hidden_at is not None
+    tagged = [] if hidden else list(message.mention_ids or [])
     return MessageOut(
         id=message.id,
         conversation_id=message.conversation_id,
@@ -861,6 +1001,9 @@ def _message_out(
         deleted=hidden and message.sender_id is not None and message.hidden_by_id == message.sender_id,
         edited=message.edited_at is not None and not hidden,
         reply_to=_quote_out(quoted, names) if quoted is not None and not hidden else None,
+        mentions=[MentionOut(user_id=i, name=names[i]) for i in tagged if i in names],
+        mentions_me=user.id in tagged,
+        reactions=[] if hidden else _reactions_out(reactions or [], user, names),
     )
 
 

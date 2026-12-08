@@ -67,6 +67,7 @@ CATEGORY: dict[str, str] = {
     "OFFER_ADDED": "buildings",
     "OFFER_CHOSEN": "buildings",
     "CHAT_GROUP_ADDED": "chat",
+    "CHAT_MENTION": "chat",
 }
 
 # A message the phone could not get within a day is no longer worth showing.

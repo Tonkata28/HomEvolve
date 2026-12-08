@@ -73,6 +73,7 @@ class Kind(StrEnum):
     OFFER_ADDED = "OFFER_ADDED"
     OFFER_CHOSEN = "OFFER_CHOSEN"
     CHAT_GROUP_ADDED = "CHAT_GROUP_ADDED"  # someone made a group with me in it
+    CHAT_MENTION = "CHAT_MENTION"  # someone tagged me with @ in a group or the building chat
 
 
 # The switch in the settings that turns a kind off; None means it cannot be turned off.
@@ -115,6 +116,7 @@ SETTING: dict[Kind, str | None] = {
     Kind.OFFER_ADDED: None,
     Kind.OFFER_CHOSEN: None,
     Kind.CHAT_GROUP_ADDED: "chat",
+    Kind.CHAT_MENTION: "chat",
 }
 
 
@@ -271,11 +273,15 @@ def mark_all_read(db: DbSession, user: User) -> None:
     db.commit()
 
 
+# The notifications that carry one chat message: deleted, edited and read together with it.
+CHAT_MESSAGE_KINDS = (Kind.CHAT_MESSAGE.value, Kind.CHAT_MENTION.value)
+
+
 def _chat_notices(db: DbSession, message_id: uuid.UUID) -> list[Notification]:
     return list(
         db.scalars(
             select(Notification).where(
-                Notification.kind == Kind.CHAT_MESSAGE.value,
+                Notification.kind.in_(CHAT_MESSAGE_KINDS),
                 Notification.params["messageId"].astext == str(message_id),
             )
         )
@@ -307,7 +313,7 @@ def mark_chat_read(db: DbSession, user_id: uuid.UUID, conversation_id: uuid.UUID
         update(Notification)
         .where(
             Notification.user_id == user_id,
-            Notification.kind == Kind.CHAT_MESSAGE.value,
+            Notification.kind.in_(CHAT_MESSAGE_KINDS),
             Notification.params["conversationId"].astext == str(conversation_id),
             Notification.read_at.is_(None),
         )

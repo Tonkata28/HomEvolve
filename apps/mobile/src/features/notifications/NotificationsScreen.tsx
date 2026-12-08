@@ -22,6 +22,7 @@ import {
   Handshake,
   ShieldCheck,
   Users,
+  AtSign,
   Video,
   Vote,
 } from 'lucide-react';
@@ -168,6 +169,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   OFFER_ADDED: Handshake,
   OFFER_CHOSEN: Handshake,
   CHAT_GROUP_ADDED: Users,
+  CHAT_MENTION: AtSign,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -225,6 +227,8 @@ function describe(item: AppNotification): { title: string; detail: string | null
   switch (item.kind) {
     case 'CHAT_MESSAGE':
       return { title: n.chatMessage(text('author')), detail: text('text') || n.chatAttachment };
+    case 'CHAT_MENTION':
+      return { title: n.chatMention(text('author')), detail: text('text') };
     case 'ISSUE_NOTE':
       return { title: n.issueNote(text('title')), detail: text('note') };
     case 'ISSUE_CONFIRMED':
@@ -370,6 +374,7 @@ function target(item: AppNotification): string {
   switch (item.kind) {
     case 'CHAT_MESSAGE':
     case 'CHAT_GROUP_ADDED':
+    case 'CHAT_MENTION':
       return `${building}/chat/${String(item.params.conversationId)}`;
     case 'ISSUE_NOTE':
     case 'ISSUE_CONFIRMED':

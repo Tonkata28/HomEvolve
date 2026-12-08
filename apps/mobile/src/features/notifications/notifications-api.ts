@@ -37,7 +37,8 @@ export type NotificationKind =
   | 'OFFER_TOPIC'
   | 'OFFER_ADDED'
   | 'OFFER_CHOSEN'
-  | 'CHAT_GROUP_ADDED';
+  | 'CHAT_GROUP_ADDED'
+  | 'CHAT_MENTION';
 
 export interface AppNotification {
   id: string;

@@ -13,6 +13,8 @@ MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 DAILY_ATTACHMENTS = 40  # files one person may upload in 24 hours
 DAILY_ATTACHMENT_BYTES = 60 * 1024 * 1024
 MAX_PINNED = 3
+# The reactions one can choose, in the order the menu shows them.
+REACTIONS = ("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 
 class AttachmentIn(CamelModel):
@@ -42,6 +44,10 @@ class MessageEditIn(CamelModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
+class ReactionIn(CamelModel):
+    emoji: str | None = None  # None takes my reaction back
+
+
 class PinIn(CamelModel):
     message_id: uuid.UUID | None = None  # None takes the pinned message down
 
@@ -54,6 +60,22 @@ class QuoteOut(CamelModel):
     text: str  # empty when it was hidden or deleted
     attachment_kind: AttachmentKind | None
     hidden: bool
+
+
+class MentionOut(CamelModel):
+    """A neighbour tagged in the text; the app marks „@<name>“ in the bubble."""
+
+    user_id: uuid.UUID
+    name: str
+
+
+class ReactionOut(CamelModel):
+    """One emoji under a message: how many chose it, whether I did, and who (first chosen first)."""
+
+    emoji: str
+    count: int
+    mine: bool
+    names: list[str]
 
 
 class MessageOut(CamelModel):
@@ -71,6 +93,9 @@ class MessageOut(CamelModel):
     deleted: bool = False  # hidden by its own author („Съобщението е изтрито“)
     edited: bool = False  # the author changed the text („редактирано“)
     reply_to: QuoteOut | None = None
+    mentions: list[MentionOut] = []
+    mentions_me: bool = False
+    reactions: list[ReactionOut] = []
 
 
 class LastMessageOut(CamelModel):

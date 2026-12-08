@@ -399,6 +399,13 @@ export const en3 = {
     edited: 'edited',
     goneQuote: 'This message is no longer here',
     showOriginal: 'Show the message this answers',
+    mentionSuggestions: 'Whom to mention',
+    react: 'React',
+    reactWith: (emoji: string) => `React with ${emoji}`,
+    reactionBy: (emoji: string, names: string) => `${emoji} · ${names}`,
+    reactionToggle: (emoji: string, count: number, mine: boolean) =>
+      `${emoji}, ${count} ${count === 1 ? 'reaction' : 'reactions'}${mine ? ', including yours. Tap to remove it' : '. Tap to add yours'}`,
+    reactFailed: "The reaction wasn't saved. Try again.",
     mute: 'Mute notifications',
     unmute: 'Unmute notifications',
     muteFor: 'Mute for',
