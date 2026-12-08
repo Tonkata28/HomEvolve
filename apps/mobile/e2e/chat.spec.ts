@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   addNeighbour,
   expectNoHorizontalOverflow,
@@ -17,7 +17,11 @@ const mail = new MailCatcher();
 
 /** Opens a message's menu: a held finger on a phone, a right-click on a computer. */
 async function holdMessage(page: Page, text: string) {
-  const bubble = page.locator('[id^="m-"]').filter({ hasText: text }).last();
+  await hold(page, page.locator('[id^="m-"]').filter({ hasText: text }).last());
+}
+
+/** Holds a finger on something on a phone; right-clicks it on a computer. */
+async function hold(page: Page, bubble: Locator) {
   if (!test.info().project.use.hasTouch) {
     await bubble.click({ button: 'right' });
     return;
@@ -178,4 +182,131 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await page.getByRole('button', { name: 'Създай група' }).click();
   await expect(page.getByText('3 участници')).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test('neighbours tag each other with @ and react to messages', async ({
+  browser,
+  page,
+  request,
+}) => {
+  const fresh = await newBuilding(request, mail, 'tags');
+  const georgi = await addNeighbour(request, mail, fresh, 'Георги Петров', '2');
+  await addNeighbour(request, mail, fresh, 'Елена Стоянова', '3');
+  await signInWith(page, fresh.refreshToken);
+  const community = `/buildings/${fresh.buildingId}/community`;
+
+  const other = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
+  const georgiPage = await other.newPage();
+  await signInWith(georgiPage, georgi.refreshToken);
+  await georgiPage.goto(community);
+  await georgiPage.getByRole('button', { name: /^Общ чат на сградата/ }).click();
+  await expect(georgiPage.getByText('Начало на разговора')).toBeVisible();
+
+  // „@“ and the start of a name offers the neighbours (and, to the management, everyone); choosing one writes the full name.
+  await page.goto(community);
+  await page.getByRole('button', { name: /^Общ чат на сградата/ }).click();
+  const field = page.getByLabel('Напиши съобщение...');
+  await field.click();
+  await field.pressSequentially('Здравейте, @');
+  const suggestions = page.getByRole('listbox', { name: 'Кого да отбележиш' });
+  await expect(suggestions.getByRole('option')).toHaveText([
+    /^@всички/,
+    /Георги Петров$/,
+    /Елена Стоянова$/,
+  ]);
+  await field.pressSequentially('пет');
+  await expect(suggestions.getByRole('option')).toHaveText([/Георги Петров$/]);
+  await shot(page, 'chat-mention-suggestions');
+  await suggestions.getByRole('button', { name: 'Георги Петров' }).click();
+  await expect(field).toHaveValue('Здравейте, @Георги Петров ');
+  await expect(suggestions).toHaveCount(0);
+  await field.pressSequentially('ела довечера');
+  await page.getByRole('button', { name: 'Изпрати' }).click();
+
+  // The tag is marked in the bubble; Георги's own copy stands out.
+  const sent = page.locator('[id^="m-"]').filter({ hasText: 'ела довечера' });
+  await expect(sent.locator('[data-mention="Георги Петров"]')).toHaveText('@Георги Петров');
+  const received = georgiPage.locator('[id^="m-"]').filter({ hasText: 'ела довечера' });
+  await expect(received).toHaveAttribute('data-mentions-me', 'true', { timeout: 10_000 });
+  await shot(georgiPage, 'chat-mention-received');
+
+  // Георги reacts from the message's menu; the manager sees it without reloading.
+  await holdMessage(georgiPage, 'ела довечера');
+  const menu = georgiPage.getByRole('menu', { name: 'Действия със съобщението' });
+  await expect(menu.getByRole('group', { name: 'Реагирай' }).getByRole('button')).toHaveCount(6);
+  await shot(georgiPage, 'chat-reaction-menu');
+  await menu.getByRole('button', { name: 'Реагирай с 👍' }).click();
+  const mineOnGeorgi = georgiPage.getByRole('button', {
+    name: /^👍, 1 реакция, включително твоята/,
+  });
+  await expect(mineOnGeorgi).toBeVisible();
+  const onManager = page.getByRole('button', { name: /^👍, 1 реакция\. Натисни, за да добавиш/ });
+  await expect(onManager).toBeVisible({ timeout: 10_000 });
+  await expect(onManager).toHaveAttribute('title', '👍 · Георги Петров');
+
+  // The manager adds the same one by tapping it: two now.
+  await onManager.click();
+  await expect(
+    page.getByRole('button', { name: /^👍, 2 реакции, включително твоята/ }),
+  ).toBeVisible();
+  await expect(georgiPage.getByRole('button', { name: /^👍, 2 реакции/ })).toBeVisible({
+    timeout: 10_000,
+  });
+  await shot(page, 'chat-reactions');
+  await expectNoHorizontalOverflow(page);
+
+  // Another choice replaces Георги's; tapping it again takes it back.
+  await holdMessage(georgiPage, 'ела довечера');
+  await menu.getByRole('button', { name: 'Реагирай с ❤️' }).click();
+  const heart = georgiPage.getByRole('button', { name: /^❤️, 1 реакция, включително твоята/ });
+  await expect(heart).toBeVisible();
+  await expect(georgiPage.getByRole('button', { name: /^👍, 1 реакция\./ })).toBeVisible();
+  await heart.click();
+  await expect(georgiPage.getByRole('button', { name: /^❤️/ })).toHaveCount(0);
+
+  // Holding a reaction lists who reacted with what.
+  await hold(page, page.getByRole('button', { name: /^👍, 1 реакция, включително твоята/ }));
+  const who = page.getByRole('menu', { name: 'Кой е реагирал' });
+  await expect(who.getByRole('listitem')).toHaveText([/Мария Касиерова.*👍/]);
+  await shot(page, 'chat-who-reacted');
+  await page.keyboard.press('Escape');
+  await expect(who).toHaveCount(0);
+
+  // Two quick taps on a phone: 👍 (on a computer, from the menu again).
+  const bubble = georgiPage.locator('[id^="m-"]').filter({ hasText: 'ела довечера' });
+  if (test.info().project.use.hasTouch) {
+    await bubble.tap();
+    await bubble.tap();
+  } else {
+    await holdMessage(georgiPage, 'ела довечера');
+    await menu.getByRole('button', { name: 'Реагирай с 👍' }).click();
+  }
+  await expect(
+    georgiPage.getByRole('button', { name: /^👍, 2 реакции, включително твоята/ }),
+  ).toBeVisible();
+
+  // While Георги writes, the manager sees it under the chat's name.
+  await georgiPage.getByLabel('Напиши съобщение...').pressSequentially('Идвам');
+  await expect(page.getByText('Георги Петров пише…')).toBeVisible({ timeout: 10_000 });
+  await shot(page, 'chat-typing');
+  await expect(page.getByText('Георги Петров пише…')).toHaveCount(0, { timeout: 10_000 });
+
+  // The management may tag everyone in the building chat.
+  await field.pressSequentially('@вс');
+  await expect(suggestions.getByRole('option')).toHaveText([/@всички/]);
+  await suggestions.getByRole('option').first().getByRole('button').click();
+  await field.pressSequentially('утре спира водата');
+  await page.getByRole('button', { name: 'Изпрати' }).click();
+  await expect(
+    georgiPage.locator('[id^="m-"]').filter({ hasText: 'утре спира водата' }),
+  ).toHaveAttribute('data-mentions-me', 'true', { timeout: 10_000 });
+
+  // The bells: Георги was mentioned; the manager hears about the reaction.
+  await georgiPage.goto('/notifications');
+  await expect(georgiPage.getByText('Мария Касиерова те спомена').first()).toBeVisible();
+  await other.close();
+  await page.goto('/notifications');
+  await expect(
+    page.getByText('Георги Петров реагира с 👍 на съобщението ти', { exact: true }),
+  ).toBeVisible();
 });

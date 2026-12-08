@@ -8,6 +8,7 @@ state         ── what one person did with one conversation: read up to, pinn
 message       ── text and/or one attachment
 attachment    ── a photo, video or document, kept in the database like the invoices
 block         ── "do not let this person write to me"
+reaction      ── one emoji of one person on one message
 """
 
 import enum
@@ -15,7 +16,8 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, Enum, ForeignKey, Index, Integer, LargeBinary, String, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import text as sql
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import Timestamp
@@ -164,6 +166,12 @@ class Message(Base):
     reply_to_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("messages.id", ondelete="SET NULL", name="messages_reply_to_id_fkey")
     )
+    # The people tagged in the text („@Мария Иванова“), worked out on send and on edit.
+    mention_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), default=list, server_default=sql("'{}'::uuid[]")
+    )
+    # „@всички“ by the management of the building chat: everyone in it is tagged.
+    mentions_all: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql("false"))
 
     attachment: Mapped[ChatAttachment | None] = relationship()
 
@@ -179,4 +187,19 @@ class UserBlock(Base):
     blocked_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
     )
+    created_at: Mapped[datetime] = _created_at()
+
+
+class MessageReaction(Base):
+    """One emoji of one person on one message; a second choice replaces the first."""
+
+    __tablename__ = "message_reactions"
+    __table_args__ = (UniqueConstraint("message_id", "user_id", name="message_reactions_one_per_person"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("messages.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
+    emoji: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = _created_at()

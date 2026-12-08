@@ -76,6 +76,10 @@ import {
   newClientId,
   pinMessage,
   Quote,
+  REACTIONS,
+  reactToMessage,
+  type Mention,
+  type Reaction,
   searchMessages,
   sendDirect,
   sendMessage,
@@ -86,12 +90,22 @@ import {
 } from './chat-api';
 import { ContactSheet } from './ContactsScreens';
 import {
+  canReact,
   copyToClipboard,
   messageActions,
   type MessageAction,
   type MessageRights,
 } from './message-actions';
 import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
+import { sendTyping, useTyping } from '../../lib/realtime';
+import {
+  EVERYONE,
+  insertMention,
+  matchMembers,
+  mentionQuery,
+  splitMentions,
+  type Mentionable,
+} from './mentions';
 
 const PAGE = 50;
 
@@ -101,6 +115,18 @@ type Draft = { kind: 'reply' | 'edit'; message: Message };
 /** The words for a message without text: what kind of file it carries. */
 function fileLabel(kind: Attachment['kind'] | null | undefined): string {
   return kind === 'IMAGE' ? t.chat.photo : kind === 'VIDEO' ? t.chat.video : t.chat.document;
+}
+
+/** Puts a changed message (edited, reacted to) in place of the old one in the loaded pages. */
+function replaceMessage(queryClient: ReturnType<typeof useQueryClient>, message: Message) {
+  queryClient.setQueryData<InfiniteData<Message[]>>(
+    [...conversationKey(message.conversationId), 'messages'],
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => page.map((m) => (m.id === message.id ? message : m))),
+      },
+  );
 }
 
 /** Scrolls to a message, if it is loaded, and marks it for a moment. */
@@ -249,6 +275,17 @@ function Conversation({
       showToast(messageId ? t.chat.pinnedToast : t.chat.unpinnedToast);
     },
   });
+  // My one reaction: the same emoji again takes it back, another one replaces it.
+  const reaction = useMutation({
+    mutationFn: ({ id, emoji }: { id: string; emoji: string | null }) => reactToMessage(id, emoji),
+    onSuccess: (message) => replaceMessage(queryClient, message),
+    onError: () => showToast(t.chat.reactFailed),
+  });
+  function react(message: Message, emoji: string) {
+    if (reaction.isPending) return;
+    const mine = (message.reactions ?? []).find((r) => r.mine)?.emoji;
+    reaction.mutate({ id: message.id, emoji: mine === emoji ? null : emoji });
+  }
   const rights: MessageRights = {
     canModerate: Boolean(detail.data?.canModerate),
     canPin: Boolean(detail.data?.canPin),
@@ -271,7 +308,18 @@ function Conversation({
   const conversation = detail.data?.conversation;
   const title = conversation?.title ?? draftFor?.fullName ?? '';
   const group = conversation ? conversation.kind !== 'DIRECT' : false;
-  const subtitle = conversation && group ? t.chat.members(conversation.memberCount) : undefined;
+  const writers = useTyping(conversationId);
+  const first = (name: string) => name.split(' ')[0] || name;
+  const typing =
+    writers.length === 0
+      ? undefined
+      : writers.length === 1
+        ? t.chat.typingOne(group ? writers[0]! : first(writers[0]!))
+        : writers.length === 2
+          ? t.chat.typingTwo(first(writers[0]!), first(writers[1]!))
+          : t.chat.typingMany;
+  const subtitle =
+    typing ?? (conversation && group ? t.chat.members(conversation.memberCount) : undefined);
 
   const state = useMutation({
     mutationFn: (mute: Mute) => updateState(conversationId!, { mute }),
@@ -329,7 +377,14 @@ function Conversation({
                 <span className="type-body-strong block truncate text-[17px] text-text">
                   {title}
                 </span>
-                {subtitle && <span className="type-caption block text-text-muted">{subtitle}</span>}
+                {subtitle && (
+                  <span
+                    aria-live="polite"
+                    className={`type-caption block truncate ${typing ? 'text-action' : 'text-text-muted'}`}
+                  >
+                    {subtitle}
+                  </span>
+                )}
               </span>
             </button>
             {conversation?.muted && (
@@ -366,12 +421,16 @@ function Conversation({
         rights={rights}
         heldId={held?.message.id}
         onHold={conversationId ? (message, rect) => setHeld({ message, rect }) : undefined}
+        onReact={conversationId ? react : undefined}
       />
       {held && (
         <MessageMenu
           message={held.message}
           rect={held.rect}
           actions={messageActions(held.message, rights)}
+          onReact={
+            canReact(held.message, rights) ? (emoji) => react(held.message, emoji) : undefined
+          }
           onClose={() => setHeld(null)}
           onAction={(action) => act(action, held.message)}
         />
@@ -410,6 +469,8 @@ function Conversation({
           conversationId={conversationId}
           draftUserId={draftFor?.userId}
           draft={draft}
+          members={group ? (detail.data?.members ?? []).filter((m) => !m.me) : undefined}
+          canTagEveryone={Boolean(detail.data?.canModerate)}
           onDraftDone={() => setDraft(null)}
           onCreated={(id) => navigate(`/buildings/${buildingId}/chat/${id}`, { replace: true })}
         />
@@ -520,13 +581,17 @@ function MessageMenu({
   actions,
   onClose,
   onAction,
+  onReact,
 }: {
   message: Message;
   rect: DOMRect;
   actions: MessageAction[];
   onClose: () => void;
   onAction: (action: MessageAction) => void;
+  /** The row of reactions on top; absent where one may not react. */
+  onReact?: (emoji: string) => void;
 }) {
+  const mine = (message.reactions ?? []).find((r) => r.mine)?.emoji;
   const anchor = useMemo(
     () => ({ x: message.mine ? rect.right : rect.left, y: rect.bottom + 6 }),
     [message.mine, rect],
@@ -547,6 +612,29 @@ function MessageMenu({
       label={t.chat.messageActions}
       align={message.mine ? 'end' : 'start'}
     >
+      {onReact && (
+        <div
+          role="group"
+          aria-label={t.chat.react}
+          className="mb-1 flex items-center justify-between gap-0.5 border-b border-border px-1.5 pb-1.5"
+        >
+          {REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={t.chat.reactWith(emoji)}
+              aria-pressed={mine === emoji}
+              onClick={() => {
+                onClose();
+                onReact(emoji);
+              }}
+              className={`flex size-10 items-center justify-center rounded-pill text-[22px] leading-none transition-transform hover:scale-110 focus-visible:scale-110 ${mine === emoji ? 'bg-action-soft' : ''}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
       {actions.map((action) => (
         <MenuItem
           key={action}
@@ -733,6 +821,7 @@ function MessageList({
   rights,
   heldId,
   onHold,
+  onReact,
 }: {
   messages: Message[];
   group: boolean;
@@ -743,6 +832,7 @@ function MessageList({
   rights: MessageRights;
   heldId?: string;
   onHold?: (message: Message, rect: DOMRect) => void;
+  onReact?: (message: Message, emoji: string) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -817,6 +907,11 @@ function MessageList({
                     ? (rect) => onHold(message, rect)
                     : undefined
                 }
+                onReact={
+                  onReact && canReact(message, rights)
+                    ? (emoji) => onReact(message, emoji)
+                    : undefined
+                }
               />
             </Fragment>
           );
@@ -888,6 +983,7 @@ function Bubble({
   showName,
   held,
   onHold,
+  onReact,
 }: {
   message: Message;
   group: boolean;
@@ -896,9 +992,24 @@ function Bubble({
   held: boolean;
   /** Opens the message's menu; absent when there is nothing to offer. */
   onHold?: (rect: DOMRect) => void;
+  /** Tapping a reaction under the bubble adds mine or takes it back; absent where one may not. */
+  onReact?: (emoji: string) => void;
 }) {
   const hold = useHold(onHold);
   const bubble = useRef<HTMLDivElement>(null);
+  // Two quick taps on a phone: 👍 (like the reaction menu, but faster). Never takes a reaction back.
+  const lastTap = useRef(0);
+  const doubleTap = (event: React.MouseEvent<HTMLElement>) => {
+    if (!onReact || !window.matchMedia('(pointer: coarse)').matches) return;
+    if ((event.target as HTMLElement).closest('button, a, video')) return;
+    const now = Date.now();
+    if (now - lastTap.current > 350) {
+      lastTap.current = now;
+      return;
+    }
+    lastTap.current = 0;
+    if ((message.reactions ?? []).find((r) => r.mine)?.emoji !== '👍') onReact('👍');
+  };
   // On a phone the finger must not start selecting text or open the browser's own menu.
   const holdable = onHold
     ? 'pointer-coarse:select-none [-webkit-touch-callout:none] cursor-default'
@@ -928,7 +1039,8 @@ function Bubble({
           id={`m-${message.id}`}
           ref={bubble}
           {...hold}
-          className={`max-w-[88%] rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action ${holdable} ${ring}`}
+          onClick={doubleTap}
+          className={`max-w-[88%] touch-manipulation rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action ${holdable} ${ring}`}
         >
           <p className="type-micro flex items-center justify-center gap-1 font-semibold text-action">
             <Megaphone size={12} aria-hidden="true" />
@@ -936,8 +1048,14 @@ function Bubble({
             {message.edited && ` · ${t.chat.edited}`}
           </p>
           <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
-            {message.text}
+            <MessageText
+              text={message.text}
+              mentions={message.mentions ?? []}
+              everyone={message.mentionsAll}
+              mine={false}
+            />
           </p>
+          <Reactions reactions={message.reactions ?? []} mine={false} onReact={onReact} />
         </div>
         {more}
       </div>
@@ -961,7 +1079,9 @@ function Bubble({
           id={`m-${message.id}`}
           ref={bubble}
           {...hold}
-          className={`relative rounded-[16px] px-3 pt-1.5 pb-1.5 transition-shadow data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${holdable} ${ring} ${
+          onClick={doubleTap}
+          data-mentions-me={message.mentionsMe || undefined}
+          className={`relative touch-manipulation rounded-[16px] px-3 pt-1.5 pb-1.5 transition-shadow data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${holdable} ${ring || (message.mentionsMe ? 'ring-1 ring-action/45' : '')} ${
             mine
               ? 'rounded-br-[6px] bg-action text-action-text'
               : 'rounded-bl-[6px] bg-surface text-text'
@@ -971,7 +1091,12 @@ function Bubble({
           {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
           {message.text ? (
             <p className="text-[15px] leading-[20px] break-words whitespace-pre-wrap">
-              {message.text}
+              <MessageText
+                text={message.text}
+                mentions={message.mentions ?? []}
+                everyone={message.mentionsAll}
+                mine={mine}
+              />
               {/* Room for the time on the last line; the time itself is placed over it. */}
               <span
                 className={`inline-block ${message.edited ? 'w-[104px]' : 'w-11'}`}
@@ -988,9 +1113,139 @@ function Bubble({
             {time}
           </span>
         </div>
+        <Reactions reactions={message.reactions ?? []} mine={mine} onReact={onReact} />
       </div>
       {!mine && more}
     </div>
+  );
+}
+
+/** A message's text with the tagged neighbours („@Мария Иванова“) marked. */
+function MessageText({
+  text,
+  mentions,
+  everyone = false,
+  mine,
+}: {
+  text: string;
+  mentions: Mention[];
+  /** „@всички“ from the management counts as a tag too. */
+  everyone?: boolean;
+  mine: boolean;
+}) {
+  const pieces = useMemo(
+    () => splitMentions(text, [...mentions.map((m) => m.name), ...(everyone ? [EVERYONE] : [])]),
+    [text, mentions, everyone],
+  );
+  return pieces.map((piece, i) =>
+    piece.mention ? (
+      <span
+        key={i}
+        data-mention={piece.mention}
+        className={`rounded-[5px] px-0.5 font-semibold ${mine ? 'bg-action-text/20' : 'bg-action-soft text-action'}`}
+      >
+        {piece.text}
+      </span>
+    ) : (
+      <Fragment key={i}>{piece.text}</Fragment>
+    ),
+  );
+}
+
+/**
+ * The reactions under a bubble: each emoji with how many chose it; mine stands out. Tapping one adds
+ * mine or takes it back. Holding one (a right-click on a computer) lists who reacted with what.
+ */
+function Reactions({
+  reactions,
+  mine,
+  onReact,
+}: {
+  reactions: Reaction[];
+  mine: boolean;
+  onReact?: (emoji: string) => void;
+}) {
+  const [who, setWho] = useState<DOMRect | null>(null);
+  const anchor = useMemo(
+    () => who && { x: mine ? who.right : who.left, y: who.bottom + 6 },
+    [who, mine],
+  );
+  if (!reactions.length) return null;
+  return (
+    <div
+      className={`relative z-[1] -mt-1 flex flex-wrap gap-1 ${mine ? 'justify-end pr-1' : 'pl-1'}`}
+    >
+      {reactions.map((r) => (
+        <ReactionPill key={r.emoji} reaction={r} onReact={onReact} onWho={setWho} />
+      ))}
+      {anchor && (
+        <Popover
+          anchor={anchor}
+          onClose={() => setWho(null)}
+          label={t.chat.whoReacted}
+          align={mine ? 'end' : 'start'}
+        >
+          <p className="type-caption-strong px-4 pt-1.5 pb-1 text-text-muted">
+            {t.chat.whoReacted}
+          </p>
+          <ul className="max-h-[50vh] overflow-y-auto pb-1">
+            {reactions.flatMap((r) =>
+              r.names.map((name, i) => (
+                <li
+                  key={`${r.emoji}-${i}`}
+                  className="flex min-h-10 items-center gap-3 px-4 text-[15px] text-text"
+                >
+                  <span aria-hidden="true">
+                    <Avatar name={name} size={28} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  <span className="text-[18px]">{r.emoji}</span>
+                </li>
+              )),
+            )}
+          </ul>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+function ReactionPill({
+  reaction: r,
+  onReact,
+  onWho,
+}: {
+  reaction: Reaction;
+  onReact?: (emoji: string) => void;
+  onWho: (rect: DOMRect) => void;
+}) {
+  const hold = useHold(onWho);
+  const who = t.chat.reactionBy(r.emoji, r.names.join(', '));
+  const look = `flex h-6 items-center gap-1 rounded-pill border px-1.5 text-[13px] leading-none shadow-sm select-none [-webkit-touch-callout:none] ${
+    r.mine ? 'border-action/50 bg-action-soft text-action' : 'border-border bg-surface text-text'
+  }`;
+  const body = (
+    <>
+      <span aria-hidden="true">{r.emoji}</span>
+      {r.count > 1 && <span className="type-micro font-semibold">{r.count}</span>}
+    </>
+  );
+  return onReact ? (
+    <button
+      type="button"
+      title={who}
+      aria-label={t.chat.reactionToggle(r.emoji, r.count, r.mine)}
+      aria-pressed={r.mine}
+      {...hold}
+      onClick={() => onReact(r.emoji)}
+      className={look}
+    >
+      {body}
+    </button>
+  ) : (
+    <span title={who} aria-label={who} {...hold} className={look}>
+      {body}
+    </span>
   );
 }
 
@@ -1085,6 +1340,8 @@ function Composer({
   conversationId,
   draftUserId,
   draft,
+  members,
+  canTagEveryone = false,
   onDraftDone,
   onCreated,
 }: {
@@ -1093,6 +1350,10 @@ function Composer({
   draftUserId?: string;
   /** Answering a message, or editing one of mine; null for a plain new message. */
   draft: Draft | null;
+  /** Who can be tagged with „@“ (a group or the building chat, without me); none in a direct chat. */
+  members?: Mentionable[];
+  /** The management of the building chat may also tag „@всички“. */
+  canTagEveryone?: boolean;
   onDraftDone: () => void;
   onCreated: (id: string) => void;
 }) {
@@ -1109,6 +1370,38 @@ function Composer({
   const editing = draft?.kind === 'edit' ? draft.message : null;
   // What was being written before an edit started comes back after it.
   const kept = useRef('');
+  // „@“ and the start of a name: neighbours to choose from, over the field.
+  const [caret, setCaret] = useState(0);
+  const [highlight, setHighlight] = useState(0);
+  const [mentionClosed, setMentionClosed] = useState<number | null>(null);
+  const tag = members?.length ? mentionQuery(text, caret) : null;
+  const suggestions: Mentionable[] =
+    tag && tag.start !== mentionClosed
+      ? [
+          ...(canTagEveryone && EVERYONE.startsWith(tag.query.toLocaleLowerCase('bg'))
+            ? [{ userId: EVERYONE, fullName: EVERYONE }]
+            : []),
+          ...matchMembers(members!, tag.query),
+        ]
+      : [];
+  const moveCaret = useRef<number | null>(null);
+  useEffect(() => setHighlight(0), [tag?.start, tag?.query]);
+  useLayoutEffect(() => {
+    const at = moveCaret.current;
+    if (at === null || !field.current) return;
+    moveCaret.current = null;
+    field.current.setSelectionRange(at, at);
+    setCaret(at);
+  }, [text]);
+  function choose(member: Mentionable) {
+    if (!tag) return;
+    const next = insertMention(text, tag.start, caret, member.fullName);
+    moveCaret.current = next.caret;
+    setText(next.text);
+    field.current?.focus();
+  }
+  const trackCaret = (event: { currentTarget: HTMLTextAreaElement }) =>
+    setCaret(event.currentTarget.selectionStart ?? 0);
 
   // Editing puts the old text in the field; answering only moves the cursor there.
   const draftId = draft ? `${draft.kind}:${draft.message.id}` : null;
@@ -1133,14 +1426,7 @@ function Composer({
   const save = useMutation({
     mutationFn: () => editMessage(editing!.id, text),
     onSuccess: (message) => {
-      queryClient.setQueryData<InfiniteData<Message[]>>(
-        [...conversationKey(message.conversationId), 'messages'],
-        (data) =>
-          data && {
-            ...data,
-            pages: data.pages.map((page) => page.map((m) => (m.id === message.id ? message : m))),
-          },
-      );
+      replaceMessage(queryClient, message);
       queryClient.invalidateQueries({ queryKey: conversationKey(message.conversationId) });
       queryClient.invalidateQueries({ queryKey: chatKey(buildingId) });
       setText(kept.current);
@@ -1268,6 +1554,39 @@ function Composer({
           </FormMessage>
         </div>
       )}
+      {suggestions.length > 0 && (
+        <ul
+          role="listbox"
+          id="mention-suggestions"
+          aria-label={t.chat.mentionSuggestions}
+          className="mb-2 max-h-[232px] overflow-y-auto rounded-[16px] bg-surface py-1 shadow-speed-dial"
+        >
+          {suggestions.map((member, i) => (
+            <li key={member.userId} role="option" aria-selected={i === highlight}>
+              <button
+                type="button"
+                tabIndex={-1}
+                // Keep the keyboard open: the field must not lose focus on a tap.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => choose(member)}
+                className={`flex min-h-11 w-full items-center gap-3 px-3 text-left ${i === highlight ? 'bg-action-soft' : ''}`}
+              >
+                <span aria-hidden="true">
+                  <Avatar name={member.fullName} group={member.userId === EVERYONE} size={28} />
+                </span>
+                <span className="type-body min-w-0 flex-1 truncate text-[15px] text-text">
+                  {member.userId === EVERYONE ? `@${EVERYONE}` : member.fullName}
+                </span>
+                {member.userId === EVERYONE && (
+                  <span className="type-caption shrink-0 text-text-muted">
+                    {t.chat.mentionEveryone}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form onSubmit={submit} className="flex items-end gap-2">
         <button
           type="button"
@@ -1283,8 +1602,36 @@ function Composer({
           ref={field}
           rows={1}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            trackCaret(event);
+            if (conversationId && !editing && event.target.value.trim()) sendTyping(conversationId);
+          }}
+          onSelect={trackCaret}
+          onClick={trackCaret}
+          role={members?.length ? 'combobox' : undefined}
+          aria-expanded={members?.length ? suggestions.length > 0 : undefined}
+          aria-controls={suggestions.length ? 'mention-suggestions' : undefined}
+          aria-autocomplete={members?.length ? 'list' : undefined}
           onKeyDown={(event) => {
+            if (suggestions.length) {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                setHighlight((i) => (i + step + suggestions.length) % suggestions.length);
+                return;
+              }
+              if (event.key === 'Enter' || event.key === 'Tab') {
+                event.preventDefault();
+                choose(suggestions[highlight] ?? suggestions[0]!);
+                return;
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setMentionClosed(tag!.start);
+                return;
+              }
+            }
             if (event.key === 'Escape' && draft) {
               event.preventDefault();
               cancelDraft();

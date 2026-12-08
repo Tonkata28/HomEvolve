@@ -33,7 +33,32 @@ export interface Message {
   edited: boolean;
   /** The message this one answers, as a small quote above it. */
   replyTo: Quote | null;
+  // The three below may be missing from a server older than the app (or a test's stand-in).
+  /** Neighbours tagged in the text („@Мария Иванова“); the bubble marks them. */
+  mentions?: Mention[];
+  /** „@всички“ from the management of the building chat. */
+  mentionsAll?: boolean;
+  /** I am one of them (or everyone was tagged). */
+  mentionsMe?: boolean;
+  /** One entry per emoji, in the order each was first chosen. */
+  reactions?: Reaction[];
 }
+
+export interface Mention {
+  userId: string;
+  name: string;
+}
+
+export interface Reaction {
+  emoji: string;
+  count: number;
+  mine: boolean;
+  /** Who chose it, first first. */
+  names: string[];
+}
+
+/** The reactions one can choose (the server accepts only these). */
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 
 export interface Quote {
   id: string;
@@ -241,6 +266,10 @@ export const hideMessage = (id: string) => api<Message>('POST', `/chat/messages/
 /** The author changes the text of their own message; everyone sees „редактирано“. */
 export const editMessage = (id: string, text: string) =>
   api<Message>('PATCH', `/chat/messages/${id}`, { text });
+
+/** My one reaction to a message: set, replace, or take back (null). */
+export const reactToMessage = (id: string, emoji: string | null) =>
+  api<Message>('PUT', `/chat/messages/${id}/reaction`, { emoji });
 
 /** Pins one message under the header for everyone (null takes it down). */
 export const pinMessage = (conversationId: string, messageId: string | null) =>

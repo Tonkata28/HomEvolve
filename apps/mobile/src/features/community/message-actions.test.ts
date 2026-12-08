@@ -17,6 +17,9 @@ const base: Message = {
   deleted: false,
   edited: false,
   replyTo: null,
+  mentions: [],
+  mentionsMe: false,
+  reactions: [],
 };
 
 /** A neighbour in the building chat: no moderation, no pinning. */
