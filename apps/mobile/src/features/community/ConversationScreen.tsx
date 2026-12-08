@@ -97,7 +97,9 @@ import {
   type MessageRights,
 } from './message-actions';
 import { Avatar, ConfirmDialog, MenuItem, Popover, useToast } from './ui';
+import { sendTyping, useTyping } from '../../lib/realtime';
 import {
+  EVERYONE,
   insertMention,
   matchMembers,
   mentionQuery,
@@ -306,7 +308,18 @@ function Conversation({
   const conversation = detail.data?.conversation;
   const title = conversation?.title ?? draftFor?.fullName ?? '';
   const group = conversation ? conversation.kind !== 'DIRECT' : false;
-  const subtitle = conversation && group ? t.chat.members(conversation.memberCount) : undefined;
+  const writers = useTyping(conversationId);
+  const first = (name: string) => name.split(' ')[0] || name;
+  const typing =
+    writers.length === 0
+      ? undefined
+      : writers.length === 1
+        ? t.chat.typingOne(group ? writers[0]! : first(writers[0]!))
+        : writers.length === 2
+          ? t.chat.typingTwo(first(writers[0]!), first(writers[1]!))
+          : t.chat.typingMany;
+  const subtitle =
+    typing ?? (conversation && group ? t.chat.members(conversation.memberCount) : undefined);
 
   const state = useMutation({
     mutationFn: (mute: Mute) => updateState(conversationId!, { mute }),
@@ -364,7 +377,14 @@ function Conversation({
                 <span className="type-body-strong block truncate text-[17px] text-text">
                   {title}
                 </span>
-                {subtitle && <span className="type-caption block text-text-muted">{subtitle}</span>}
+                {subtitle && (
+                  <span
+                    aria-live="polite"
+                    className={`type-caption block truncate ${typing ? 'text-action' : 'text-text-muted'}`}
+                  >
+                    {subtitle}
+                  </span>
+                )}
               </span>
             </button>
             {conversation?.muted && (
@@ -450,6 +470,7 @@ function Conversation({
           draftUserId={draftFor?.userId}
           draft={draft}
           members={group ? (detail.data?.members ?? []).filter((m) => !m.me) : undefined}
+          canTagEveryone={Boolean(detail.data?.canModerate)}
           onDraftDone={() => setDraft(null)}
           onCreated={(id) => navigate(`/buildings/${buildingId}/chat/${id}`, { replace: true })}
         />
@@ -976,6 +997,19 @@ function Bubble({
 }) {
   const hold = useHold(onHold);
   const bubble = useRef<HTMLDivElement>(null);
+  // Two quick taps on a phone: 👍 (like the reaction menu, but faster). Never takes a reaction back.
+  const lastTap = useRef(0);
+  const doubleTap = (event: React.MouseEvent<HTMLElement>) => {
+    if (!onReact || !window.matchMedia('(pointer: coarse)').matches) return;
+    if ((event.target as HTMLElement).closest('button, a, video')) return;
+    const now = Date.now();
+    if (now - lastTap.current > 350) {
+      lastTap.current = now;
+      return;
+    }
+    lastTap.current = 0;
+    if ((message.reactions ?? []).find((r) => r.mine)?.emoji !== '👍') onReact('👍');
+  };
   // On a phone the finger must not start selecting text or open the browser's own menu.
   const holdable = onHold
     ? 'pointer-coarse:select-none [-webkit-touch-callout:none] cursor-default'
@@ -1005,7 +1039,8 @@ function Bubble({
           id={`m-${message.id}`}
           ref={bubble}
           {...hold}
-          className={`max-w-[88%] rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action ${holdable} ${ring}`}
+          onClick={doubleTap}
+          className={`max-w-[88%] touch-manipulation rounded-[14px] border border-action/15 bg-surface/95 px-3 py-2 text-center shadow-sm data-[hit=current]:ring-2 data-[hit=current]:ring-action ${holdable} ${ring}`}
         >
           <p className="type-micro flex items-center justify-center gap-1 font-semibold text-action">
             <Megaphone size={12} aria-hidden="true" />
@@ -1013,7 +1048,12 @@ function Bubble({
             {message.edited && ` · ${t.chat.edited}`}
           </p>
           <p className="mt-0.5 text-[14px] leading-[19px] whitespace-pre-wrap text-text">
-            <MessageText text={message.text} mentions={message.mentions ?? []} mine={false} />
+            <MessageText
+              text={message.text}
+              mentions={message.mentions ?? []}
+              everyone={message.mentionsAll}
+              mine={false}
+            />
           </p>
           <Reactions reactions={message.reactions ?? []} mine={false} onReact={onReact} />
         </div>
@@ -1039,8 +1079,9 @@ function Bubble({
           id={`m-${message.id}`}
           ref={bubble}
           {...hold}
+          onClick={doubleTap}
           data-mentions-me={message.mentionsMe || undefined}
-          className={`relative rounded-[16px] px-3 pt-1.5 pb-1.5 transition-shadow data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${holdable} ${ring || (message.mentionsMe ? 'ring-1 ring-action/45' : '')} ${
+          className={`relative touch-manipulation rounded-[16px] px-3 pt-1.5 pb-1.5 transition-shadow data-[hit=current]:ring-2 data-[hit=current]:ring-warning data-[hit=yes]:ring-1 data-[hit=yes]:ring-warning/60 ${holdable} ${ring || (message.mentionsMe ? 'ring-1 ring-action/45' : '')} ${
             mine
               ? 'rounded-br-[6px] bg-action text-action-text'
               : 'rounded-bl-[6px] bg-surface text-text'
@@ -1050,7 +1091,12 @@ function Bubble({
           {message.attachment && <AttachmentView attachment={message.attachment} mine={mine} />}
           {message.text ? (
             <p className="text-[15px] leading-[20px] break-words whitespace-pre-wrap">
-              <MessageText text={message.text} mentions={message.mentions ?? []} mine={mine} />
+              <MessageText
+                text={message.text}
+                mentions={message.mentions ?? []}
+                everyone={message.mentionsAll}
+                mine={mine}
+              />
               {/* Room for the time on the last line; the time itself is placed over it. */}
               <span
                 className={`inline-block ${message.edited ? 'w-[104px]' : 'w-11'}`}
@@ -1078,19 +1124,18 @@ function Bubble({
 function MessageText({
   text,
   mentions,
+  everyone = false,
   mine,
 }: {
   text: string;
   mentions: Mention[];
+  /** „@всички“ from the management counts as a tag too. */
+  everyone?: boolean;
   mine: boolean;
 }) {
   const pieces = useMemo(
-    () =>
-      splitMentions(
-        text,
-        mentions.map((m) => m.name),
-      ),
-    [text, mentions],
+    () => splitMentions(text, [...mentions.map((m) => m.name), ...(everyone ? [EVERYONE] : [])]),
+    [text, mentions, everyone],
   );
   return pieces.map((piece, i) =>
     piece.mention ? (
@@ -1109,7 +1154,7 @@ function MessageText({
 
 /**
  * The reactions under a bubble: each emoji with how many chose it; mine stands out. Tapping one adds
- * mine or takes it back; holding the mouse over it (or a screen reader) tells who chose it.
+ * mine or takes it back. Holding one (a right-click on a computer) lists who reacted with what.
  */
 function Reactions({
   reactions,
@@ -1120,43 +1165,87 @@ function Reactions({
   mine: boolean;
   onReact?: (emoji: string) => void;
 }) {
+  const [who, setWho] = useState<DOMRect | null>(null);
+  const anchor = useMemo(
+    () => who && { x: mine ? who.right : who.left, y: who.bottom + 6 },
+    [who, mine],
+  );
   if (!reactions.length) return null;
   return (
     <div
       className={`relative z-[1] -mt-1 flex flex-wrap gap-1 ${mine ? 'justify-end pr-1' : 'pl-1'}`}
     >
-      {reactions.map((r) => {
-        const who = t.chat.reactionBy(r.emoji, r.names.join(', '));
-        const look = `flex h-6 items-center gap-1 rounded-pill border px-1.5 text-[13px] leading-none shadow-sm ${
-          r.mine
-            ? 'border-action/50 bg-action-soft text-action'
-            : 'border-border bg-surface text-text'
-        }`;
-        const body = (
-          <>
-            <span aria-hidden="true">{r.emoji}</span>
-            {r.count > 1 && <span className="type-micro font-semibold">{r.count}</span>}
-          </>
-        );
-        return onReact ? (
-          <button
-            key={r.emoji}
-            type="button"
-            title={who}
-            aria-label={t.chat.reactionToggle(r.emoji, r.count, r.mine)}
-            aria-pressed={r.mine}
-            onClick={() => onReact(r.emoji)}
-            className={look}
-          >
-            {body}
-          </button>
-        ) : (
-          <span key={r.emoji} title={who} aria-label={who} className={look}>
-            {body}
-          </span>
-        );
-      })}
+      {reactions.map((r) => (
+        <ReactionPill key={r.emoji} reaction={r} onReact={onReact} onWho={setWho} />
+      ))}
+      {anchor && (
+        <Popover
+          anchor={anchor}
+          onClose={() => setWho(null)}
+          label={t.chat.whoReacted}
+          align={mine ? 'end' : 'start'}
+        >
+          <p className="type-caption-strong px-4 pt-1.5 pb-1 text-text-muted">
+            {t.chat.whoReacted}
+          </p>
+          <ul className="max-h-[50vh] overflow-y-auto pb-1">
+            {reactions.flatMap((r) =>
+              r.names.map((name, i) => (
+                <li
+                  key={`${r.emoji}-${i}`}
+                  className="flex min-h-10 items-center gap-3 px-4 text-[15px] text-text"
+                >
+                  <span aria-hidden="true">
+                    <Avatar name={name} size={28} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  <span className="text-[18px]">{r.emoji}</span>
+                </li>
+              )),
+            )}
+          </ul>
+        </Popover>
+      )}
     </div>
+  );
+}
+
+function ReactionPill({
+  reaction: r,
+  onReact,
+  onWho,
+}: {
+  reaction: Reaction;
+  onReact?: (emoji: string) => void;
+  onWho: (rect: DOMRect) => void;
+}) {
+  const hold = useHold(onWho);
+  const who = t.chat.reactionBy(r.emoji, r.names.join(', '));
+  const look = `flex h-6 items-center gap-1 rounded-pill border px-1.5 text-[13px] leading-none shadow-sm select-none [-webkit-touch-callout:none] ${
+    r.mine ? 'border-action/50 bg-action-soft text-action' : 'border-border bg-surface text-text'
+  }`;
+  const body = (
+    <>
+      <span aria-hidden="true">{r.emoji}</span>
+      {r.count > 1 && <span className="type-micro font-semibold">{r.count}</span>}
+    </>
+  );
+  return onReact ? (
+    <button
+      type="button"
+      title={who}
+      aria-label={t.chat.reactionToggle(r.emoji, r.count, r.mine)}
+      aria-pressed={r.mine}
+      {...hold}
+      onClick={() => onReact(r.emoji)}
+      className={look}
+    >
+      {body}
+    </button>
+  ) : (
+    <span title={who} aria-label={who} {...hold} className={look}>
+      {body}
+    </span>
   );
 }
 
@@ -1252,6 +1341,7 @@ function Composer({
   draftUserId,
   draft,
   members,
+  canTagEveryone = false,
   onDraftDone,
   onCreated,
 }: {
@@ -1262,6 +1352,8 @@ function Composer({
   draft: Draft | null;
   /** Who can be tagged with „@“ (a group or the building chat, without me); none in a direct chat. */
   members?: Mentionable[];
+  /** The management of the building chat may also tag „@всички“. */
+  canTagEveryone?: boolean;
   onDraftDone: () => void;
   onCreated: (id: string) => void;
 }) {
@@ -1283,7 +1375,15 @@ function Composer({
   const [highlight, setHighlight] = useState(0);
   const [mentionClosed, setMentionClosed] = useState<number | null>(null);
   const tag = members?.length ? mentionQuery(text, caret) : null;
-  const suggestions = tag && tag.start !== mentionClosed ? matchMembers(members!, tag.query) : [];
+  const suggestions: Mentionable[] =
+    tag && tag.start !== mentionClosed
+      ? [
+          ...(canTagEveryone && EVERYONE.startsWith(tag.query.toLocaleLowerCase('bg'))
+            ? [{ userId: EVERYONE, fullName: EVERYONE }]
+            : []),
+          ...matchMembers(members!, tag.query),
+        ]
+      : [];
   const moveCaret = useRef<number | null>(null);
   useEffect(() => setHighlight(0), [tag?.start, tag?.query]);
   useLayoutEffect(() => {
@@ -1472,11 +1572,16 @@ function Composer({
                 className={`flex min-h-11 w-full items-center gap-3 px-3 text-left ${i === highlight ? 'bg-action-soft' : ''}`}
               >
                 <span aria-hidden="true">
-                  <Avatar name={member.fullName} size={28} />
+                  <Avatar name={member.fullName} group={member.userId === EVERYONE} size={28} />
                 </span>
                 <span className="type-body min-w-0 flex-1 truncate text-[15px] text-text">
-                  {member.fullName}
+                  {member.userId === EVERYONE ? `@${EVERYONE}` : member.fullName}
                 </span>
+                {member.userId === EVERYONE && (
+                  <span className="type-caption shrink-0 text-text-muted">
+                    {t.chat.mentionEveryone}
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -1500,6 +1605,7 @@ function Composer({
           onChange={(event) => {
             setText(event.target.value);
             trackCaret(event);
+            if (conversationId && !editing && event.target.value.trim()) sendTyping(conversationId);
           }}
           onSelect={trackCaret}
           onClick={trackCaret}

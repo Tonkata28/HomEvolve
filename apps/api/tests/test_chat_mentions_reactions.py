@@ -1,7 +1,10 @@
 """Tagging neighbours with @ and reacting to messages in the chat."""
 
+import asyncio
+import json
 import uuid
 
+from app.chat import router as chat_router
 from app.push import sender
 from tests.test_chat import b, chats, first_direct, say  # noqa: F401
 from tests.test_push import subscribe
@@ -137,6 +140,90 @@ def test_a_reaction_nudges_the_open_chats(client, b):  # noqa: F811
         line.send_json({"type": "auth", "token": token})
         assert line.receive_json() == {"type": "ready"}
         assert react(client, b, "georgi", note["id"], "🙏").status_code == 200
-        event = line.receive_json()
-        assert event["type"] == "chat" and event["conversationId"] == chat
+        # Мария is the author: her bell is nudged too.
+        events = [line.receive_json(), line.receive_json()]
+        assert {"type": "chat", "buildingId": b["building"], "conversationId": chat} in events
     assert uuid.UUID(note["id"])
+
+
+def test_the_author_hears_about_a_reaction_once(client, b):  # noqa: F811
+    chat = general(client, b)
+    note = say(client, b, "georgi", chat, "Утре почистване").json()
+    subscribe(client, b, "georgi")
+    assert react(client, b, "petar", note["id"], "👍").status_code == 200
+    [notice] = [n for n in bell(client, b, "georgi") if n["kind"] == "CHAT_REACTION"]
+    assert notice["params"]["emoji"] == "👍" and notice["params"]["author"] == "Петър Николов"
+    [push] = sender.outbox
+    assert push.payload["title"] == "Петър Николов реагира с 👍 на съобщението ти"
+    # Another emoji changes the same notice, without a new push; taking it back removes it.
+    react(client, b, "petar", note["id"], "❤️")
+    [notice] = [n for n in bell(client, b, "georgi") if n["kind"] == "CHAT_REACTION"]
+    assert notice["params"]["emoji"] == "❤️" and len(sender.outbox) == 1
+    react(client, b, "petar", note["id"], None)
+    assert [n for n in bell(client, b, "georgi") if n["kind"] == "CHAT_REACTION"] == []
+    # Nothing for one's own message, nor for an author who muted the chat.
+    react(client, b, "georgi", note["id"], "👍")
+    path = f"/api/chat/conversations/{chat}/state"
+    assert client.patch(path, headers=b["georgi"], json={"mute": "8h"}).status_code == 200
+    react(client, b, "elena", note["id"], "😂")
+    assert [n for n in bell(client, b, "georgi") if n["kind"] == "CHAT_REACTION"] == []
+
+
+def test_only_the_management_tags_everyone(client, b):  # noqa: F811
+    chat = general(client, b)
+    by_neighbour = say(client, b, "georgi", chat, "@всички утре събрание").json()
+    assert not by_neighbour["mentionsAll"]
+    assert [n["kind"] for n in bell(client, b, "petar")] == ["CHAT_MESSAGE"]
+    path = f"/api/profile/notifications/{b['building']}"
+    prefs = client.get(path, headers=b["petar"]).json() | {"muteChat": True}
+    assert client.put(path, headers=b["petar"], json=prefs).status_code == 200
+    sent = say(client, b, "maria", chat, "@Всички, утре спира водата").json()
+    assert sent["mentionsAll"] and not sent["mentionsMe"] and sent["mentions"] == []
+    seen = next(m for m in messages(client, b, "petar", chat) if m["id"] == sent["id"])
+    assert seen["mentionsMe"]
+    for who in ("georgi", "petar", "elena"):
+        assert bell(client, b, who)[0]["kind"] == "CHAT_MENTION", who
+    assert bell(client, b, "ivan") == []
+    # Not in a group, even from the management.
+    group = client.post(
+        f"/api/buildings/{b['building']}/chat/groups",
+        headers=b["maria"],
+        json={"name": "Двор", "memberIds": [b["georgi_id"], b["petar_id"]]},
+    ).json()
+    assert not say(client, b, "maria", group["id"], "@всички").json()["mentionsAll"]
+
+
+def test_typing_reaches_the_others_in_the_conversation(client, b, monkeypatch):  # noqa: F811
+    """Each WebSocket of the test client runs its own event loop, so the line itself is driven here."""
+    chat = general(client, b)
+    direct = first_direct(client, b, "maria", "georgi").json()["conversationId"]
+    heard: list[tuple[set, dict]] = []
+    monkeypatch.setattr(chat_router.hub, "publish", lambda people, event: heard.append((set(people), event)))
+
+    async def say_typing(who, conversation_id, typing=None):
+        typing = typing or chat_router._Typing(uuid.UUID(b[f"{who}_id"]))
+        await typing.heard(json.dumps({"type": "typing", "conversationId": conversation_id}))
+        return typing
+
+    maria = asyncio.run(say_typing("maria", direct))
+    [(people, event)] = heard
+    assert people == {uuid.UUID(b["georgi_id"])}
+    assert event == {
+        "type": "typing",
+        "conversationId": direct,
+        "userId": b["maria_id"],
+        "name": "Мария Иванова",
+    }
+    asyncio.run(say_typing("maria", direct, maria))  # again at once: not repeated
+    assert len(heard) == 1
+    asyncio.run(say_typing("maria", chat, maria))
+    assert {b[f"{n}_id"] for n in ("georgi", "petar", "elena")} == {str(i) for i in heard[1][0]}
+    # Someone outside the building, or outside the direct chat, or with a ping: nothing.
+    asyncio.run(say_typing("ivan", chat))
+    asyncio.run(say_typing("elena", direct))
+    asyncio.run(chat_router._Typing(uuid.UUID(b["maria_id"])).heard("ping"))
+    assert len(heard) == 2
+    # A blocked direct chat: nothing either.
+    assert client.put(f"/api/chat/blocks/{b['maria_id']}", headers=b["georgi"]).status_code == 204
+    asyncio.run(say_typing("maria", direct))
+    assert len(heard) == 2

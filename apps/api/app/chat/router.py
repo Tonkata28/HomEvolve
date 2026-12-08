@@ -1,6 +1,8 @@
 """HTTP endpoints of the chat and contacts, and the WebSocket for real time."""
 
 import asyncio
+import json
+import time
 import uuid
 from datetime import datetime
 from typing import Annotated
@@ -229,11 +231,66 @@ async def realtime(line: WebSocket) -> None:
         await line.close(code=4401)
         return
     hub.connect(user_id, line)
+    typing = _Typing(user_id)
     try:
         await line.send_json({"type": "ready"})
         while True:
-            await line.receive_text()  # the app pings now and then; nothing else comes this way
+            # The app pings now and then, and says {"type": "typing", "conversationId": …} while
+            # someone writes; nothing else comes this way.
+            await typing.heard(await line.receive_text())
     except WebSocketDisconnect:
         pass
     finally:
         hub.disconnect(user_id, line)
+
+
+def _typing_audience(user_id: uuid.UUID, conversation_id: uuid.UUID):
+    with get_session_factory()() as db:
+        return service.typing_audience(db, user_id, conversation_id)
+
+
+class _Typing:
+    """„<име> пише…“: passed on to the other members of a conversation I may write in.
+
+    The app says it at most every few seconds while the field changes; the others show it for a
+    few seconds. Who may hear it is looked up once a minute per conversation, not on every key.
+    """
+
+    CHECK_EVERY = 60.0
+    AT_MOST_EVERY = 2.0
+
+    def __init__(self, user_id: uuid.UUID) -> None:
+        self.user_id = user_id
+        self.audience: dict[uuid.UUID, tuple[float, tuple[set[uuid.UUID], str] | None]] = {}
+        self.last_sent: dict[uuid.UUID, float] = {}
+
+    async def heard(self, text: str) -> None:
+        if not text.startswith("{"):
+            return  # a ping
+        try:
+            said = json.loads(text)
+            conversation_id = uuid.UUID(str(said["conversationId"]))
+        except (ValueError, KeyError, TypeError):
+            return
+        if said.get("type") != "typing":
+            return
+        now = time.monotonic()
+        if now - self.last_sent.get(conversation_id, -1e9) < self.AT_MOST_EVERY:
+            return
+        checked = self.audience.get(conversation_id)
+        if checked is None or now - checked[0] > self.CHECK_EVERY:
+            found = await run_in_threadpool(_typing_audience, self.user_id, conversation_id)
+            checked = self.audience[conversation_id] = (now, found)
+        if checked[1] is None:
+            return
+        people, name = checked[1]
+        self.last_sent[conversation_id] = now
+        hub.publish(
+            people,
+            {
+                "type": "typing",
+                "conversationId": str(conversation_id),
+                "userId": str(self.user_id),
+                "name": name,
+            },
+        )

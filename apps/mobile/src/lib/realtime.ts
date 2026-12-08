@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { config } from '../config';
 import { currentAccessToken, renewAccessToken } from './api-client';
 
@@ -15,7 +15,54 @@ type Nudge =
   | { type: 'community'; buildingId: string }
   | { type: 'unlock'; requestId: string }
   | { type: 'notifications' }
+  | { type: 'typing'; conversationId: string; userId: string; name: string }
   | { type: 'ready' };
+
+type Typing = Extract<Nudge, { type: 'typing' }>;
+
+// The one open line of this app, so that a screen can say „I am typing“ over it.
+let openLine: WebSocket | null = null;
+const typingListeners = new Set<(typing: Typing) => void>();
+const lastSaid = new Map<string, number>();
+
+/** Tells the others in a conversation that I am writing; at most every 3 seconds. */
+export function sendTyping(conversationId: string): void {
+  const now = Date.now();
+  if (now - (lastSaid.get(conversationId) ?? 0) < 3000) return;
+  if (openLine?.readyState !== WebSocket.OPEN) return;
+  lastSaid.set(conversationId, now);
+  openLine.send(JSON.stringify({ type: 'typing', conversationId }));
+}
+
+/** The names of the people writing in a conversation now (each shown for 5 s after their last word). */
+export function useTyping(conversationId: string | undefined): string[] {
+  const [writers, setWriters] = useState<Map<string, { name: string; until: number }>>(
+    () => new Map(),
+  );
+  useEffect(() => {
+    if (!conversationId) return;
+    setWriters(new Map());
+    const listener = (typing: Typing) => {
+      if (typing.conversationId !== conversationId) return;
+      setWriters((current) =>
+        new Map(current).set(typing.userId, { name: typing.name, until: Date.now() + 5000 }),
+      );
+    };
+    typingListeners.add(listener);
+    const sweep = window.setInterval(() => {
+      setWriters((current) => {
+        const now = Date.now();
+        const left = [...current].filter(([, w]) => w.until > now);
+        return left.length === current.size ? current : new Map(left);
+      });
+    }, 1000);
+    return () => {
+      typingListeners.delete(listener);
+      window.clearInterval(sweep);
+    };
+  }, [conversationId]);
+  return [...writers.values()].map((w) => w.name);
+}
 
 export function useRealtime(signedIn: boolean): void {
   const queryClient = useQueryClient();
@@ -33,6 +80,7 @@ export function useRealtime(signedIn: boolean): void {
       const token = fresh ? await renewAccessToken() : await currentAccessToken();
       if (stopped || !token) return;
       line = new WebSocket(url);
+      openLine = line;
       line.onopen = () => line?.send(JSON.stringify({ type: 'auth', token }));
       line.onmessage = (event) => {
         const nudge = JSON.parse(String(event.data)) as Nudge;
@@ -44,6 +92,10 @@ export function useRealtime(signedIn: boolean): void {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
           }
           retry = 0;
+          return;
+        }
+        if (nudge.type === 'typing') {
+          typingListeners.forEach((listener) => listener(nudge));
           return;
         }
         if (nudge.type === 'notifications') {
@@ -81,6 +133,7 @@ export function useRealtime(signedIn: boolean): void {
     connect();
     return () => {
       stopped = true;
+      openLine = null;
       window.clearInterval(ping);
       window.clearTimeout(timer);
       line?.close();

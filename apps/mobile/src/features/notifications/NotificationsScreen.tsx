@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Users,
   AtSign,
+  SmilePlus,
   Video,
   Vote,
 } from 'lucide-react';
@@ -170,6 +171,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   OFFER_CHOSEN: Handshake,
   CHAT_GROUP_ADDED: Users,
   CHAT_MENTION: AtSign,
+  CHAT_REACTION: SmilePlus,
 };
 
 function Row({ item, showBuilding }: { item: AppNotification; showBuilding: boolean }) {
@@ -229,6 +231,11 @@ function describe(item: AppNotification): { title: string; detail: string | null
       return { title: n.chatMessage(text('author')), detail: text('text') || n.chatAttachment };
     case 'CHAT_MENTION':
       return { title: n.chatMention(text('author')), detail: text('text') };
+    case 'CHAT_REACTION':
+      return {
+        title: n.chatReaction(text('author'), text('emoji')),
+        detail: text('text') || n.chatAttachment,
+      };
     case 'ISSUE_NOTE':
       return { title: n.issueNote(text('title')), detail: text('note') };
     case 'ISSUE_CONFIRMED':
@@ -375,6 +382,7 @@ function target(item: AppNotification): string {
     case 'CHAT_MESSAGE':
     case 'CHAT_GROUP_ADDED':
     case 'CHAT_MENTION':
+    case 'CHAT_REACTION':
       return `${building}/chat/${String(item.params.conversationId)}`;
     case 'ISSUE_NOTE':
     case 'ISSUE_CONFIRMED':

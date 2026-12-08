@@ -593,13 +593,14 @@ def edit_message(db: DbSession, user: User, message_id: uuid.UUID, data: Message
     if not text:
         raise _invalid("text", "Напиши съобщение")
     if text != message.text:
-        before = set(message.mention_ids or [])
+        before = _tagged(db, conv, message)
         message.text = text
         message.edited_at = utcnow()
         message.mention_ids = _mentions(db, conv, user.id, text)
+        message.mentions_all = _mentions_everyone(db, conv, user, text)
         notifications.edit_chat_message(db, message.id, text)
         # Someone tagged only now hears about it once; those tagged before are not told again.
-        _notify_mentions(db, user, conv, message, set(message.mention_ids) - before)
+        _notify_mentions(db, user, conv, message, _tagged(db, conv, message) - before)
         db.commit()
         hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]
@@ -641,12 +642,65 @@ def react(db: DbSession, user: User, message_id: uuid.UUID, data: ReactionIn) ->
         mine.created_at = utcnow()
         changed = True
     if changed:
+        _tell_author(db, user, conv, message, data.emoji)
         try:
             db.commit()
         except IntegrityError:
             db.rollback()  # the same person reacted twice at the same moment; the first one stays
         hub.publish(_member_ids(db, conv), _event(conv))
     return _messages_out(db, user, [message])[0]
+
+
+def _tell_author(db: DbSession, user: User, conv: Conversation, message: Message, emoji: str | None) -> None:
+    """„<човек> реагира с 👍 на съобщението ти“ to the author, once per person and message.
+
+    Another emoji changes the same notification (no second push); taking the reaction back removes
+    it. Nothing for my own message, for an author who left, muted the chat or blocked me.
+    """
+    author = message.sender_id
+    existing = notifications.reaction_notice(db, message.id, user.id)
+    if emoji is None:
+        if existing is not None:
+            notifications.forget(db, existing)
+        return
+    if existing is not None:
+        notifications.update_params(db, existing, {"emoji": emoji})
+        return
+    if author is None or author == user.id or message.kind == MessageKind.ANNOUNCEMENT:
+        return
+    if author not in _member_ids(db, conv) or author not in access.building_user_ids(db, conv.building_id):
+        return
+    if author in _muted(db, conv, {author}) or _blocked_between(db, author, user.id):
+        return
+    notifications.notify(
+        db,
+        {author},
+        conv.building_id,
+        Kind.CHAT_REACTION,
+        {
+            "conversationId": str(conv.id),
+            "messageId": str(message.id),
+            "byId": str(user.id),
+            "author": user.full_name,
+            "emoji": emoji,
+            "text": message.text[:160],
+        },
+    )
+
+
+def typing_audience(
+    db: DbSession, user_id: uuid.UUID, conversation_id: uuid.UUID
+) -> tuple[set[uuid.UUID], str] | None:
+    """Who sees „<име> пише…“ when I type here, and my name; None if I may not write here."""
+    user = db.get(User, user_id)
+    conv = db.get(Conversation, conversation_id)
+    if user is None or conv is None or not _can_see(db, user, conv):
+        return None
+    if conv.kind == ConversationKind.DIRECT:
+        other = next((i for i in _member_ids(db, conv) if i != user.id), None)
+        if other is not None and _blocked_between(db, user.id, other):
+            return None
+    return _member_ids(db, conv) - {user.id}, user.full_name
 
 
 def pin_message(db: DbSession, user: User, conversation_id: uuid.UUID, data: PinIn) -> ConversationDetailOut:
@@ -718,6 +772,7 @@ def _send(
         attachment_id=attachment.id if attachment else None,
         reply_to_id=data.reply_to_id,
         mention_ids=_mentions(db, conv, user.id, text),
+        mentions_all=_mentions_everyone(db, conv, user, text),
         created_at=now,
     )
     db.add(message)
@@ -728,28 +783,10 @@ def _send(
     if kind != MessageKind.ANNOUNCEMENT:
         db.flush()
         recipients = _member_ids(db, conv) & access.building_user_ids(db, conv.building_id) - {user.id}
-        muted = set(
-            db.scalars(
-                select(ConversationState.user_id).where(
-                    ConversationState.conversation_id == conv.id,
-                    ConversationState.muted_until > now,
-                )
-            )
-        )
-        if conv.kind == ConversationKind.BUILDING:
-            muted |= {
-                p.user_id
-                for p in db.scalars(
-                    select(NotificationPreference).where(
-                        NotificationPreference.building_id == conv.building_id,
-                        NotificationPreference.user_id.in_(recipients),
-                    )
-                )
-                if p.settings.get("muteChat") is True
-            }
+        muted = _muted(db, conv, recipients)
         # A tagged neighbour hears about it even in a muted chat (that is what tagging is for);
         # they get „спомена те“ instead of the ordinary message notification.
-        tagged = _notify_mentions(db, user, conv, message, set(message.mention_ids))
+        tagged = _notify_mentions(db, user, conv, message, _tagged(db, conv, message))
         notifications.notify(
             db,
             recipients - muted - tagged,
@@ -824,6 +861,49 @@ def _row(db: DbSession, user: User, conv: Conversation) -> ConversationOut:
         muted_until=_utc(muted_until) if muted_until and muted_until != FOREVER else None,
         hidden=hidden,
     )
+
+
+def _muted(db: DbSession, conv: Conversation, user_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    """Who of these muted this conversation, or the whole building chat in their settings."""
+    muted = set(
+        db.scalars(
+            select(ConversationState.user_id).where(
+                ConversationState.conversation_id == conv.id,
+                ConversationState.muted_until > utcnow(),
+            )
+        )
+    )
+    if conv.kind == ConversationKind.BUILDING and user_ids:
+        muted |= {
+            p.user_id
+            for p in db.scalars(
+                select(NotificationPreference).where(
+                    NotificationPreference.building_id == conv.building_id,
+                    NotificationPreference.user_id.in_(user_ids),
+                )
+            )
+            if p.settings.get("muteChat") is True
+        }
+    return muted
+
+
+EVERYONE = "всички"  # „@всички“: the management tags the whole building chat
+
+
+def _mentions_everyone(db: DbSession, conv: Conversation, sender: User, text: str) -> bool:
+    """„@всички“ counts only in the building chat and only from its management."""
+    return (
+        conv.kind == ConversationKind.BUILDING
+        and re.search(r"(?<!\w)@" + EVERYONE + r"(?!\w)", text.casefold()) is not None
+        and manages_building(db, sender, conv.building_id)
+    )
+
+
+def _tagged(db: DbSession, conv: Conversation, message: Message) -> set[uuid.UUID]:
+    """Everyone a message tags: the named people, or the whole chat for „@всички“."""
+    if message.mentions_all:
+        return _member_ids(db, conv) - {message.sender_id}
+    return set(message.mention_ids or [])
 
 
 def _mentions(db: DbSession, conv: Conversation, sender_id: uuid.UUID, text: str) -> list[uuid.UUID]:
@@ -985,6 +1065,7 @@ def _message_out(
 ) -> MessageOut:
     hidden = message.hidden_at is not None
     tagged = [] if hidden else list(message.mention_ids or [])
+    everyone = message.mentions_all and not hidden
     return MessageOut(
         id=message.id,
         conversation_id=message.conversation_id,
@@ -1002,7 +1083,8 @@ def _message_out(
         edited=message.edited_at is not None and not hidden,
         reply_to=_quote_out(quoted, names) if quoted is not None and not hidden else None,
         mentions=[MentionOut(user_id=i, name=names[i]) for i in tagged if i in names],
-        mentions_me=user.id in tagged,
+        mentions_all=everyone,
+        mentions_me=user.id in tagged or (everyone and message.sender_id != user.id),
         reactions=[] if hidden else _reactions_out(reactions or [], user, names),
     )
 

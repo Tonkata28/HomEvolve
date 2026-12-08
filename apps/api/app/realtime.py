@@ -7,6 +7,9 @@ data with an ordinary request, where every permission is checked as usual. So no
 travels over the line, and an app that missed a nudge (sleeping phone, lost connection) simply
 reloads when it reconnects.
 
+The one exception is „<име> пише…“ in the chat: it carries the writer's name, which the people in
+that conversation see anyway, and only to them (app/chat/router.py).
+
 The API runs as a single process, so the open lines can live in memory. With several processes
 this would move to PostgreSQL LISTEN/NOTIFY or Redis, behind the same `publish` function.
 """

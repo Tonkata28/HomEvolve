@@ -9,6 +9,9 @@
 /** A letter or a digit in any alphabet: a name must not run on into a longer word. */
 const WORD = '[\\p{L}\\p{N}_]';
 
+/** „@всички“: the management tags everyone in the building chat (the server checks who may). */
+export const EVERYONE = 'всички';
+
 export interface Mentionable {
   userId: string;
   fullName: string;

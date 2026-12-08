@@ -170,6 +170,8 @@ class Message(Base):
     mention_ids: Mapped[list[uuid.UUID]] = mapped_column(
         ARRAY(UUID(as_uuid=True)), default=list, server_default=sql("'{}'::uuid[]")
     )
+    # „@всички“ by the management of the building chat: everyone in it is tagged.
+    mentions_all: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql("false"))
 
     attachment: Mapped[ChatAttachment | None] = relationship()
 

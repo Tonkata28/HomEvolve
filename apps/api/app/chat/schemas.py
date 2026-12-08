@@ -94,6 +94,7 @@ class MessageOut(CamelModel):
     edited: bool = False  # the author changed the text („редактирано“)
     reply_to: QuoteOut | None = None
     mentions: list[MentionOut] = []
+    mentions_all: bool = False  # „@всички“ from the management of the building chat
     mentions_me: bool = False
     reactions: list[ReactionOut] = []
 

@@ -116,6 +116,7 @@ TEXT = {
         "offerChosen": "Избрана оферта: {}",
         "groupAdded": "{} те добави в група",
         "chatMention": "{} те спомена",
+        "chatReaction": "{} реагира с {} на съобщението ти",
         "fallback": "Ново известие",
     },
     "en": {
@@ -179,6 +180,7 @@ TEXT = {
         "offerChosen": "Offer chosen: {}",
         "groupAdded": "{} added you to a group",
         "chatMention": "{} mentioned you",
+        "chatReaction": "{} reacted {} to your message",
         "fallback": "New notification",
     },
 }
@@ -205,6 +207,9 @@ def message(kind: str, params: dict[str, Any], building_name: str, lang: str) ->
         case "CHAT_MENTION":
             title = n["chatMention"].format(text("author"))
             detail = text("text")
+        case "CHAT_REACTION":
+            title = n["chatReaction"].format(text("author"), text("emoji"))
+            detail = text("text") or n["chatAttachment"]
         case "ISSUE_CREATED":
             title = n["issueCreated"].format(text("title"))
             detail = text("author")
@@ -321,7 +326,7 @@ def target(kind: str, params: dict[str, Any], building_id: str) -> str:
     """Where tapping the message leads; the same places as the bell's list."""
     building = f"/buildings/{building_id}"
     match kind:
-        case "CHAT_MESSAGE" | "CHAT_GROUP_ADDED" | "CHAT_MENTION":
+        case "CHAT_MESSAGE" | "CHAT_GROUP_ADDED" | "CHAT_MENTION" | "CHAT_REACTION":
             return f"{building}/chat/{params.get('conversationId', '')}"
         case "ISSUE_NOTE" | "ISSUE_CONFIRMED":
             return f"{building}/community?tab=signals"

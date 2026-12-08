@@ -406,6 +406,11 @@ export const en3 = {
     reactionToggle: (emoji: string, count: number, mine: boolean) =>
       `${emoji}, ${count} ${count === 1 ? 'reaction' : 'reactions'}${mine ? ', including yours. Tap to remove it' : '. Tap to add yours'}`,
     reactFailed: "The reaction wasn't saved. Try again.",
+    mentionEveryone: 'Everyone in the building chat',
+    whoReacted: 'Who reacted',
+    typingOne: (name: string) => `${name} is typing…`,
+    typingTwo: (a: string, b: string) => `${a} and ${b} are typing…`,
+    typingMany: 'Several people are typing…',
     mute: 'Mute notifications',
     unmute: 'Unmute notifications',
     muteFor: 'Mute for',

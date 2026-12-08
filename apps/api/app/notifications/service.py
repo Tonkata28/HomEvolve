@@ -74,6 +74,7 @@ class Kind(StrEnum):
     OFFER_CHOSEN = "OFFER_CHOSEN"
     CHAT_GROUP_ADDED = "CHAT_GROUP_ADDED"  # someone made a group with me in it
     CHAT_MENTION = "CHAT_MENTION"  # someone tagged me with @ in a group or the building chat
+    CHAT_REACTION = "CHAT_REACTION"  # someone reacted to my chat message
 
 
 # The switch in the settings that turns a kind off; None means it cannot be turned off.
@@ -117,6 +118,7 @@ SETTING: dict[Kind, str | None] = {
     Kind.OFFER_CHOSEN: None,
     Kind.CHAT_GROUP_ADDED: "chat",
     Kind.CHAT_MENTION: "chat",
+    Kind.CHAT_REACTION: "chat",
 }
 
 
@@ -274,7 +276,30 @@ def mark_all_read(db: DbSession, user: User) -> None:
 
 
 # The notifications that carry one chat message: deleted, edited and read together with it.
-CHAT_MESSAGE_KINDS = (Kind.CHAT_MESSAGE.value, Kind.CHAT_MENTION.value)
+CHAT_MESSAGE_KINDS = (Kind.CHAT_MESSAGE.value, Kind.CHAT_MENTION.value, Kind.CHAT_REACTION.value)
+
+
+def reaction_notice(db: DbSession, message_id: uuid.UUID, by_id: uuid.UUID) -> Notification | None:
+    """The author's notification about one person's reaction to one message, if there is one."""
+    return db.scalar(
+        select(Notification).where(
+            Notification.kind == Kind.CHAT_REACTION.value,
+            Notification.params["messageId"].astext == str(message_id),
+            Notification.params["byId"].astext == str(by_id),
+        )
+    )
+
+
+def forget(db: DbSession, notice: Notification) -> None:
+    """Removes one notification (what it told is no longer true). The caller commits."""
+    db.delete(notice)
+    _nudge_after_commit(db, {notice.user_id}, set())
+
+
+def update_params(db: DbSession, notice: Notification, changes: dict) -> None:
+    """Changes what one notification says, without a new push. The caller commits."""
+    notice.params = {**notice.params, **changes}
+    _nudge_after_commit(db, {notice.user_id}, set())
 
 
 def _chat_notices(db: DbSession, message_id: uuid.UUID) -> list[Notification]:

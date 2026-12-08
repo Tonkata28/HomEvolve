@@ -4,6 +4,7 @@ Only added, empty for the messages that already exist.
 
 - messages.mention_ids: the people tagged in the text („@Мария Иванова“). Worked out by the server
   from the text and the conversation's members when the message is sent or edited.
+- messages.mentions_all: „@всички“ from the management of the building chat tags everyone in it.
 - message_reactions: one emoji per person per message, from a short fixed list. Choosing another
   replaces it; choosing the same one again takes it back.
 
@@ -31,6 +32,10 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.text("'{}'::uuid[]"),
         ),
+    )
+    op.add_column(
+        "messages",
+        sa.Column("mentions_all", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
     op.create_table(
         "message_reactions",
@@ -62,4 +67,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("ix_message_reactions_message_id", table_name="message_reactions")
     op.drop_table("message_reactions")
+    op.drop_column("messages", "mentions_all")
     op.drop_column("messages", "mention_ids")

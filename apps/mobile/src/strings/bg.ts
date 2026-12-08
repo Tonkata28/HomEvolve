@@ -603,6 +603,7 @@ export const bg = {
       OFFER_CHOSEN: 'Оферти',
       CHAT_GROUP_ADDED: 'Чат',
       CHAT_MENTION: 'Чат',
+      CHAT_REACTION: 'Чат',
     },
     issueNote: (title: string) => `Ново по сигнала ти: ${title}`,
     issueConfirmed: (name: string) => `${name} потвърди сигнала ти`,
@@ -630,6 +631,7 @@ export const bg = {
     offerChosen: (title: string) => `Избрана оферта: ${title}`,
     groupAdded: (name: string) => `${name} те добави в група`,
     chatMention: (name: string) => `${name} те спомена`,
+    chatReaction: (name: string, emoji: string) => `${name} реагира с ${emoji} на съобщението ти`,
     pollDeadlineTitle: (question: string) => `Анкетата приключва скоро: ${question}`,
     issueCreated: (title: string) => `Нов сигнал: ${title}`,
     feeCharged: 'Нови начислени такси',
@@ -1367,6 +1369,11 @@ export const bg = {
     reactionToggle: (emoji: string, count: number, mine: boolean) =>
       `${emoji}, ${count} ${count === 1 ? 'реакция' : 'реакции'}${mine ? ', включително твоята. Натисни, за да я махнеш' : '. Натисни, за да добавиш своята'}`,
     reactFailed: 'Реакцията не беше записана. Опитай отново.',
+    mentionEveryone: 'Всички в общия чат',
+    whoReacted: 'Кой е реагирал',
+    typingOne: (name: string) => `${name} пише…`,
+    typingTwo: (a: string, b: string) => `${a} и ${b} пишат…`,
+    typingMany: 'Няколко души пишат…',
     // Overflow menu (conversation_overflow_menu.md)
     mute: 'Заглуши известията',
     unmute: 'Включи известията',

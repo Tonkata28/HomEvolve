@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   addNeighbour,
   expectNoHorizontalOverflow,
@@ -17,7 +17,11 @@ const mail = new MailCatcher();
 
 /** Opens a message's menu: a held finger on a phone, a right-click on a computer. */
 async function holdMessage(page: Page, text: string) {
-  const bubble = page.locator('[id^="m-"]').filter({ hasText: text }).last();
+  await hold(page, page.locator('[id^="m-"]').filter({ hasText: text }).last());
+}
+
+/** Holds a finger on something on a phone; right-clicks it on a computer. */
+async function hold(page: Page, bubble: Locator) {
   if (!test.info().project.use.hasTouch) {
     await bubble.click({ button: 'right' });
     return;
@@ -198,14 +202,18 @@ test('neighbours tag each other with @ and react to messages', async ({
   await georgiPage.getByRole('button', { name: /^Общ чат на сградата/ }).click();
   await expect(georgiPage.getByText('Начало на разговора')).toBeVisible();
 
-  // „@“ and the start of a name offers the neighbours; choosing one writes the full name.
+  // „@“ and the start of a name offers the neighbours (and, to the management, everyone); choosing one writes the full name.
   await page.goto(community);
   await page.getByRole('button', { name: /^Общ чат на сградата/ }).click();
   const field = page.getByLabel('Напиши съобщение...');
   await field.click();
   await field.pressSequentially('Здравейте, @');
   const suggestions = page.getByRole('listbox', { name: 'Кого да отбележиш' });
-  await expect(suggestions.getByRole('option')).toHaveText([/Георги Петров$/, /Елена Стоянова$/]);
+  await expect(suggestions.getByRole('option')).toHaveText([
+    /^@всички/,
+    /Георги Петров$/,
+    /Елена Стоянова$/,
+  ]);
   await field.pressSequentially('пет');
   await expect(suggestions.getByRole('option')).toHaveText([/Георги Петров$/]);
   await shot(page, 'chat-mention-suggestions');
@@ -256,8 +264,49 @@ test('neighbours tag each other with @ and react to messages', async ({
   await heart.click();
   await expect(georgiPage.getByRole('button', { name: /^❤️/ })).toHaveCount(0);
 
-  // The bell tells Георги he was mentioned.
+  // Holding a reaction lists who reacted with what.
+  await hold(page, page.getByRole('button', { name: /^👍, 1 реакция, включително твоята/ }));
+  const who = page.getByRole('menu', { name: 'Кой е реагирал' });
+  await expect(who.getByRole('listitem')).toHaveText([/Мария Касиерова.*👍/]);
+  await shot(page, 'chat-who-reacted');
+  await page.keyboard.press('Escape');
+  await expect(who).toHaveCount(0);
+
+  // Two quick taps on a phone: 👍 (on a computer, from the menu again).
+  const bubble = georgiPage.locator('[id^="m-"]').filter({ hasText: 'ела довечера' });
+  if (test.info().project.use.hasTouch) {
+    await bubble.tap();
+    await bubble.tap();
+  } else {
+    await holdMessage(georgiPage, 'ела довечера');
+    await menu.getByRole('button', { name: 'Реагирай с 👍' }).click();
+  }
+  await expect(
+    georgiPage.getByRole('button', { name: /^👍, 2 реакции, включително твоята/ }),
+  ).toBeVisible();
+
+  // While Георги writes, the manager sees it under the chat's name.
+  await georgiPage.getByLabel('Напиши съобщение...').pressSequentially('Идвам');
+  await expect(page.getByText('Георги Петров пише…')).toBeVisible({ timeout: 10_000 });
+  await shot(page, 'chat-typing');
+  await expect(page.getByText('Георги Петров пише…')).toHaveCount(0, { timeout: 10_000 });
+
+  // The management may tag everyone in the building chat.
+  await field.pressSequentially('@вс');
+  await expect(suggestions.getByRole('option')).toHaveText([/@всички/]);
+  await suggestions.getByRole('option').first().getByRole('button').click();
+  await field.pressSequentially('утре спира водата');
+  await page.getByRole('button', { name: 'Изпрати' }).click();
+  await expect(
+    georgiPage.locator('[id^="m-"]').filter({ hasText: 'утре спира водата' }),
+  ).toHaveAttribute('data-mentions-me', 'true', { timeout: 10_000 });
+
+  // The bells: Георги was mentioned; the manager hears about the reaction.
   await georgiPage.goto('/notifications');
-  await expect(georgiPage.getByText('Мария Касиерова те спомена')).toBeVisible();
+  await expect(georgiPage.getByText('Мария Касиерова те спомена').first()).toBeVisible();
   await other.close();
+  await page.goto('/notifications');
+  await expect(
+    page.getByText('Георги Петров реагира с 👍 на съобщението ти', { exact: true }),
+  ).toBeVisible();
 });

@@ -36,7 +36,9 @@ export interface Message {
   // The three below may be missing from a server older than the app (or a test's stand-in).
   /** Neighbours tagged in the text („@Мария Иванова“); the bubble marks them. */
   mentions?: Mention[];
-  /** I am one of them. */
+  /** „@всички“ from the management of the building chat. */
+  mentionsAll?: boolean;
+  /** I am one of them (or everyone was tagged). */
   mentionsMe?: boolean;
   /** One entry per emoji, in the order each was first chosen. */
   reactions?: Reaction[];
