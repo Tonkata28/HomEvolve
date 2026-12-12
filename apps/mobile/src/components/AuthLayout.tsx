@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import logo from '../assets/brand/logo.png';
+import { BrandLogo } from './BrandLogo';
 import { t } from '../strings';
 import { PhotoBand } from './PhotoBand';
 
@@ -25,7 +25,7 @@ export function AuthLayout({ title, description, children, footer, compact = fal
 
       <main className="relative flex flex-1 flex-col px-(--screen-gutter-auth) pt-[max(72px,calc(env(safe-area-inset-top)+40px))] pb-[max(44px,calc(env(safe-area-inset-bottom)+24px))]">
         <div className="flex items-center gap-3">
-          <img src={logo} alt="" width={56} height={56} className="size-14" />
+          <BrandLogo size={56} className="size-14" />
           <span className="type-brand text-action">{t.brand}</span>
         </div>
 

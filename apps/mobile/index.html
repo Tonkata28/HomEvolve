@@ -12,6 +12,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="HomEvolve" />
     <title>HomEvolve</title>
+    <!-- The dark theme (Profile → Preferences) goes on before the first paint, so no white flash. -->
+    <script>
+      try {
+        if (localStorage.getItem('homevolve.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#0f1a24';
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

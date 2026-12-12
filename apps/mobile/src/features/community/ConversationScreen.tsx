@@ -191,12 +191,13 @@ export function MeetingConversation({
  * The chat is exactly one screen tall: the header and the composer stay where they are and only
  * the messages scroll (like Viber and WhatsApp). The background is the design's light picture with
  * buildings at the bottom (Figma 600:16810, already blended at its 75 % on white).
+ * In the dark theme --chat-backdrop-tint darkens it (styles/tokens.css).
  */
 function Frame({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
   return (
     <div
       className={`${embedded ? 'h-full w-full' : 'app-column h-dvh'} relative flex min-h-0 flex-col overflow-hidden bg-bg bg-cover bg-bottom`}
-      style={{ backgroundImage: `url(${backdrop})` }}
+      style={{ backgroundImage: `var(--chat-backdrop-tint), url(${backdrop})` }}
     >
       {children}
     </div>
@@ -1824,7 +1825,7 @@ function InfoPanel({
               onClose();
             touch.current = null;
           }}
-          style={{ backgroundImage: `url(${backdrop})` }}
+          style={{ backgroundImage: `var(--chat-backdrop-tint), url(${backdrop})` }}
           className="pointer-events-auto absolute inset-y-0 right-0 flex w-[85%] max-w-[420px] flex-col overflow-y-auto rounded-l-[24px] bg-bg bg-cover bg-local bg-bottom px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-speed-dial motion-safe:animate-[slide-in_180ms_ease-out]"
         >
           {/* Figma 600:16756: the title on the left and X on the right. */}
@@ -1847,7 +1848,7 @@ function InfoPanel({
                   type="button"
                   onClick={() => groupFile.current?.click()}
                   aria-label={conversation.photoId ? t.chat.changePhoto : t.chat.addPhoto}
-                  className="relative rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]"
+                  className="relative rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-surface)_50%,transparent)]"
                 >
                   <Avatar
                     name={conversation.title}
@@ -1898,7 +1899,7 @@ function InfoPanel({
                 )}
               </>
             ) : (
-              <span className="rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_rgb(255_255_255/0.5)]">
+              <span className="rounded-full bg-surface p-1.5 shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-surface)_50%,transparent)]">
                 <Avatar
                   name={conversation.title}
                   photoId={conversation.photoId}

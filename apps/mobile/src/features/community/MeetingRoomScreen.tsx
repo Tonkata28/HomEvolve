@@ -36,7 +36,7 @@ import {
   Video,
   VideoOff,
 } from 'lucide-react';
-import logo from '../../assets/brand/logo.png';
+import { BrandLogo } from '../../components/BrandLogo';
 import { Link, useParams } from 'react-router';
 import '@livekit/components-styles';
 import './meeting-room.css';
@@ -148,7 +148,7 @@ export default function MeetingRoomScreen() {
           <span>{t.common.back}</span>
         </Link>
         <div className="meeting-brand">
-          <img src={logo} alt="" width={40} height={40} />
+          <BrandLogo size={40} />
           <div>
             <span className="meeting-brand-name">HomEvolve</span>
             <h1 className="type-title-2 text-action">{t.videoMeeting.title}</h1>

@@ -1803,6 +1803,7 @@ export const bg = {
     phone: 'Телефон',
     addPhone: 'Добави номер',
     language: 'Език',
+    darkTheme: 'Тъмна тема',
     bulgarian: 'Български',
     english: 'English',
     notifications: 'Известия',

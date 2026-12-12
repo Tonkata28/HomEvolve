@@ -15,6 +15,7 @@ import { setSignOutNotice } from '../../lib/return-to';
 import { PhotoPicker } from '../../components/PhotoPicker';
 import { imageSrc, setProfilePhoto } from '../../lib/photos';
 import { usePushDevice } from '../notifications/push-ui';
+import { currentTheme, setTheme } from '../../lib/theme';
 import './profile.css';
 
 type Building = { id: string; name: string; roles: { kind: string; unit: string | null }[] };
@@ -134,6 +135,7 @@ export function ProfileScreen() {
   const back = useProfileBack('/home');
   const [language, setLanguage] = useState(false);
   const [changingLang, setChangingLang] = useState(false);
+  const [dark, setDark] = useState(() => currentTheme() === 'dark');
 
   /** Saves the language on the server too (for emails), then rebuilds the app in it. */
   async function chooseLanguage(code: Lang) {
@@ -223,6 +225,14 @@ export function ProfileScreen() {
             label={t.profile.language}
             value={lang === 'en' ? t.profile.english : t.profile.bulgarian}
             onClick={() => setLanguage(true)}
+          />
+          <Switch
+            label={t.profile.darkTheme}
+            checked={dark}
+            onClick={() => {
+              setTheme(dark ? 'light' : 'dark');
+              setDark(!dark);
+            }}
           />
           <Row
             label={t.profile.notifications}

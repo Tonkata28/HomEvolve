@@ -98,3 +98,41 @@ test('an account is deleted from the profile with the password', async ({ page, 
   const login = await request.post(`${apiUrl}/api/auth/login`, { data: { email, password } });
   expect(login.status()).toBe(401);
 });
+
+test('the dark theme is off by default, switches in the profile and stays after a reload', async ({
+  page,
+  request,
+}) => {
+  const email = `theme-${test.info().project.name}-${Date.now()}@example.com`;
+  const register = await request.post(`${apiUrl}/api/auth/register`, {
+    data: { fullName: 'Тъмна Тема', email, password, acceptedTerms: true },
+  });
+  expect(register.status()).toBe(201);
+  const verification = await mail.waitFor(email, 'Потвърди');
+  const token = new URL(verification.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token');
+  const session = await request.post(`${apiUrl}/api/auth/verify-email`, { data: { token } });
+  expect(session.ok()).toBeTruthy();
+  const body = await session.json();
+  await page.addInitScript((refreshToken: string) => {
+    if (!localStorage.getItem('homevolve.refreshToken'))
+      localStorage.setItem('homevolve.refreshToken', refreshToken);
+  }, body.refreshToken);
+  await page.goto('/profile');
+  const html = page.locator('html');
+  const toggle = page.getByRole('switch', { name: 'Тъмна тема' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(html).not.toHaveAttribute('data-theme', 'dark');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 26, 36)');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('switch', { name: 'Тъмна тема' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.getByRole('switch', { name: 'Тъмна тема' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(240, 245, 250)');
+});

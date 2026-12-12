@@ -305,6 +305,7 @@ export const en4 = {
     phone: 'Phone',
     addPhone: 'Add a number',
     language: 'Language',
+    darkTheme: 'Dark theme',
     bulgarian: 'Български',
     english: 'English',
     notifications: 'Notifications',

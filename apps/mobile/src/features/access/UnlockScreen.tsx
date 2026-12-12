@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Building2, Info, Lock, LockOpen, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import logo from '../../assets/brand/logo.png';
+import { BrandLogo } from '../../components/BrandLogo';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { errorMessage } from '../../lib/error-message';
@@ -102,7 +102,7 @@ export function UnlockScreen() {
           >
             <ArrowLeft size={22} strokeWidth={2} aria-hidden="true" />
           </Link>
-          <img src={logo} alt="" width={36} height={36} className="size-9" />
+          <BrandLogo size={36} className="size-9" />
           <div className="min-w-0 flex-1">
             <h1 className="type-title-2 text-action">{t.access.title}</h1>
             <p className="type-caption text-text-muted">{t.brand}</p>

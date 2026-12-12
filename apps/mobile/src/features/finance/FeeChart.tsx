@@ -118,7 +118,7 @@ export function FeeChart({ history: all, unitLabel }: { history: Month[]; unitLa
               x2={W - RIGHT}
               y1={scale.y(value)}
               y2={scale.y(value)}
-              stroke="#DDE8EF"
+              stroke="var(--color-border-strong)"
               strokeDasharray="3 4"
             />
             <text x={0} y={scale.y(value) + 3} fontSize="10" fill="var(--color-text-muted)">
@@ -145,12 +145,26 @@ export function FeeChart({ history: all, unitLabel }: { history: Month[]; unitLa
           strokeDasharray="3 3"
         />
         <circle cx={ax} cy={ay} r="7" fill="var(--color-action)" fillOpacity="0.12" />
-        <circle cx={ax} cy={ay} r="4.5" fill="var(--color-action)" stroke="#fff" strokeWidth="2" />
+        <circle
+          cx={ax}
+          cy={ay}
+          r="4.5"
+          fill="var(--color-action)"
+          stroke="var(--color-surface)"
+          strokeWidth="2"
+        />
         <g
           transform={`translate(${Math.min(Math.max(ax - 26, 0), W - 53)}, ${Math.max(ay - 26, -2)})`}
         >
           <rect width="53" height="21" rx="8" fill="var(--color-action)" />
-          <text x="26.5" y="14.5" textAnchor="middle" fontSize="12" fontWeight="600" fill="#fff">
+          <text
+            x="26.5"
+            y="14.5"
+            textAnchor="middle"
+            fontSize="12"
+            fontWeight="600"
+            fill="var(--color-action-text)"
+          >
             {bubble}
           </text>
         </g>

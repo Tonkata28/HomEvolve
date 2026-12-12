@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, Contact } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import logo from '../assets/brand/logo.png';
+import { BrandLogo } from './BrandLogo';
 import { fetchOverview, overviewKey } from '../features/buildings/buildings-api';
 import { t } from '../strings';
 import { NotificationsButton } from '../features/notifications/NotificationsScreen';
@@ -28,7 +28,7 @@ export function BuildingHeader({
     <>
       <header className="flex items-center justify-between">
         <Link to="/home" aria-label={t.home.allBuildings}>
-          <img src={logo} alt="" width={40} height={40} className="size-10" />
+          <BrandLogo size={40} className="size-10" />
         </Link>
         <div className="flex items-center gap-2.5">
           {building && (

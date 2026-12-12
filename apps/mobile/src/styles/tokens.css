@@ -138,3 +138,56 @@
 @utility type-link {
   font: 600 14px/18px var(--font-sans);
 }
+
+/*
+ * Dark theme: the same semantic names with night values (dark navy, not pure black,
+ * so the app stays recognisably HomEvolve). Switched on by <html data-theme="dark">,
+ * which src/lib/theme.ts sets from the choice in Profile → Preferences. Light is the default.
+ */
+:root {
+  color-scheme: light;
+  /* The chat picture is drawn for a light page; in the dark theme a tint goes over it. */
+  --chat-backdrop-tint: linear-gradient(transparent, transparent);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-action: #4a9fe0;
+  --color-action-text: #0b1620;
+  --color-action-soft: #1d3a52;
+
+  --color-bg: #0f1a24;
+  --color-surface: #182733;
+  --color-border: #25394a;
+  --color-border-strong: #2f4558;
+  --color-toggle-off: #3a4f61;
+
+  --color-text: #e6eef5;
+  --color-text-muted: #8fa3b3;
+
+  --color-danger: #ef6b6b;
+  --color-danger-bg: #3a2228;
+  --color-warning: #f0b54a;
+  --color-warning-bg: #3a2f1a;
+  --color-success: #4cc38a;
+  --color-success-bg: #1b3a2e;
+
+  --color-fee-cleaning: #4a9fe0;
+  --color-fee-electricity: #86c8f2;
+  --color-fee-elevator: #4fb8a6;
+  --color-fee-management: #e0b062;
+  --color-fee-maintenance: #8fa3b3;
+  --color-fee-repair: #a5a1e0;
+  --color-fee-extra: #e08585;
+
+  --color-scrim: rgb(3 8 12 / 0.62);
+
+  --shadow-fab: 0 6px 14px rgb(0 0 0 / 0.4);
+  --shadow-speed-dial: 0 6px 17px rgb(0 0 0 / 0.45);
+  --shadow-bottom-bar: 0 -6px 20px rgb(0 0 0 / 0.3);
+
+  --photo-band-opacity: 0.14;
+  --photo-band-opacity-auth: 0.22;
+  --chat-backdrop-tint: linear-gradient(rgb(15 26 36 / 0.93), rgb(15 26 36 / 0.86));
+}
