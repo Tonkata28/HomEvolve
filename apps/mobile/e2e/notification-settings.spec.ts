@@ -19,6 +19,7 @@ test('all push categories save independently and building preferences stay separ
     announcements: true,
     requests: true,
     buildings: true,
+    email: true,
   };
   const defaults = {
     chat: true,
@@ -111,6 +112,14 @@ test('all push categories save independently and building preferences stay separ
     await expect.poll(() => push[key]).toBe(true);
   }
   expect(pushSaves).toBe(16);
+  // Important notifications by e-mail: one switch for the account, saved with the push settings.
+  const email = page.getByRole('switch', { name: 'Важни известия по имейл', exact: true });
+  await email.click();
+  await expect.poll(() => push.email).toBe(false);
+  await expect(email).toBeEnabled();
+  await email.click();
+  await expect.poll(() => push.email).toBe(true);
+  expect(pushSaves).toBe(18);
   const chat = page.getByRole('switch', { name: 'Чат и споменавания', exact: true });
   await chat.click();
   await page.getByRole('button', { name: 'Запази', exact: true }).click();

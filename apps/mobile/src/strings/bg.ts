@@ -652,6 +652,8 @@ export const bg = {
     feeReminder: 'Напомняне за неплатени такси',
     feeReminderDetail: (unit: string, amount: string, manager: string) =>
       `${unit} · ${amount} · от ${manager}`,
+    feeReminderAuto: (unit: string, amount: string) =>
+      `${unit} · ${amount} · автоматично напомняне`,
     houseBookDueDetail: (unit: string, entrance: string, due: string) =>
       `Ап. ${unit} · Вход ${entrance}: данните за домовата книга се подават до ${due} (ЗУЕС чл. 7, ал. 3)`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>
@@ -1913,6 +1915,10 @@ export const bg = {
         'Известията са забранени за HomEvolve. Разреши ги от настройките на браузъра или телефона.',
       pushKinds: 'Кои известия да идват като push',
       pushKindsHint: 'Важи за целия акаунт и за всички устройства.',
+      emailTitle: 'Имейл',
+      email: 'Важни известия по имейл',
+      emailHint:
+        'Покани и протоколи от събрания, обявления, заявки и неща, които чакат твое решение. Напомнянията за неплатени такси идват винаги.',
       push: {
         chat: 'Съобщения в чата',
         polls: 'Анкети и срокове',

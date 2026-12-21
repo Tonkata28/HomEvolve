@@ -1,6 +1,6 @@
 """Notifications that come from the clock, not from someone's action; they run even when nobody has
-the app open: a poll's final 24 hours, a poll whose deadline passed (its results), and a meeting
-that starts within the hour."""
+the app open: a poll's final 24 hours, a poll whose deadline passed (its results), a meeting
+that starts within the hour, and automatic reminders about unpaid fees (finance/reminders.py)."""
 
 import asyncio
 import logging
@@ -142,6 +142,10 @@ def run_once() -> None:
         poll_results(db)
     with get_session_factory()() as db:
         meetings_soon(db)
+    from app.finance import reminders as fees  # finance imports notifications; import late
+
+    with get_session_factory()() as db:
+        fees.automatic(db)
 
 
 async def run_reminders() -> None:

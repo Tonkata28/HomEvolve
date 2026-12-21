@@ -876,8 +876,9 @@ export function NotificationSettingsScreen() {
     </Layout>
   );
 }
-type PushPrefs = Record<keyof typeof t.profile.prefs.push, boolean>;
-const pushKeys = Object.keys(t.profile.prefs.push) as (keyof PushPrefs)[];
+// `email` is kept with the push switches on the server: important notifications by e-mail too.
+type PushPrefs = Record<keyof typeof t.profile.prefs.push | 'email', boolean>;
+const pushKeys = Object.keys(t.profile.prefs.push) as (keyof typeof t.profile.prefs.push)[];
 
 /**
  * Push: whether THIS device gets them (browser or phone permission), and which kinds come as push
@@ -897,7 +898,7 @@ function PushSettings() {
   const [error, setError] = useState('');
   async function toggle(name: keyof PushPrefs) {
     if (!q.data || saving) return;
-    const next = { ...q.data, [name]: !q.data[name] };
+    const next = { ...q.data, [name]: q.data[name] === false };
     setSaving(name);
     setError('');
     queryClient.setQueryData(key, next);
@@ -952,6 +953,20 @@ function PushSettings() {
         </div>
       )}
       <p className="profile-hint mt-2">{t.profile.prefs.pushKindsHint}</p>
+      {q.data && (
+        <>
+          <h2 className="profile-email-title">{t.profile.prefs.emailTitle}</h2>
+          <div className="profile-card profile-email-card">
+            <Switch
+              label={t.profile.prefs.email}
+              hint={t.profile.prefs.emailHint}
+              checked={q.data.email !== false}
+              disabled={saving !== null}
+              onClick={() => void toggle('email')}
+            />
+          </div>
+        </>
+      )}
       <ErrorMessage text={error} />
     </section>
   );

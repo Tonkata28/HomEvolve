@@ -179,6 +179,7 @@ export const en2 = {
     feeReminder: 'Reminder about unpaid fees',
     feeReminderDetail: (unit: string, amount: string, manager: string) =>
       `${unit} · ${amount} · from ${manager}`,
+    feeReminderAuto: (unit: string, amount: string) => `${unit} · ${amount} · automatic reminder`,
     houseBookDueDetail: (unit: string, entrance: string, due: string) =>
       `Apt ${unit} · Entrance ${entrance}: the house book data is due by ${due} (Condominium Act, art. 7(3))`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>

@@ -279,3 +279,9 @@
 .profile-push-kinds {
   margin: 16px 4px 8px;
 }
+.profile-group h2.profile-email-title {
+  margin-top: 24px;
+}
+.profile-email-card .profile-switch-row {
+  padding: 12px 0;
+}

@@ -364,11 +364,9 @@ function describe(item: AppNotification): { title: string; detail: string | null
     case 'FEE_REMINDER':
       return {
         title: n.feeReminder,
-        detail: n.feeReminderDetail(
-          text('unitLabel'),
-          euro(Number(p.dueCents)),
-          text('managerName'),
-        ),
+        detail: p.automatic
+          ? n.feeReminderAuto(text('unitLabel'), euro(Number(p.dueCents)))
+          : n.feeReminderDetail(text('unitLabel'), euro(Number(p.dueCents)), text('managerName')),
       };
     default:
       return { title: t.notifications.title, detail: null };

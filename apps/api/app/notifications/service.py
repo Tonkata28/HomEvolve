@@ -4,7 +4,8 @@ Modules call `notify` in the same transaction as the event itself, so a notifica
 exactly when the event does. Each person's settings for the building decide what they get
 (Профил → Известия); important ones, such as announcements and join requests, always arrive.
 After the transaction commits, the open apps get a nudge over the real-time line, and each new
-notification also goes out as a push message to the person's phones and browsers (app/push).
+notification also goes out as a push message to the person's phones and browsers (app/push); the
+important ones also by e-mail (notifications/email.py).
 """
 
 import uuid
@@ -27,6 +28,7 @@ from app.buildings.models import (
 )
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
+from app.notifications import email
 from app.notifications.models import Notification
 from app.notifications.schemas import NotificationOut, NotificationsOut
 from app.profile.models import NotificationPreference
@@ -367,6 +369,7 @@ def _nudge_after_commit(db: DbSession, user_ids: set[uuid.UUID], notification_id
             if users:
                 hub.publish(users, {"type": "notifications"})
             push.schedule(created)
+            email.schedule(created)
 
         event.listen(db, "after_commit", send, once=True)
     waiting.update(user_ids)

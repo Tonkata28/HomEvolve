@@ -90,6 +90,7 @@ TEXT = {
         ),
         "feeReminder": "Напомняне за неплатени такси",
         "feeReminderDetail": "{} · {} · от {}",
+        "feeReminderAuto": "{} · {} · автоматично напомняне",
         "issueNote": "Ново по сигнала ти: {}",
         "issueConfirmed": "{} потвърди сигнала ти",
         "withdrawalRequested": "Заявка за оттегляне на сигнал",
@@ -154,6 +155,7 @@ TEXT = {
         ),
         "feeReminder": "Reminder about unpaid fees",
         "feeReminderDetail": "{} · {} · from {}",
+        "feeReminderAuto": "{} · {} · automatic reminder",
         "issueNote": "Update on your report: {}",
         "issueConfirmed": "{} confirmed your report",
         "withdrawalRequested": "Request to withdraw a report",
@@ -266,9 +268,11 @@ def message(kind: str, params: dict[str, Any], building_name: str, lang: str) ->
             detail = n["houseBookDueDetail"].format(text("unit"), text("entrance"), _date(text("due"), lang))
         case "FEE_REMINDER":
             title = n["feeReminder"]
-            detail = n["feeReminderDetail"].format(
-                text("unitLabel"), _euro(_int(params.get("dueCents")), lang), text("managerName")
-            )
+            due = _euro(_int(params.get("dueCents")), lang)
+            if params.get("automatic"):
+                detail = n["feeReminderAuto"].format(text("unitLabel"), due)
+            else:
+                detail = n["feeReminderDetail"].format(text("unitLabel"), due, text("managerName"))
         case "ISSUE_NOTE":
             title = n["issueNote"].format(text("title"))
             detail = text("note")
