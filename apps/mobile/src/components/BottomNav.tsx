@@ -9,6 +9,7 @@ import {
   MessageSquareText,
   MoreHorizontal,
   SlidersHorizontal,
+  Store,
   UserRound,
   X,
 } from 'lucide-react';
@@ -29,7 +30,7 @@ interface MoreItem {
  * Bottom navigation of a building (Figma 714:3210) with "Още" as a speed dial: four pills above
  * the button, no dimmed background; the icon turns into X. The same four on every screen of the
  * building, top to bottom as in the design: Помощ (Управление for a manager, 723:7361), Профил,
- * Контакти, Документи; the most used one sits nearest the thumb.
+ * Контакти, Документи, Услуги; the most used one sits nearest the thumb.
  */
 export function BottomNav({
   buildingId,
@@ -53,6 +54,7 @@ export function BottomNav({
     { label: t.home.profile, icon: UserRound, to: '/profile' },
     { label: t.home.contactsMenu, icon: Contact, to: `${building}/community/contacts` },
     { label: t.documents.menu, icon: FileText, to: `${building}/documents` },
+    { label: t.services.menu, icon: Store, to: `${building}/services` },
   ];
   // A dot on „Общност“ when a conversation has something unread (the list is shared with the chat tab).
   const chats = useQuery({

@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     vapid_private_key: SecretStr = SecretStr("")
     vapid_subject: str = "mailto:homevolve.team@gmail.com"
     firebase_service_account: SecretStr = SecretStr("")
+    # „Услуги“ (app/providers): Google Places API (New) key. Empty: development and tests show
+    # sample firms marked as such; production shows only neighbours' recommendations.
+    google_places_api_key: SecretStr = SecretStr("")
+    # Most Google searches and most opened firms a day, each (Europe/Sofia day). Keeps the month
+    # inside Google's free 1 000 of each; past it „Услуги“ says to try again tomorrow.
+    google_places_daily_limit: int = 30
 
     @field_validator("device_master_key")
     @classmethod

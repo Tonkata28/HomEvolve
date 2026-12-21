@@ -166,14 +166,20 @@ test('the management home shows what was collected and the signals to process', 
   await shot(page, 'home-management-dashboard');
 });
 
-test('"Още" has the four items of the design, in its order', async ({ page }) => {
-  // Top to bottom (Figma 723:7181 resident, 723:7361 manager); Документи sits nearest the thumb.
+test('"Още" has the items of the design, in its order, and Услуги', async ({ page }) => {
+  // Top to bottom (Figma 723:7181 resident, 723:7361 manager); Услуги was added below Документи.
   const menu = page.locator('ul').filter({ has: page.getByRole('button', { name: 'Документи' }) });
 
   await signIn(page, 'sobstvenik@example.com', DEMO_PASSWORD);
   await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  await expect(menu.getByRole('button')).toHaveText(['Помощ', 'Профил', 'Контакти', 'Документи']);
+  await expect(menu.getByRole('button')).toHaveText([
+    'Помощ',
+    'Профил',
+    'Контакти',
+    'Документи',
+    'Услуги',
+  ]);
   await shot(page, 'more-resident');
   await menu.getByRole('button', { name: 'Контакти' }).click();
   await expect(page).toHaveURL(/\/community\/contacts$/);
@@ -189,6 +195,7 @@ test('"Още" has the four items of the design, in its order', async ({ page })
     'Профил',
     'Контакти',
     'Документи',
+    'Услуги',
   ]);
   await shot(page, 'more-manager');
   await menu.getByRole('button', { name: 'Профил' }).click();

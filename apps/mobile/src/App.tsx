@@ -6,6 +6,11 @@ import { NotificationsScreen } from './features/notifications/NotificationsScree
 import { OpenNotificationScreen, PushBridge } from './features/notifications/push-ui';
 import { DocumentsScreen, OffersScreen, ShelfScreen } from './features/documents/DocumentsScreens';
 import {
+  PlaceScreen,
+  ServiceCategoryScreen,
+  ServicesScreen,
+} from './features/services/ServicesScreens';
+import {
   AboutScreen,
   BuildingScreen,
   UnitPeopleScreen,
@@ -382,6 +387,30 @@ export function App() {
           element={
             <SignedInOnly>
               <ShelfScreen />
+            </SignedInOnly>
+          }
+        />
+        <Route
+          path="/buildings/:buildingId/services"
+          element={
+            <SignedInOnly>
+              <ServicesScreen />
+            </SignedInOnly>
+          }
+        />
+        <Route
+          path="/buildings/:buildingId/services/:category/place/:placeId"
+          element={
+            <SignedInOnly>
+              <PlaceScreen />
+            </SignedInOnly>
+          }
+        />
+        <Route
+          path="/buildings/:buildingId/services/:category"
+          element={
+            <SignedInOnly>
+              <ServiceCategoryScreen />
             </SignedInOnly>
           }
         />

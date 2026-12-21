@@ -39,6 +39,7 @@ from app.meetings.router import router as meetings_router
 from app.notifications.reminders import run_reminders
 from app.notifications.router import router as notifications_router
 from app.profile.router import router as profile_router
+from app.providers.router import router as providers_router
 from app.push.router import router as push_router
 from app.rate_limit import DEFAULT_LIMIT, check
 from app.web import WEB_CSP, install_web_app
@@ -146,6 +147,7 @@ def create_app() -> FastAPI:
     app.include_router(access_router, prefix="/api")
     app.include_router(device_router, prefix="/api")
     app.include_router(library_router, prefix="/api")
+    app.include_router(providers_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
     app.include_router(push_router, prefix="/api")
     app.include_router(images_router, prefix="/api")

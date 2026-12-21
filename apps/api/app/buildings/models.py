@@ -84,6 +84,8 @@ class Building(Base):
     name: Mapped[str] = mapped_column(String)
     address: Mapped[str] = mapped_column(String)  # street and number, e.g. "ул. Липа 12"
     city: Mapped[str] = mapped_column(String)
+    # One of the 28 regions (app/providers/regions.py); None until known. Picks the „Услуги“ shown.
+    region: Mapped[str | None] = mapped_column(String)
     postal_code: Mapped[str | None] = mapped_column(String)
     photo_url: Mapped[str | None] = mapped_column(String)  # "/images/<id>" (app/images)
     photo_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

@@ -213,6 +213,8 @@ class CreateBuildingIn(CamelModel):
         str, _require_text("Въведи улица и номер"), _text(2, 160, "Въведи улица и номер", "Твърде дълго")
     ]
     postal_code: Annotated[str | None, AfterValidator(_check_postal_code)] = None
+    # One of the 28 regions (app/providers/regions.py). Left out: worked out from the town.
+    region: str | None = None
     management_mode: ManagementMode
     entrances: Annotated[list[EntranceIn], Field(min_length=1, max_length=20)]
     # Entrances the creator manages. Ignored when the whole building is managed together.
