@@ -18,7 +18,10 @@ from app.notifications.models import Notification
 from app.notifications.service import Kind, condominium_user_ids, notify
 
 logger = logging.getLogger("homevolve.reminders")
-INTERVAL_SECONDS = 60
+# The free Neon plan pauses the database after 5 idle minutes and allows 100 compute hours a month.
+# Checking every minute kept it awake day and night and used them up. Keep this well above
+# 5 minutes, and at most half of MEETING_LEAD, so every meeting is still caught in time.
+INTERVAL_SECONDS = 30 * 60
 # Results of a poll that ended up to this long ago are still news (the server may have been asleep).
 RECENT = timedelta(hours=6)
 MEETING_LEAD = timedelta(hours=1)
@@ -100,7 +103,7 @@ def poll_results(db: DbSession, now: datetime | None = None) -> None:
 
 
 def meetings_soon(db: DbSession, now: datetime | None = None) -> None:
-    """About an hour before a meeting starts, unless it was scheduled only minutes ago."""
+    """30 to 60 minutes before a meeting starts, unless it was scheduled only minutes ago."""
     now = now or utcnow()
     if not db.scalar(text("SELECT pg_try_advisory_xact_lock(80451292)")):
         db.rollback()
