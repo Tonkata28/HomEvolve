@@ -108,14 +108,20 @@ async def controller(line: WebSocket) -> None:
         try:
             while True:
                 body = await read(line, HEARTBEAT_TIMEOUT)
-                if await run_in_threadpool(device_security.active_version, device_id) != version:
+                kind = body.get("type")
+                # A pulse comes every second and must not touch the database: that would keep it awake
+                # all day (Neon quota). A revoked device still cannot open anything, because
+                # is_online reads the key version again before every command.
+                if entry.revoked or (
+                    kind == "feedback"
+                    and await run_in_threadpool(device_security.active_version, device_id) != version
+                ):
                     # Stop the only other socket writer before emitting the final error.
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
                     await fail(line, "Device authentication revoked", 4401)
                     break
-                kind = body.get("type")
                 if kind == "pulse":
                     registry.touch(entry)  # no reply: the protocol only requires a client pulse
                 elif kind == "feedback":
