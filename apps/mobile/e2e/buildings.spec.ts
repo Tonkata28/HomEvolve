@@ -128,7 +128,7 @@ test('a manager sees both buildings with roles; a tenant sees home and the waiti
   await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();
 
   await signIn(page, 'naematel@example.com', DEMO_PASSWORD);
-  await expect(page.getByText('Блок „Изгрев“')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Блок „Изгрев“/ })).toBeVisible();
   await expect(page.getByText('Очаква одобрение')).toBeVisible();
   await shot(page, 'my-buildings-tenant');
 });
