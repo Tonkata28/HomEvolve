@@ -410,6 +410,8 @@ def test_google_firms_from_other_towns_are_left_out():
     assert google._near({"locality": "Аксаково"}, "Варна")  # same region
     assert not google._near({"locality": "София"}, "Варна")  # "ул. „Варна“, София"
     assert google._near({}, "Варна") and google._near(None, "Варна")  # nothing to go by
+    assert google._near({"locality": "Първенец"}, "Пловдив")  # a village not in our list stays
+    assert google._near({"locality": "Пловдив"}, "Село Непознато")  # the building's region is unknown
     assert "postalAddress" in google.FIELDS and "postalAddress" in google.DETAIL_FIELDS
 
 

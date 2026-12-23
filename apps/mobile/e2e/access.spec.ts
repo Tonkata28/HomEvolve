@@ -50,7 +50,11 @@ test('an owner opens "Моят вход" and an offline controller is reported a
   await shot(page, 'home-lock');
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
   await expect(lock).toBeHidden();
-  await page.getByRole('button', { name: 'Затвори менюто' }).first().click();
+  // Tap the dimmed top of the screen: on a small phone the menu covers the middle.
+  await page
+    .getByRole('button', { name: 'Затвори менюто' })
+    .first()
+    .click({ position: { x: 8, y: 8 } });
 
   await lock.click();
   await expect(page.getByRole('heading', { name: 'Моят вход' })).toBeVisible();

@@ -83,10 +83,19 @@ test('a newcomer finds the building by code and asks to join', async ({ page, re
   // Owner of two apartments. Sending without choosing is stopped on the spot.
   await page.getByText('Собственик', { exact: true }).click();
   await page.getByRole('button', { name: 'Изпрати заявка' }).click();
-  await expect(page.getByRole('combobox', { name: 'Избери обект' }).first()).toHaveAttribute('aria-invalid', 'true');
-  await page.getByRole('combobox', { name: 'Избери обект' }).first().selectOption({ label: 'Ап. 2 — етаж 1' });
+  await expect(page.getByRole('combobox', { name: 'Избери обект' }).first()).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
+  await page
+    .getByRole('combobox', { name: 'Избери обект' })
+    .first()
+    .selectOption({ label: 'Ап. 2 — етаж 1' });
   await page.getByRole('button', { name: 'Заяви допълнителен обект' }).click();
-  await page.getByRole('combobox', { name: 'Избери обект' }).nth(1).selectOption({ label: 'Ап. 3 — етаж 1' });
+  await page
+    .getByRole('combobox', { name: 'Избери обект' })
+    .nth(1)
+    .selectOption({ label: 'Ап. 3 — етаж 1' });
   await expectNoHorizontalOverflow(page);
   await shot(page, 'join-owner');
   await page.getByRole('button', { name: 'Изпрати заявка' }).click();
@@ -103,10 +112,12 @@ test('a newcomer finds the building by code and asks to join', async ({ page, re
   await expect(page.getByRole('heading', { name: 'Все още нямаш сграда' })).toBeVisible();
 });
 
-test('a manager sees both buildings with roles; a tenant sees home and the waiting request', async ({ page }) => {
+test('a manager sees both buildings with roles; a tenant sees home and the waiting request', async ({
+  page,
+}) => {
   await signIn(page, 'upravitel@example.com', DEMO_PASSWORD);
-  await expect(page.getByText('Сграда „Липите“')).toBeVisible();
-  await expect(page.getByText('Блок „Изгрев“')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Сграда „Липите“/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Блок „Изгрев“/ })).toBeVisible();
   await expect(page.getByText('Управител на Вход Б')).toBeVisible();
   await expect(page.getByText('Ап. 7 във Вход А')).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -122,7 +133,9 @@ test('a manager sees both buildings with roles; a tenant sees home and the waiti
   await shot(page, 'my-buildings-tenant');
 });
 
-test('a shared join link opens the building straight away, even after signing in first', async ({ page }) => {
+test('a shared join link opens the building straight away, even after signing in first', async ({
+  page,
+}) => {
   // The link a manager shares (see joinLink in src/config.ts), opened while signed out.
   await page.goto('/join?code=LIPITEB7');
   await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible();

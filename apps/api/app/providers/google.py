@@ -139,15 +139,16 @@ def search(query: str, town: str) -> Result:
 
 
 def _near(postal: object, town: str) -> bool:
-    """Whether a firm is in the building's town or its region: Google also returns firms on a
-    street named after the town ("ул. „Варна“, София"). A firm with no town given stays."""
+    """Leaves out a firm only when its town is known to be in another region: Google also returns
+    firms on a street named after the town ("ул. „Варна“, София"). Villages that are not in our list
+    of towns, such as Първенец next to Пловдив, stay."""
     locality = postal.get("locality") if isinstance(postal, dict) else None
     if not isinstance(locality, str) or not locality.strip():
         return True
     if normalize(locality) == normalize(town):
         return True
-    region = region_of(town)
-    return region is not None and region_of(locality) == region
+    theirs, ours = region_of(locality), region_of(town)
+    return theirs is None or ours is None or theirs == ours
 
 
 def details(place_id: str) -> tuple[str, Details | None]:
