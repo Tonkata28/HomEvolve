@@ -367,6 +367,8 @@ def test_google_stops_for_the_day_at_the_limit(client, s, monkeypatch):
         ("ул. „Иван Вазов“ 12А, 4000 Пловдив", "ул. „Иван Вазов“ 12А, 4000 Пловдив"),
         ("ж.к. Христо Ботев - ЮгЮжен, 4004 Пловдив", "ж.к. Христо Ботев - Юг, Южен, 4004 Пловдив"),
         ("Каменица 1Район Централен", "Каменица 1, Район Централен"),
+        ("LevskiPrimorski, 9010 Варна", "Levski, Primorski, 9010 Варна"),
+        ("McDonald Street", "McDonald Street"),
         ("жк Тракия 250, вх А, Ет. 1 Ап 3", "жк Тракия 250, вх А, Ет. 1 Ап 3"),
         ("ВиК услуги, бл. 12АБ, МОЛ Варна", "ВиК услуги, бл. 12АБ, МОЛ Варна"),
         ("ул. Главна 1\nПловдив", "ул. Главна 1, Пловдив"),
@@ -394,6 +396,20 @@ def test_google_postal_address_comes_first():
         google._postal({"addressLines": ["жк Тракия 250"], "locality": "Пловдив"}) == "жк Тракия 250, Пловдив"
     )
     assert google._postal("nope") is None
+    # A quarter or district left alone in a line is dropped.
+    leftover = {
+        "addressLines": ["Център, Район, ул. „Райко Даскалов“ 53"],
+        "postalCode": "4000",
+        "locality": "Пловдив",
+    }
+    assert google._postal(leftover) == "ул. „Райко Даскалов“ 53, 4000 Пловдив"
+
+
+def test_google_firms_from_other_towns_are_left_out():
+    assert google._near({"locality": "Варна"}, "гр. Варна")
+    assert google._near({"locality": "Аксаково"}, "Варна")  # same region
+    assert not google._near({"locality": "София"}, "Варна")  # "ул. „Варна“, София"
+    assert google._near({}, "Варна") and google._near(None, "Варна")  # nothing to go by
     assert "postalAddress" in google.FIELDS and "postalAddress" in google.DETAIL_FIELDS
 
 

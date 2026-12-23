@@ -17,6 +17,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.config import get_settings
+from app.providers.regions import normalize, region_of
 
 URL = "https://places.googleapis.com/v1/places:searchText"
 DETAILS_URL = "https://places.googleapis.com/v1/places/"
@@ -130,9 +131,23 @@ def search(query: str, town: str) -> Result:
         logger.warning("Google Places search gave an unexpected answer")
         return Result("ERROR", [])
     places = [
-        _place(p) for p in answer.get("places", []) if p.get("businessStatus", "OPERATIONAL") == "OPERATIONAL"
+        _place(p)
+        for p in answer.get("places", [])
+        if p.get("businessStatus", "OPERATIONAL") == "OPERATIONAL" and _near(p.get("postalAddress"), town)
     ]
     return Result("OK", [p for p in places if p.name])
+
+
+def _near(postal: object, town: str) -> bool:
+    """Whether a firm is in the building's town or its region: Google also returns firms on a
+    street named after the town ("ул. „Варна“, София"). A firm with no town given stays."""
+    locality = postal.get("locality") if isinstance(postal, dict) else None
+    if not isinstance(locality, str) or not locality.strip():
+        return True
+    if normalize(locality) == normalize(town):
+        return True
+    region = region_of(town)
+    return region is not None and region_of(locality) == region
 
 
 def details(place_id: str) -> tuple[str, Details | None]:
@@ -203,8 +218,12 @@ def _ask(key: str, text: str) -> dict:
 # Google sometimes joins the parts of a Bulgarian address with no separator:
 # "ж.к. ЦентърРайон Централен", "Христо Ботев - ЮгЮжен", "Каменица 1Район Централен",
 # "бул. Марица 154АСеверен". A capitalised word straight after a small letter, a number, or a
-# house number's letter marks such a seam ("ВиК" and "12А" stay as they are).
-_SEAM = re.compile(r"(?<=[а-яё])(?=[А-ЯЁ][а-яё])|(?<=\d)(?=[А-ЯЁ][а-яё]{2})|(?<=\d[А-ЯЁ])(?=[А-ЯЁ][а-яё])")
+# house number's letter marks such a seam ("ВиК" and "12А" stay as they are); in Latin,
+# "LevskiPrimorski", only between longer words, so that "McDonald" stays whole.
+_SEAM = re.compile(
+    r"(?<=[а-яё])(?=[А-ЯЁ][а-яё])|(?<=\d)(?=[А-ЯЁ][а-яё]{2})|(?<=\d[А-ЯЁ])(?=[А-ЯЁ][а-яё])"
+    r"|(?<=[a-z]{3})(?=[A-Z][a-z]{3})"
+)
 
 
 def _address(text: object) -> str | None:
@@ -212,6 +231,18 @@ def _address(text: object) -> str | None:
         return None
     parts = (" ".join(_SEAM.sub(", ", line).split()) for line in text.splitlines())
     return ", ".join(part for part in parts if part) or None
+
+
+def _lines(text: object) -> str | None:
+    """One address line, tidied, without a quarter or a district left on its own ("Център, Район")."""
+    line = _address(text)
+    if not line:
+        return None
+    parts = [p for p in line.split(", ") if p and not _DISTRICT.match(p)]
+    return ", ".join(parts) or None
+
+
+_DISTRICT = re.compile(r"^(?:район|р-н|ж\.?\s?к\.?|жк|кв\.?|квартал|център|centre|center)$", re.IGNORECASE)
 
 
 def _postal(postal: object) -> str | None:
@@ -222,7 +253,7 @@ def _postal(postal: object) -> str | None:
     """
     if not isinstance(postal, dict):
         return None
-    lines = [line for line in (_address(x) for x in postal.get("addressLines") or []) if line]
+    lines = [line for line in (_lines(x) for x in postal.get("addressLines") or []) if line]
     if not lines:
         return None
     town = " ".join(str(postal.get(k) or "").strip() for k in ("postalCode", "locality")).strip()
