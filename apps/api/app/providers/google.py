@@ -8,6 +8,7 @@ Without a key, development and tests get sample firms marked as such; production
 
 import json
 import logging
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -123,6 +124,9 @@ def search(query: str, town: str) -> Result:
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         logger.warning("Google Places search failed: %s", error)
         return Result("ERROR", [])
+    if not isinstance(answer, dict):
+        logger.warning("Google Places search gave an unexpected answer")
+        return Result("ERROR", [])
     places = [
         _place(p) for p in answer.get("places", []) if p.get("businessStatus", "OPERATIONAL") == "OPERATIONAL"
     ]
@@ -154,9 +158,15 @@ def details(place_id: str) -> tuple[str, Details | None]:
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         logger.warning("Google Places details failed: %s", error)
         return "ERROR", None
+    if not isinstance(data, dict):
+        logger.warning("Google Places details gave an unexpected answer")
+        return "ERROR", None
+    place = _place(data)
+    if not place.name:
+        return "NOT_FOUND", None
     hours = data.get("currentOpeningHours") or data.get("regularOpeningHours") or {}
     return "OK", Details(
-        place=_place(data),
+        place=place,
         kind=(data.get("primaryTypeDisplayName") or {}).get("text"),
         summary=(data.get("editorialSummary") or {}).get("text"),
         open_now=hours.get("openNow"),
@@ -188,11 +198,24 @@ def _ask(key: str, text: str) -> dict:
         return json.loads(response.read())
 
 
+# Google sometimes joins the parts of a Bulgarian address with no separator:
+# "ж.к. ЦентърРайон Централен", "бул. Марица 154АСеверен". Two small Cyrillic letters followed by a
+# capital marks such a seam, and so does a house number's letter followed by a capitalised word.
+_SEAM = re.compile(r"(?<=[а-яё]{2})(?=[А-ЯЁ])|(?<=\d[А-ЯЁ])(?=[А-ЯЁ][а-яё])")
+
+
+def _address(text: object) -> str | None:
+    if not isinstance(text, str) or not text.strip():
+        return None
+    parts = (" ".join(_SEAM.sub(", ", line).split()) for line in text.splitlines())
+    return ", ".join(part for part in parts if part) or None
+
+
 def _place(data: dict) -> Place:
     return Place(
         id=str(data.get("id", "")),
         name=str((data.get("displayName") or {}).get("text", "")).strip(),
-        address=data.get("formattedAddress"),
+        address=_address(data.get("formattedAddress")),
         phone=data.get("nationalPhoneNumber"),
         rating=data.get("rating"),
         rating_count=int(data.get("userRatingCount") or 0),

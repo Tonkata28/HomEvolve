@@ -9,7 +9,8 @@ from app.buildings.models import Building, ManagementMode
 from app.buildings.setup import find_unit
 from app.config import get_settings
 from app.providers import google
-from app.providers.regions import region_of
+from app.providers.categories import SEARCH
+from app.providers.regions import _AMBIGUOUS_EXTRA, REGIONS, normalize, region_of
 from app.seed import create_building, demo_user, make_manager, make_owner, three_per_floor
 
 
@@ -208,7 +209,7 @@ def test_google_with_a_key(client, s, monkeypatch):
                     {
                         "id": "abc",
                         "displayName": {"text": "ВиК Експрес"},
-                        "formattedAddress": "ул. Главна 1, Пловдив",
+                        "formattedAddress": "ж.к. ЦентърРайон Централен, ул. Главна 1, Пловдив",
                         "nationalPhoneNumber": "032 000 000",
                         "rating": 4.7,
                         "userRatingCount": 31,
@@ -229,6 +230,7 @@ def test_google_with_a_key(client, s, monkeypatch):
     ).json()
     assert found["status"] == "OK"
     assert [p["name"] for p in found["places"]] == ["ВиК Експрес"]
+    assert found["places"][0]["address"] == "ж.к. Център, Район Централен, ул. Главна 1, Пловдив"
     assert asked["key"] == "key"
     assert asked["body"]["textQuery"] == "ВиК услуги водопроводчик в гр. Пловдив"
     assert asked["body"]["regionCode"] == "BG"
@@ -333,11 +335,13 @@ def test_google_stops_for_the_day_at_the_limit(client, s, monkeypatch):
             return False
 
         def read(self):
-            return b'{"places": []}'
+            return self.body
 
     def fake_urlopen(request, timeout):
         calls.append(request.full_url)
-        return Answer()
+        answer = Answer()
+        answer.body = b'{"places": []}' if request.data else '{"displayName": {"text": "ВиК"}}'.encode()
+        return answer
 
     monkeypatch.setattr(google.urllib.request, "urlopen", fake_urlopen)
     url = f"/api/buildings/{s['b_plovdiv']}/services"
@@ -352,3 +356,117 @@ def test_google_stops_for_the_day_at_the_limit(client, s, monkeypatch):
     assert client.get(f"{details}/abc", headers=s["georgi"]).json()["status"] == "LIMIT"
     assert len(calls) == 2
     google._used.clear()
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("ж.к. ЦентърРайон Централен, 4000 Пловдив", "ж.к. Център, Район Централен, 4000 Пловдив"),
+        ("кв. КършиякаРайон Северен, Пловдив", "кв. Кършияка, Район Северен, Пловдив"),
+        ("бул. Марица 154АСеверен, 4002 Пловдив", "бул. Марица 154А, Северен, 4002 Пловдив"),
+        ("ул. „Иван Вазов“ 12А, 4000 Пловдив", "ул. „Иван Вазов“ 12А, 4000 Пловдив"),
+        ("ВиК услуги, бл. 12АБ, МОЛ Варна", "ВиК услуги, бл. 12АБ, МОЛ Варна"),
+        ("ул. Главна 1\nПловдив", "ул. Главна 1, Пловдив"),
+        ("  ул.   Главна   1 ", "ул. Главна 1"),
+        ("", None),
+        (None, None),
+        (42, None),
+    ],
+)
+def test_google_addresses_are_readable(raw, shown):
+    assert google._address(raw) == shown
+
+
+def test_every_category_searches_and_lists(client, s):
+    assert len(SEARCH) == 32
+    for category, query in SEARCH.items():
+        assert query.strip(), category
+        found = client.get(f"/api/buildings/{s['b_plovdiv']}/services/{category}/google", headers=s["georgi"])
+        assert found.status_code == 200 and found.json()["status"] == "SAMPLE", category
+        listed = client.get(f"/api/buildings/{s['b_plovdiv']}/services/{category}", headers=s["georgi"])
+        assert listed.status_code == 200 and listed.json() == [], category
+
+
+def test_every_town_belongs_to_its_region():
+    assert len(REGIONS) == 28
+    seen: dict[str, set[str]] = {}
+    for code, (name, towns) in REGIONS.items():
+        assert name and towns, code
+        for town in towns:
+            seen.setdefault(normalize(town), set()).add(code)
+    for town, codes in _AMBIGUOUS_EXTRA.items():
+        seen.setdefault(town, set()).update(codes)
+    for town, codes in seen.items():
+        assert region_of(town) == (next(iter(codes)) if len(codes) == 1 else None), town
+    for spelled in ("гр. Пловдив", "гр.Пловдив", "град Пловдив", "ГР. ПЛОВДИВ", " пловдив ", "Пловдив,"):
+        assert region_of(spelled) == "PDV", spelled
+    assert region_of("с. Брестник") == region_of("село Брестник")
+    # A town whose name starts like a prefix keeps it.
+    assert normalize("Грамада") == "грамада" and normalize("Селановци") == "селановци"
+    assert region_of("") is None
+
+
+def test_services_need_a_signed_in_member(client, s):
+    b = s["b_plovdiv"]
+    for method, url in [
+        ("get", f"/api/buildings/{b}/services"),
+        ("put", f"/api/buildings/{b}/region"),
+        ("get", f"/api/buildings/{b}/services/PLUMBING"),
+        ("get", f"/api/buildings/{b}/services/PLUMBING/google"),
+        ("get", f"/api/buildings/{b}/google-places/sample-1"),
+        ("post", f"/api/buildings/{b}/services/PLUMBING/recommendations"),
+    ]:
+        kwargs = {"json": {}} if method in ("put", "post") else {}
+        assert getattr(client, method)(url, **kwargs).status_code == 401, url
+        assert getattr(client, method)(url, headers=s["stranger"], **kwargs).status_code in (400, 404), url
+
+
+def test_google_trouble_is_shown_not_thrown(client, s, monkeypatch):
+    import urllib.error
+
+    from pydantic import SecretStr
+
+    monkeypatch.setattr(get_settings(), "google_places_api_key", SecretStr("key"))
+    url = f"/api/buildings/{s['b_plovdiv']}/services/PLUMBING/google"
+    details = f"/api/buildings/{s['b_plovdiv']}/google-places/abc"
+
+    class Answer:
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self.body
+
+    def answering(body):
+        return lambda request, timeout: Answer(body)
+
+    def failing(code):
+        def fail(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, code, "no", {}, None)
+
+        return fail
+
+    cases = [
+        (answering(b"{}"), "OK", "NOT_FOUND"),  # nothing found; a firm with no name is not shown
+        (answering(b"[]"), "ERROR", "ERROR"),
+        (answering(b"not json"), "ERROR", "ERROR"),
+        (failing(403), "ERROR", "ERROR"),
+        (failing(429), "ERROR", "ERROR"),
+        (failing(404), "ERROR", "NOT_FOUND"),
+    ]
+    for fake, search_status, details_status in cases:
+        google._used.clear()
+        monkeypatch.setattr(google.urllib.request, "urlopen", fake)
+        found = client.get(url, headers=s["georgi"])
+        assert found.status_code == 200 and found.json() == {"status": search_status, "places": []}
+        opened = client.get(details, headers=s["georgi"])
+        if details_status == "NOT_FOUND":
+            assert opened.status_code == 404
+        else:
+            assert opened.status_code == 200 and opened.json()["status"] == details_status, opened.text

@@ -55,7 +55,7 @@ def test_reminds_a_late_unit_by_bell_and_email_then_waits(client, db, building):
     # The next run, and the next days, stay quiet until the interval has passed.
     assert reminders.automatic(db, NOON) == 0
     for notice in db.scalars(select(Notification).where(Notification.kind == Kind.FEE_REMINDER.value)):
-        notice.created_at -= timedelta(days=7, minutes=1)
+        notice.created_at = NOON - timedelta(days=7, minutes=1)  # a week before the run, at any hour
     db.commit()
     assert reminders.automatic(db, NOON) == 2
     assert len(reminders_of(db, "georgi.fin@example.com")) == 2

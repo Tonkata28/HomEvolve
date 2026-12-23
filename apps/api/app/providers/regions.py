@@ -335,7 +335,7 @@ _AMBIGUOUS_EXTRA = {"бяла": {"VAR", "RSE"}}
 def normalize(city: str) -> str:
     """ "гр. Стара  Загора" → "стара загора"."""
     text = city.strip().lower().replace("ѝ", "й")
-    text = re.sub(r"^(гр\.?|град|с\.|село|к\.к\.|кк)\s*", "", text)
+    text = re.sub(r"^(?:(?:град|село|гр|кк)(?:\.\s*|\s+)|(?:с|к\.к)\.\s*)", "", text)
     return re.sub(r"\s+", " ", text).strip(" ,.")
 
 
