@@ -27,6 +27,7 @@ DETAIL_FIELDS = ",".join(
         "primaryTypeDisplayName",
         "editorialSummary",
         "formattedAddress",
+        "postalAddress",
         "nationalPhoneNumber",
         "websiteUri",
         "googleMapsUri",
@@ -43,6 +44,7 @@ FIELDS = ",".join(
         "id",
         "displayName",
         "formattedAddress",
+        "postalAddress",
         "nationalPhoneNumber",
         "rating",
         "userRatingCount",
@@ -199,9 +201,10 @@ def _ask(key: str, text: str) -> dict:
 
 
 # Google sometimes joins the parts of a Bulgarian address with no separator:
-# "ж.к. ЦентърРайон Централен", "бул. Марица 154АСеверен". Two small Cyrillic letters followed by a
-# capital marks such a seam, and so does a house number's letter followed by a capitalised word.
-_SEAM = re.compile(r"(?<=[а-яё]{2})(?=[А-ЯЁ])|(?<=\d[А-ЯЁ])(?=[А-ЯЁ][а-яё])")
+# "ж.к. ЦентърРайон Централен", "Христо Ботев - ЮгЮжен", "Каменица 1Район Централен",
+# "бул. Марица 154АСеверен". A capitalised word straight after a small letter, a number, or a
+# house number's letter marks such a seam ("ВиК" and "12А" stay as they are).
+_SEAM = re.compile(r"(?<=[а-яё])(?=[А-ЯЁ][а-яё])|(?<=\d)(?=[А-ЯЁ][а-яё]{2})|(?<=\d[А-ЯЁ])(?=[А-ЯЁ][а-яё])")
 
 
 def _address(text: object) -> str | None:
@@ -211,11 +214,26 @@ def _address(text: object) -> str | None:
     return ", ".join(part for part in parts if part) or None
 
 
+def _postal(postal: object) -> str | None:
+    """The street, number and town from Google's postal address, which keeps them apart.
+
+    The formatted address also carries the quarter and district, and for Bulgarian places Google
+    often runs those together ("Каменица 1Район Централен"), so it is only the fallback.
+    """
+    if not isinstance(postal, dict):
+        return None
+    lines = [line for line in (_address(x) for x in postal.get("addressLines") or []) if line]
+    if not lines:
+        return None
+    town = " ".join(str(postal.get(k) or "").strip() for k in ("postalCode", "locality")).strip()
+    return ", ".join([*lines, town] if town else lines)
+
+
 def _place(data: dict) -> Place:
     return Place(
         id=str(data.get("id", "")),
         name=str((data.get("displayName") or {}).get("text", "")).strip(),
-        address=_address(data.get("formattedAddress")),
+        address=_postal(data.get("postalAddress")) or _address(data.get("formattedAddress")),
         phone=data.get("nationalPhoneNumber"),
         rating=data.get("rating"),
         rating_count=int(data.get("userRatingCount") or 0),

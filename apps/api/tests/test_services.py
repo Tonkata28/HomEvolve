@@ -365,6 +365,9 @@ def test_google_stops_for_the_day_at_the_limit(client, s, monkeypatch):
         ("кв. КършиякаРайон Северен, Пловдив", "кв. Кършияка, Район Северен, Пловдив"),
         ("бул. Марица 154АСеверен, 4002 Пловдив", "бул. Марица 154А, Северен, 4002 Пловдив"),
         ("ул. „Иван Вазов“ 12А, 4000 Пловдив", "ул. „Иван Вазов“ 12А, 4000 Пловдив"),
+        ("ж.к. Христо Ботев - ЮгЮжен, 4004 Пловдив", "ж.к. Христо Ботев - Юг, Южен, 4004 Пловдив"),
+        ("Каменица 1Район Централен", "Каменица 1, Район Централен"),
+        ("жк Тракия 250, вх А, Ет. 1 Ап 3", "жк Тракия 250, вх А, Ет. 1 Ап 3"),
         ("ВиК услуги, бл. 12АБ, МОЛ Варна", "ВиК услуги, бл. 12АБ, МОЛ Варна"),
         ("ул. Главна 1\nПловдив", "ул. Главна 1, Пловдив"),
         ("  ул.   Главна   1 ", "ул. Главна 1"),
@@ -375,6 +378,23 @@ def test_google_stops_for_the_day_at_the_limit(client, s, monkeypatch):
 )
 def test_google_addresses_are_readable(raw, shown):
     assert google._address(raw) == shown
+
+
+def test_google_postal_address_comes_first():
+    glued = "Каменица 1Район Централен, ул. „Доктор Владо“ 30, 4000 Пловдив"
+    postal = {"addressLines": ["ул. „Доктор Владо“ 30"], "postalCode": "4000", "locality": "Пловдив"}
+    place = google._place(
+        {"displayName": {"text": "Фирма"}, "formattedAddress": glued, "postalAddress": postal}
+    )
+    assert place.address == "ул. „Доктор Владо“ 30, 4000 Пловдив"
+    # Without lines Google's formatted address is used, tidied.
+    place = google._place({"displayName": {"text": "Фирма"}, "formattedAddress": glued, "postalAddress": {}})
+    assert place.address == "Каменица 1, Район Централен, ул. „Доктор Владо“ 30, 4000 Пловдив"
+    assert (
+        google._postal({"addressLines": ["жк Тракия 250"], "locality": "Пловдив"}) == "жк Тракия 250, Пловдив"
+    )
+    assert google._postal("nope") is None
+    assert "postalAddress" in google.FIELDS and "postalAddress" in google.DETAIL_FIELDS
 
 
 def test_every_category_searches_and_lists(client, s):
