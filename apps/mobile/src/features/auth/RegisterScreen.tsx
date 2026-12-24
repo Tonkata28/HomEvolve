@@ -79,7 +79,7 @@ export function RegisterScreen() {
         onSubmit={form.handleSubmit((input) => signUp.mutate(input))}
         className="flex flex-col"
       >
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-0.5 lg:gap-3">
           <TextField
             label={t.register.fullName}
             autoComplete="name"

@@ -50,6 +50,9 @@ body {
  * screens marked .app-wide lay their cards out in two columns.
  */
 @media (min-width: 1024px) {
+  .app-column {
+    box-shadow: none;
+  }
   :root[data-shell] {
     --sidebar-width: 256px;
     --app-max-width: 760px;
@@ -81,9 +84,6 @@ body {
   }
   :root[data-shell] .app-wide .cards-flow > .cards-full {
     column-span: all;
-  }
-  :root[data-shell] .app-column {
-    box-shadow: none;
   }
   /* The photo runs behind the whole page, not only behind the column. */
   :root[data-shell] .app-column:not(.overflow-hidden) {
