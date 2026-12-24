@@ -45,7 +45,7 @@ export function FinanceLayout({
         {children}
       </main>
       {bottom && (
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-(--app-max-width) rounded-t-xl bg-surface px-6 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-bottom-bar">
+        <div className="fixed right-0 bottom-0 left-(--sidebar-width) z-30 mx-auto max-w-(--app-max-width) rounded-t-xl bg-surface px-6 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-bottom-bar">
           {bottom}
         </div>
       )}

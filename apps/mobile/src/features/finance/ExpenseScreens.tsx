@@ -73,7 +73,7 @@ export function ExpenseScreen() {
                 {euro(expense.amountCents)}
               </p>
               <span className="type-caption-strong rounded-pill bg-action-soft px-3 py-1 text-action">
-                {t.cash.inCash}
+                {t.cash.paidFromValues[expense.paidFrom]}
               </span>
             </div>
             <dl className="mt-3 border-t border-border pt-3">

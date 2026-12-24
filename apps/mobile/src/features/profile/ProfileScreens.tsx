@@ -13,6 +13,7 @@ import { switchLang, type Lang } from '../../strings/lang';
 import { useAuth } from '../auth/auth-context';
 import { setSignOutNotice } from '../../lib/return-to';
 import { PhotoPicker } from '../../components/PhotoPicker';
+import { Skeleton } from '../../components/Skeleton';
 import { imageSrc, setProfilePhoto } from '../../lib/photos';
 import { usePushDevice } from '../notifications/push-ui';
 import { currentTheme, setTheme } from '../../lib/theme';
@@ -164,7 +165,7 @@ export function ProfileScreen() {
       <Layout title={t.profile.title}>
         <ErrorMessage text={q.error ? message(q.error) : ''} />
         {q.isPending ? (
-          <p role="status">{t.common.loading}</p>
+          <Skeleton />
         ) : (
           <Button onClick={() => q.refetch()}>{t.profile.retry}</Button>
         )}
@@ -798,7 +799,7 @@ export function NotificationSettingsScreen() {
       <PushSettings />
       <h2 className="profile-section-title">{t.profile.prefs.inAppTitle}</h2>
       {p.isPending ? (
-        <p role="status">{t.common.loading}</p>
+        <Skeleton />
       ) : p.error ? (
         <>
           <ErrorMessage text={message(p.error)} />
@@ -828,7 +829,7 @@ export function NotificationSettingsScreen() {
             ))}
           </select>
           {q.isPending ? (
-            <p role="status">{t.common.loading}</p>
+            <Skeleton />
           ) : q.error ? (
             <>
               <ErrorMessage text={message(q.error)} />
@@ -938,7 +939,7 @@ function PushSettings() {
           <Button onClick={() => q.refetch()}>{t.profile.retry}</Button>
         </>
       ) : !q.data ? (
-        <p role="status">{t.common.loading}</p>
+        <Skeleton />
       ) : (
         <div className="profile-card">
           {pushKeys.map((name) => (

@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { openFromMenu } from './finance-helpers';
 
 /** „Услуги“: the categories, firms (samples: the tests have no Google key) and recommendations. */
 
@@ -17,8 +18,7 @@ async function openServices(page: Page, email: string): Promise<void> {
   await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Влез' }).click();
   await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
-  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  await page.getByRole('button', { name: 'Услуги' }).click();
+  await openFromMenu(page, 'Услуги');
   await expect(page.getByRole('heading', { name: 'Услуги' })).toBeVisible();
 }
 

@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { openFromMenu } from './finance-helpers';
 
 /** "Документи" (Figma 719:5723) and "Оферти" (719:5763). Uses the demo data of „Изгрев“. */
 
@@ -22,8 +23,7 @@ async function openDocuments(page: Page, email: string): Promise<void> {
   await page.getByLabel('Парола', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Влез' }).click();
   await page.getByRole('link', { name: /^Блок „Изгрев“/ }).click();
-  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  await page.getByRole('button', { name: 'Документи' }).click();
+  await openFromMenu(page, 'Документи');
   await expect(page.getByRole('heading', { name: 'Документи' })).toBeVisible();
 }
 

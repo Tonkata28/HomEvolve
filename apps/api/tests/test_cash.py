@@ -82,8 +82,10 @@ def upload(client, b, data=PDF):
 
 
 def expense(client, b, **changes):
+    """120 € by bank transfer, so a test needs no cash in the box first."""
     body = {
         "amountCents": 12000,
+        "paidFrom": "ACCOUNT",
         "spentOn": this_month().isoformat(),
         "category": "MAINTENANCE",
         "supplier": "Електро Сервиз ЕООД",
@@ -92,6 +94,7 @@ def expense(client, b, **changes):
         "description": "Смяна на осветлението",
         **changes,
     }
+    body = {key: value for key, value in body.items() if value is not ...}
     return client.post(f"/api/condominiums/{b['condo']}/expenses", headers=b["manager"], json=body)
 
 
@@ -205,7 +208,6 @@ def test_same_invoice_twice_gives_a_warning(client, b):
 def test_records_are_reversed_never_changed(client, db, b):
     """AT17: a mistake is corrected with a reversal; both rows stay and the database refuses edits."""
     doc = upload(client, b).json()["id"]
-    spent = expense(client, b, documentId=doc).json()
     unit = client.get(f"/api/condominiums/{b['condo']}/cash/units/{b['unit5']}", headers=b["manager"]).json()
     ids = [i["id"] for i in unit["finance"]["months"][0]["items"]]
     receipt = client.post(
@@ -213,7 +215,9 @@ def test_records_are_reversed_never_changed(client, db, b):
         headers=b["manager"],
         json={"unitId": b["unit5"], "chargeIds": ids},
     ).json()
-    assert book(client, b).json()["balanceCents"] == 1300 - 12000
+    spent = expense(client, b, documentId=doc, amountCents=1000, paidFrom="CASH").json()
+    assert spent["paidFrom"] == "CASH"
+    assert book(client, b).json()["balanceCents"] == 1300 - 1000
 
     for target in ({"expenseId": spent["id"]}, {"receiptId": receipt["id"]}):
         assert (
@@ -250,6 +254,58 @@ def test_records_are_reversed_never_changed(client, db, b):
         with pytest.raises(DBAPIError):
             db.execute(text(statement))
         db.rollback()
+
+
+def take_cash(client, b):
+    """13 € in cash from ап. 5."""
+    unit = client.get(f"/api/condominiums/{b['condo']}/cash/units/{b['unit5']}", headers=b["manager"]).json()
+    ids = [i["id"] for i in unit["finance"]["months"][0]["items"]]
+    return client.post(
+        f"/api/condominiums/{b['condo']}/cash/incomes",
+        headers=b["manager"],
+        json={"unitId": b["unit5"], "chargeIds": ids},
+    ).json()
+
+
+def test_the_cash_box_never_goes_below_zero(client, b):
+    doc = upload(client, b).json()["id"]
+    receipt = take_cash(client, b)
+
+    def spend(cents, **changes):
+        return expense(client, b, documentId=doc, amountCents=cents, confirmDuplicate=True, **changes)
+
+    refused = spend(1301, paidFrom="CASH")
+    assert refused.status_code == 400
+    assert "13,00 €" in refused.json()["fields"]["amountCents"]
+    # An app from before the choice sends no source: its form was „Разход в брой“.
+    assert spend(1301, paidFrom=...).status_code == 400
+    paid = spend(1300, paidFrom="CASH")
+    assert paid.status_code == 201 and book(client, b).json()["balanceCents"] == 0
+    # The receipt whose money is already spent waits for the expense to be reversed first.
+    reverse = {"receiptId": receipt["id"], "reason": "Грешка"}
+    blocked = client.post("/api/cash/reversals", headers=b["manager"], json=reverse)
+    assert blocked.status_code == 409 and book(client, b).json()["balanceCents"] == 0
+    for target in ({"expenseId": paid.json()["id"]}, {"receiptId": receipt["id"]}):
+        done = client.post("/api/cash/reversals", headers=b["manager"], json={**target, "reason": "Грешка"})
+        assert done.status_code == 204
+    assert book(client, b).json()["balanceCents"] == 0
+
+
+def test_an_expense_from_the_account_stays_out_of_the_cash_book(client, b):
+    take_cash(client, b)
+    doc = upload(client, b).json()["id"]
+    spent = expense(client, b, documentId=doc).json()
+    cash = book(client, b).json()
+    assert cash["balanceCents"] == 1300 and [e["kind"] for e in cash["entries"]] == ["INCOME"]
+    url = f"/api/buildings/{b['building']}/finance/history?condominiumId={b['condo']}"
+    history = client.get(url, headers=b["manager"]).json()
+    assert (history["cashCents"], history["accountCents"]) == (1300, -12000)
+    assert sum(f["balanceCents"] for f in history["funds"]) == 1300 - 12000
+    done = client.post(
+        "/api/cash/reversals", headers=b["manager"], json={"expenseId": spent["id"], "reason": "Грешка"}
+    )
+    assert done.status_code == 204
+    assert [e["kind"] for e in book(client, b).json()["entries"]] == ["INCOME"]
 
 
 def test_owners_see_and_dispute_expenses_but_not_the_book(client, b):
@@ -308,8 +364,8 @@ def test_files_and_the_repair_fund_are_checked(client, b):
     # An address without the condominium (opened by hand, a reload) gets the one the user manages.
     bare = client.get(f"/api/buildings/{b['building']}/finance/history", headers=b["manager"])
     assert bare.status_code == 200 and bare.json() == history
-    # Where the money is: no card payments here, and the cash book is where the expense came from.
-    assert history["accountCents"] == 0
+    # Where the money is: the expense was paid from the account and the cash box was not touched.
+    assert history["accountCents"] == -12000
     assert (
         history["cashCents"]
         == client.get(f"/api/buildings/{b['building']}/finance/manage", headers=b["manager"]).json()[
@@ -317,4 +373,4 @@ def test_files_and_the_repair_fund_are_checked(client, b):
         ]
     )
     manage = client.get(f"/api/buildings/{b['building']}/finance/manage", headers=b["manager"]).json()
-    assert manage["cashBalanceCents"] == -12000
+    assert manage["cashBalanceCents"] == 0

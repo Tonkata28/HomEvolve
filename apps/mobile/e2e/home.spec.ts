@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { openFromMenu } from './finance-helpers';
 import { MailCatcher } from './mail-catcher';
 
 /** Building home, "Още", management and approving a join request (Figma row 4). Uses the demo data. */
@@ -86,11 +87,7 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await shot(page, 'home-management');
 
   // "Още" opens the speed dial; "Управление" leads to the management list.
-  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  // For a manager "Управление" takes the place of "Помощ" (Figma 723:7361).
-  await expect(page.getByRole('button', { name: 'Помощ' })).toHaveCount(0);
-  await shot(page, 'home-more-open');
-  await page.getByRole('button', { name: 'Управление', exact: true }).click();
+  await openFromMenu(page, 'Управление');
   await expect(page.getByRole('heading', { name: 'Управление на сградата' })).toBeVisible();
   await expect(page.getByText('Вход Б · LIPITEB7')).toBeVisible();
   await shot(page, 'manage');
@@ -118,9 +115,8 @@ test('a manager approves a newcomer from the building home', async ({ page, requ
   await expect(page.getByRole('region', { name: /За плащане ·/ })).toBeVisible();
   // Not a manager: no tabs and no "Управление" in "Още".
   await expect(page.getByRole('tab')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  await expect(page.getByRole('button', { name: 'Управление', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Помощ' }).click();
+  await openFromMenu(page, 'Помощ');
+  await expect(page.getByRole('link', { name: 'Управление', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Помощ' })).toBeVisible();
   await page.getByRole('button', { name: 'Защо заявката ми чака одобрение?' }).click();
   await expect(page.getByText('Кодът само намира сградата.')).toBeVisible();
@@ -166,7 +162,8 @@ test('the management home shows what was collected and the signals to process', 
   await shot(page, 'home-management-dashboard');
 });
 
-test('"Още" has the items of the design, in its order, and Услуги', async ({ page }) => {
+test('"Още" has the items of the design, in its order, Услуги and Помощ', async ({ page }) => {
+  test.skip(test.info().project.name === 'desktop', 'a computer has the menu on the left');
   // Top to bottom (Figma 723:7181 resident, 723:7361 manager); Услуги was added below Документи.
   const menu = page.locator('ul').filter({ has: page.getByRole('button', { name: 'Документи' }) });
 
@@ -192,6 +189,7 @@ test('"Още" has the items of the design, in its order, and Услуги', asy
   await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
   await expect(menu.getByRole('button')).toHaveText([
     'Управление',
+    'Помощ',
     'Профил',
     'Контакти',
     'Документи',

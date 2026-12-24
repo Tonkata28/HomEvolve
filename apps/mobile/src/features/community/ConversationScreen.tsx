@@ -1,3 +1,4 @@
+import { useDesktop } from '../../lib/use-desktop';
 import {
   InfiniteData,
   useInfiniteQuery,
@@ -38,18 +39,22 @@ import {
 } from 'lucide-react';
 import {
   ChangeEvent,
+  createContext,
   FormEvent,
   Fragment,
   ReactNode,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { ChatList } from './ChatList';
 import { createPortal } from 'react-dom';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
+import { Skeleton } from '../../components/Skeleton';
 import backdrop from '../../assets/brand/chat-backdrop.jpg';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
@@ -157,20 +162,49 @@ export function DirectChatScreen() {
         {direct.isError ? (
           <FormMessage kind="error">{errorMessage(direct.error)}</FormMessage>
         ) : (
-          <p className="type-body text-text-muted">{t.common.loading}</p>
+          <Skeleton />
         )}
       </Frame>
     );
   }
   // Nothing exists yet: the first message creates the chat (CHAT02), then we move to its address.
-  return <Conversation buildingId={buildingId} draftFor={direct.data.contact} />;
+  return (
+    <ChatDesk buildingId={buildingId}>
+      <Conversation buildingId={buildingId} draftFor={direct.data.contact} />
+    </ChatDesk>
+  );
 }
 
 /** /buildings/:buildingId/chat/:conversationId */
 export function ConversationScreen() {
   const { buildingId = '', conversationId = '' } = useParams();
   return (
-    <Conversation key={conversationId} buildingId={buildingId} conversationId={conversationId} />
+    <ChatDesk buildingId={buildingId} conversationId={conversationId}>
+      <Conversation key={conversationId} buildingId={buildingId} conversationId={conversationId} />
+    </ChatDesk>
+  );
+}
+
+/** On a computer-sized window the list of conversations stays open to the left of the messages. */
+function ChatDesk({
+  buildingId,
+  conversationId,
+  children,
+}: {
+  buildingId: string;
+  conversationId?: string;
+  children: ReactNode;
+}) {
+  if (!useDesktop()) return children;
+  return (
+    <div className="app-column app-wide flex h-dvh min-h-0 overflow-hidden">
+      <div className="flex w-[360px] shrink-0 flex-col overflow-y-auto border-r border-border-strong px-[18px]">
+        <ChatList buildingId={buildingId} openId={conversationId ?? null} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <InPane value={true}>{children}</InPane>
+      </div>
+    </div>
   );
 }
 
@@ -193,7 +227,17 @@ export function MeetingConversation({
  * buildings at the bottom (Figma 600:16810, already blended at its 75 % on white).
  * In the dark theme --chat-backdrop-tint darkens it (styles/tokens.css).
  */
-function Frame({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
+const InPane = createContext(false);
+
+function Frame({
+  children,
+  embedded: inMeeting = false,
+}: {
+  children: ReactNode;
+  embedded?: boolean;
+}) {
+  const inPane = useContext(InPane);
+  const embedded = inMeeting || inPane;
   return (
     <div
       className={`${embedded ? 'h-full w-full' : 'app-column h-dvh'} relative flex min-h-0 flex-col overflow-hidden bg-bg bg-cover bg-bottom`}
@@ -1813,7 +1857,7 @@ function InfoPanel({
         onClick={onClose}
       />
       {/* The drawer lines up with the app column, not the window edge (on a wide screen). */}
-      <div className="pointer-events-none relative mx-auto h-full max-w-(--app-max-width)">
+      <div className="pointer-events-none relative ml-auto h-full max-w-(--app-max-width) sm:mx-auto lg:mr-0">
         <aside
           role="dialog"
           aria-modal="true"

@@ -16,6 +16,7 @@ import {
 import { KeyboardEvent, PointerEvent, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { FormMessage } from '../../components/FormMessage';
+import { Skeleton } from '../../components/Skeleton';
 import { fieldErrorMessage, errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
 import {
@@ -40,7 +41,15 @@ type Place = { entrance?: string; floor?: number; unit?: string };
  * „Разговори“ (Figma 684:1211) with the unified search (unified_search_ui_ux.md): while searching,
  * the Всички/Групи/Лични filters give way to Вход/Етаж/Апартамент, and results come in two sections.
  */
-export function ChatList({ buildingId }: { buildingId: string }) {
+export function ChatList({
+  buildingId,
+  openId,
+}: {
+  buildingId: string;
+  /** Set when the list stands beside an open conversation (ConversationScreen): which one it is. */
+  openId?: string | null;
+}) {
+  const beside = openId !== undefined;
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
@@ -136,7 +145,7 @@ export function ChatList({ buildingId }: { buildingId: string }) {
         </label>
         {searching && <PlaceFilters buildingId={buildingId} value={place} onChange={setPlace} />}
 
-        {list.isPending && <p className="type-body mt-4 text-text-muted">{t.common.loading}</p>}
+        {list.isPending && <Skeleton className="mt-4" />}
         {list.isError && (
           <div className="mt-4">
             <FormMessage kind="error">{errorMessage(list.error)}</FormMessage>
@@ -159,7 +168,12 @@ export function ChatList({ buildingId }: { buildingId: string }) {
               ) : (
                 <ul className="mt-2">
                   {visible.map((row) => (
-                    <ConversationRow key={row.id} row={row} buildingId={buildingId} />
+                    <ConversationRow
+                      key={row.id}
+                      row={row}
+                      buildingId={buildingId}
+                      open={row.id === openId}
+                    />
                   ))}
                 </ul>
               )}
@@ -171,7 +185,7 @@ export function ChatList({ buildingId }: { buildingId: string }) {
       <Link
         to={`/buildings/${buildingId}/community/new`}
         aria-label={t.chat.newConversation}
-        className="fixed right-[max(16px,calc((100vw-var(--app-max-width))/2+16px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 flex size-[50px] items-center justify-center rounded-[16px] bg-action text-action-text shadow-fab"
+        className={`${beside ? 'sticky bottom-4 ml-auto' : 'fixed right-[max(16px,calc((100vw-var(--sidebar-width)-var(--app-max-width))/2+16px))] bottom-[calc(96px+env(safe-area-inset-bottom))] lg:bottom-8'} z-30 flex size-[50px] items-center justify-center rounded-[16px] bg-action text-action-text shadow-fab`}
       >
         <MessageSquarePlus size={22} strokeWidth={1.8} />
       </Link>
@@ -211,7 +225,7 @@ function SearchResults({
           </h3>
           <ul>
             {conversations.map((row) => (
-              <ConversationRow key={row.id} row={row} buildingId={buildingId} />
+              <ConversationRow key={row.id} row={row} buildingId={buildingId} open={false} />
             ))}
           </ul>
         </>
@@ -384,7 +398,15 @@ function EmptyList({ filter, buildingId }: { filter: Filter; buildingId: string 
 }
 
 /** One conversation. Long press, right click or the menu key open its actions (CHAT04). */
-function ConversationRow({ row, buildingId }: { row: Conversation; buildingId: string }) {
+function ConversationRow({
+  row,
+  buildingId,
+  open,
+}: {
+  row: Conversation;
+  buildingId: string;
+  open: boolean;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -445,7 +467,7 @@ function ConversationRow({ row, buildingId }: { row: Conversation; buildingId: s
       : '';
 
   return (
-    <li className={menu ? 'rounded-lg bg-action-soft/60' : ''}>
+    <li className={menu || open ? 'rounded-lg bg-action-soft/60' : ''}>
       <button
         type="button"
         onClick={() => !longPressed.current && navigate(`/buildings/${buildingId}/chat/${row.id}`)}

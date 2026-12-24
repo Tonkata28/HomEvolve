@@ -33,7 +33,8 @@
 | SQLAlchemy, Alembic, psycopg | достъп до базата и миграции | MIT / LGPL-3.0 |
 | stripe (Python) | връзка със Stripe за плащанията | MIT |
 | python-docx | протоколът като редактируем Word файл (DOCX) | MIT |
-| fpdf2 | протоколът и поканата като PDF | LGPL-3.0 |
+| fpdf2 | протоколът, поканите, домовата книга и годишният отчет като PDF | LGPL-3.0 |
+| segno | QR кодът на поканата за входа | BSD-3-Clause |
 | argon2-cffi | хеширане на пароли | MIT |
 | PyJWT | токени за достъп | MIT |
 | pytest, httpx, Vitest, Playwright | тестове | MIT / BSD-3-Clause / Apache 2.0 |

@@ -22,6 +22,7 @@ dependencies = [
     "pywebpush>=2.0",
     "google-auth>=2.36",
     "requests>=2.32",
+    "segno>=1.6",
 ]
 
 [dependency-groups]

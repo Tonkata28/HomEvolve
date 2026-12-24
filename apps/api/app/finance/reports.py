@@ -157,7 +157,7 @@ def history(
     )
     return HistoryOut(
         cash_cents=cash.cash_balance(db, condominium.id),
-        account_cents=int(on_account),
+        account_cents=int(on_account) - cash.spent_from_account(db, condominium.id),
         funds=[FundOut(fund=name, balance_cents=total) for name, total in funds.items()],
         months=[
             MonthTotalOut(period=m, charged_cents=by_month[m][0], collected_cents=by_month[m][1])
