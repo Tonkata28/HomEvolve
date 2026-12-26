@@ -70,8 +70,13 @@ test('a manager invites with a QR code and finishes the first steps', async ({ p
   await expect(page.getByText('1 от 3 готови')).toBeVisible();
   await page.getByRole('button', { name: 'Скрий първите стъпки' }).click();
   await expect(page.getByRole('heading', { name: 'Първи стъпки' })).toHaveCount(0);
+  // The personal view opens first and still has its own card. The hidden one stays hidden after it,
+  // also once the finances it waits for have come.
   await page.reload();
+  await expect(page.getByRole('heading', { name: 'Първи стъпки' })).toBeVisible();
+  const finances = page.waitForResponse(/\/finance\/manage/);
   await page.getByRole('tab', { name: 'Управление' }).click();
+  await (await finances).finished();
   await expect(page.getByRole('heading', { name: 'Изискват действие' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Първи стъпки' })).toHaveCount(0);
 });

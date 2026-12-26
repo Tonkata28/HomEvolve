@@ -63,19 +63,25 @@ export function BuildingHomeScreen() {
             {hasPersonal && hasManagement && <ViewTabs value={current} onChange={setTab} />}
 
             <div className="cards-flow mt-4 flex flex-col gap-3.5">
+              {/* The keys keep the two „Първи стъпки“ apart: without them hiding one follows the tab. */}
               {current === 'personal' ? (
                 <>
                   <div className="cards-full">
                     <DueAndPoll buildingId={buildingId} />
                   </div>
-                  <FirstSteps buildingId={buildingId} home={data} view="personal" />
+                  <FirstSteps key="personal" buildingId={buildingId} home={data} view="personal" />
                   <UpcomingCard buildingId={buildingId} always />
                   <MonthlyFeeCard buildingId={buildingId} />
                 </>
               ) : (
                 <>
                   <ManagementView home={data} buildingId={buildingId} />
-                  <FirstSteps buildingId={buildingId} home={data} view="management" />
+                  <FirstSteps
+                    key="management"
+                    buildingId={buildingId}
+                    home={data}
+                    view="management"
+                  />
                   <CollectedCard buildingId={buildingId} />
                   <UpcomingCard buildingId={buildingId} />
                   <SignalsToProcessCard buildingId={buildingId} />
