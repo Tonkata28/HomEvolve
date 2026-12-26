@@ -18,6 +18,19 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+/** Opens a place of the building: from „Още“ on a phone, from the menu on the left on a computer. */
+export async function openFromMenu(page: Page, name: string): Promise<void> {
+  if (page.viewportSize()!.width >= 1024) {
+    await page
+      .getByRole('navigation', { name: 'Меню' })
+      .getByRole('link', { name, exact: true })
+      .click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
 export interface FreshBuilding {
   buildingId: string;
   condominiumId: string;

@@ -7,6 +7,7 @@ import { BuildingPhoto } from '../../../components/BuildingPhoto';
 import { Button } from '../../../components/Button';
 import { FormMessage } from '../../../components/FormMessage';
 import { RoundButton } from '../../../components/RoundButton';
+import { Skeleton } from '../../../components/Skeleton';
 import { errorMessage } from '../../../lib/error-message';
 import { clearReturnTo, rememberReturnTo } from '../../../lib/return-to';
 import { t } from '../../../strings';
@@ -68,7 +69,7 @@ function SignedInInvite({ token }: { token: string }) {
       }
       title={t.invite.title}
     >
-      {info.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {info.isPending && <Skeleton />}
       {info.isError && <FormMessage kind="error">{t.invite.invalid}</FormMessage>}
       {info.data && (
         <section className="rounded-xl bg-surface p-5">

@@ -27,10 +27,11 @@ interface MoreItem {
 }
 
 /**
- * Bottom navigation of a building (Figma 714:3210) with "Още" as a speed dial: four pills above
- * the button, no dimmed background; the icon turns into X. The same four on every screen of the
- * building, top to bottom as in the design: Помощ (Управление for a manager, 723:7361), Профил,
- * Контакти, Документи, Услуги; the most used one sits nearest the thumb.
+ * Bottom navigation of a building (Figma 714:3210) with "Още" as a speed dial: pills above
+ * the button, no dimmed background; the icon turns into X. The same on every screen of the
+ * building, top to bottom: Управление (for a manager, 723:7361), Помощ, Профил, Контакти,
+ * Документи, Услуги; the most used one sits nearest the thumb. On a computer-sized window all of
+ * this is in the menu on the left (DesktopSidebar.tsx).
  */
 export function BottomNav({
   buildingId,
@@ -48,9 +49,10 @@ export function BottomNav({
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   const building = `/buildings/${buildingId}`;
   const items: MoreItem[] = [
-    home.data?.management
-      ? { label: t.home.manage, icon: SlidersHorizontal, to: `${building}/manage` }
-      : { label: t.home.help, icon: HelpCircle, to: `${building}/help` },
+    ...(home.data?.management
+      ? [{ label: t.home.manage, icon: SlidersHorizontal, to: `${building}/manage` }]
+      : []),
+    { label: t.home.help, icon: HelpCircle, to: `${building}/help` },
     { label: t.home.profile, icon: UserRound, to: '/profile' },
     { label: t.home.contactsMenu, icon: Contact, to: `${building}/community/contacts` },
     { label: t.documents.menu, icon: FileText, to: `${building}/documents` },
@@ -85,7 +87,7 @@ export function BottomNav({
             className="fixed inset-0 z-30 cursor-default"
             onClick={() => setOpen(false)}
           />
-          <ul className="fixed right-[max(16px,calc((100vw-var(--app-max-width))/2+16px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3">
+          <ul className="fixed lg:hidden right-[max(16px,calc((100vw-var(--app-max-width))/2+16px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3">
             {items.map((item) => (
               <li key={item.label}>
                 <button
@@ -111,7 +113,7 @@ export function BottomNav({
       )}
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-(--app-max-width) px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]"
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto lg:hidden max-w-(--app-max-width) px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]"
         aria-label={t.home.nav.home}
       >
         <div className="relative flex h-[66px] items-end justify-between rounded-xl bg-surface px-2 pb-2 shadow-bottom-bar">

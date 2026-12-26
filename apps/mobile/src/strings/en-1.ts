@@ -15,6 +15,13 @@ export const en1 = {
     hidePassword: 'Hide password',
   },
 
+  offline: {
+    title: 'No connection',
+    text: "We can't reach HomEvolve. Once the connection is back, you go straight in, without a password.",
+    retry: 'Try again',
+    banner: 'No internet connection',
+  },
+
   login: {
     title: 'Sign in',
     email: 'Email',
@@ -118,6 +125,18 @@ export const en1 = {
     entranceChip: (entrance: string) => `Entrance ${entrance}`,
     unitChip: (unit: string) => `Apt ${unit}`,
     address: (address: string, city: string) => `${address}, ${city}`,
+    howTitle: 'How to start',
+    howSteps: [
+      {
+        title: 'Scan the QR code in the entrance or enter the code',
+        text: "Your entrance's manager gives it out.",
+      },
+      { title: 'Choose your apartment', text: 'Say whether you are the owner or a tenant.' },
+      {
+        title: 'Wait for approval',
+        text: 'Then your fees, news and neighbours are here.',
+      },
+    ],
     updatesTitle: 'Latest',
     updateDue: 'Unpaid bill',
     updateOverdue: 'Overdue bill',
@@ -200,6 +219,8 @@ export const en1 = {
     manage: 'Management',
     profile: 'Profile',
     contactsMenu: 'Contacts',
+    mainMenu: 'Menu',
+    notifications: 'Notifications',
   },
 
   photos: {

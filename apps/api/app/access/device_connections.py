@@ -30,6 +30,7 @@ class Connection:
     pending: uuid.UUID | None = None
     pending_until: datetime | None = None
     alive: bool = True
+    revoked: bool = False  # seen by is_online; the socket is closed at the next pulse
     last_result: tuple[uuid.UUID, int] | None = None
 
 
@@ -60,7 +61,12 @@ class DeviceConnections:
             entry = self.lines.get(device_id)
             present = bool(entry and entry.alive and time.monotonic() - entry.last_seen < HEARTBEAT_TIMEOUT)
         # Re-read revocation/version for each app request, including immediately after rotation.
-        return bool(present and entry and device_security.active_version(device_id) == entry.version)
+        if not present or entry is None:
+            return False
+        if device_security.active_version(device_id) != entry.version:
+            entry.revoked = True
+            return False
+        return True
 
     def send_unlock(self, device_id: uuid.UUID, request_id: uuid.UUID, expires_at: datetime) -> bool:
         if not self.is_online(device_id):

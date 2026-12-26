@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
@@ -55,6 +56,7 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
       <h2 className="type-title-3 text-text">
         {upcoming.length > 1 ? t.meetings.upcomingMany : t.meetings.upcoming}
       </h2>
+      {meetings.isPending && <Skeleton className="mt-3" />}
       {upcoming.length > 0
         ? upcoming.map((meeting) => (
             <UpcomingCard key={meeting.id} meeting={meeting} buildingId={buildingId} />
@@ -89,7 +91,7 @@ export function MeetingsTab({ buildingId }: { buildingId: string }) {
           <p className="type-caption mt-1 text-text-muted">{t.meetings.noHistoryText}</p>
         </div>
       )}
-      <ul className="mt-3 flex flex-col gap-3">
+      <ul className="cards mt-3 flex flex-col gap-3">
         {history.map((meeting) => {
           const { date } = meetingDate(meeting.startsAt);
           const status = meeting.cancelled

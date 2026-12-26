@@ -48,6 +48,7 @@ import { useNavigate, useParams } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import { BottomSheet, ConfirmDialog } from '../community/ui';
@@ -136,7 +137,7 @@ export function ServicesScreen() {
       leading={<BackButton onClick={() => navigate(`/buildings/${buildingId}`)} />}
       title={t.services.title}
     >
-      {home.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {home.isPending && <Skeleton />}
       {home.isError && <FormMessage kind="error">{errorMessage(home.error)}</FormMessage>}
       {data && (
         <>
@@ -357,7 +358,7 @@ export function PlaceScreen() {
       }
       title={data?.name || t.services.title}
     >
-      {place.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {place.isPending && <Skeleton />}
       {place.isError && <FormMessage kind="error">{errorMessage(place.error)}</FormMessage>}
       {data?.status === 'OFF' && <Note>{t.services.googleOff}</Note>}
       {data?.status === 'LIMIT' && <Note>{t.services.googleLimit}</Note>}

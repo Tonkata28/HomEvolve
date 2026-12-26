@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
 from app.db import get_db
-from app.finance import charges, payers, payments, reminders, reports
+from app.finance import annual, charges, payers, payments, reminders, reports
 from app.finance.payments import Gateway, get_gateway
 from app.finance.schemas import (
     BasisChangeIn,
@@ -84,6 +84,21 @@ def report_csv(
         body,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.get("/buildings/{building_id}/finance/annual.pdf")
+def annual_report(
+    building_id: uuid.UUID,
+    condominium_id: Annotated[uuid.UUID, Query(alias="condominiumId")],
+    year: Annotated[int, Query(ge=2000, le=2100)],
+    user: CurrentUser,
+    db: Db,
+) -> Response:
+    return Response(
+        annual.annual_pdf(db, user, building_id, condominium_id, year),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="godishen-otchet-{year}.pdf"'},
     )
 
 

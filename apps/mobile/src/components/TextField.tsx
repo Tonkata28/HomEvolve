@@ -48,7 +48,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
             ? 'outline outline-danger'
             : onCard
               ? 'outline outline-border-strong focus-within:outline-action'
-              : 'outline-transparent focus-within:outline focus-within:outline-action'
+              : 'shadow-[var(--field-edge,0_0_#0000)] outline-transparent focus-within:outline focus-within:outline-action'
         } ${isPassword ? 'pr-1' : 'pr-4'}`}
       >
         <input

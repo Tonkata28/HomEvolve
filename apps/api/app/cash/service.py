@@ -29,7 +29,15 @@ from app.buildings.models import (
     Person,
     Unit,
 )
-from app.cash.models import CashReceipt, Document, Expense, ExpenseDecision, ExpenseDispute, Reversal
+from app.cash.models import (
+    CashReceipt,
+    Document,
+    Expense,
+    ExpenseDecision,
+    ExpenseDispute,
+    PaidFrom,
+    Reversal,
+)
 from app.cash.schemas import (
     MAX_FILE_BYTES,
     BookEntryOut,
@@ -217,10 +225,20 @@ def record_expense(db: DbSession, user: User, condominium_id: uuid.UUID, data: E
         raise _invalid("assemblyDecision", "Разход от фонда иска решение на общото събрание")
     if not data.confirm_duplicate:
         _warn_if_duplicate(db, condominium_id, data, document)
+    if data.paid_from == PaidFrom.CASH:
+        # Nobody can pay out more cash than there is in the box.
+        in_box = _locked_balance(db, condominium_id)
+        if data.amount_cents > in_box:
+            raise _invalid(
+                "amountCents",
+                f"В касата има {_euro(max(in_box, 0))}. "
+                "Ако е платено от банковата сметка, избери „По сметка“.",
+            )
 
     expense = Expense(
         condominium_id=condominium_id,
         amount_cents=data.amount_cents,
+        paid_from=data.paid_from,
         spent_on=data.spent_on,
         category=data.category,
         supplier=data.supplier.strip(),
@@ -339,6 +357,15 @@ def reverse(db: DbSession, user: User, data: ReversalIn) -> None:
         raise ApiError(
             409, ErrorCode.VALIDATION_FAILED, "Already reversed", {"_": "Записът вече е сторниран"}
         )
+    if isinstance(target, CashReceipt) and target.payment.amount_cents > _locked_balance(
+        db, target.condominium_id
+    ):
+        raise ApiError(
+            409,
+            ErrorCode.VALIDATION_FAILED,
+            "The cash is already spent",
+            {"_": "Парите от тази разписка вече са похарчени. Първо сторнирай разхода от касата."},
+        )
 
     db.add(
         Reversal(
@@ -378,7 +405,9 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
         raise _not_found()
 
     receipts = db.scalars(select(CashReceipt).where(CashReceipt.condominium_id == condominium.id)).all()
-    expenses = db.scalars(select(Expense).where(Expense.condominium_id == condominium.id)).all()
+    all_expenses = db.scalars(select(Expense).where(Expense.condominium_id == condominium.id)).all()
+    # Paid from the bank account: in the reports, but never through the cash box.
+    expenses = [e for e in all_expenses if e.paid_from == PaidFrom.CASH]
     reversals = db.scalars(select(Reversal).where(Reversal.condominium_id == condominium.id)).all()
     reversed_receipts = {r.receipt_id for r in reversals if r.receipt_id}
     reversed_expenses = {r.expense_id for r in reversals if r.expense_id}
@@ -422,6 +451,8 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
         if rev.receipt_id:
             original = receipt_by_id[rev.receipt_id]
             label, amount = f"№ {original.number:06d}", -original.payment.amount_cents
+        elif rev.expense_id not in expense_by_id:
+            continue
         else:
             original = expense_by_id[rev.expense_id]
             label, amount = original.supplier, original.amount_cents
@@ -446,7 +477,7 @@ def cash_book(db: DbSession, user: User, building_id: uuid.UUID, condominium_id:
         balance_cents=sum(entry.amount_cents for entry in entries),
         undocumented_this_month_cents=sum(
             e.amount_cents
-            for e in expenses
+            for e in all_expenses  # whatever it was paid from, the document is missing
             if e.no_document and e.id not in reversed_expenses and e.spent_on >= month
         ),
         entries=entries,
@@ -464,12 +495,34 @@ def cash_balance(db: DbSession, condominium_id: uuid.UUID) -> int:
             CashReceipt.condominium_id == condominium_id, ~_reversed(Reversal.receipt_id == CashReceipt.id)
         )
     )
-    spent = db.scalar(
-        select(func.coalesce(func.sum(Expense.amount_cents), 0)).where(
-            Expense.condominium_id == condominium_id, ~_reversed(Reversal.expense_id == Expense.id)
+    return int(income) - _spent(db, condominium_id, PaidFrom.CASH)
+
+
+def spent_from_account(db: DbSession, condominium_id: uuid.UUID) -> int:
+    """Expenses paid from the bank account, without reversed records."""
+    return _spent(db, condominium_id, PaidFrom.ACCOUNT)
+
+
+def _spent(db: DbSession, condominium_id: uuid.UUID, source: PaidFrom) -> int:
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(Expense.amount_cents), 0)).where(
+                Expense.condominium_id == condominium_id,
+                Expense.paid_from == source,
+                ~_reversed(Reversal.expense_id == Expense.id),
+            )
         )
     )
-    return int(income) - int(spent)
+
+
+def _locked_balance(db: DbSession, condominium_id: uuid.UUID) -> int:
+    """The balance, with the condominium's row locked: two payouts at once cannot both use the last cash."""
+    db.scalar(select(Condominium.id).where(Condominium.id == condominium_id).with_for_update())
+    return cash_balance(db, condominium_id)
+
+
+def _euro(cents: int) -> str:
+    return f"{cents // 100},{cents % 100:02d} €"
 
 
 def expenses_of(db: DbSession, condominium_id: uuid.UUID, month=None) -> list[Expense]:
@@ -682,6 +735,7 @@ def _expense_out(db: DbSession, user: User, expense: Expense) -> ExpenseOut:
         condominium_id=expense.condominium_id,
         building_id=condominium.building_id,
         amount_cents=expense.amount_cents,
+        paid_from=expense.paid_from,
         spent_on=expense.spent_on,
         category=expense.category,
         supplier=expense.supplier,

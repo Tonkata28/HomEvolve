@@ -31,9 +31,9 @@ export function CommunityScreen() {
   const management = hasManagement && params.get('view') === 'management';
 
   return (
-    <div className="app-column flex flex-col">
+    <div className={`app-column flex flex-col ${tab === 'chat' || management ? '' : 'app-wide'}`}>
       <PhotoBand />
-      <main className="relative flex flex-1 flex-col px-[18px] pt-[max(24px,calc(env(safe-area-inset-top)+12px))] pb-[calc(110px+env(safe-area-inset-bottom))]">
+      <main className="relative flex flex-1 flex-col px-[18px] pt-[max(24px,calc(env(safe-area-inset-top)+12px))] pb-[calc(110px+env(safe-area-inset-bottom))] lg:pb-0">
         <BuildingHeader
           building={home.data?.building}
           pathFor={(id) => `/buildings/${id}/community?tab=${tab}`}

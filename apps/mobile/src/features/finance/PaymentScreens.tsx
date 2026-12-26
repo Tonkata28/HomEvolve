@@ -6,6 +6,7 @@ import { BuildingHeader } from '../../components/BuildingHeader';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
@@ -78,7 +79,7 @@ export function PayScreen() {
           <ChevronLeft size={24} strokeWidth={2} aria-hidden="true" />
           <h1 className="type-title-2">{t.finance.payment}</h1>
         </Link>
-        {finance.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+        {finance.isPending && <Skeleton />}
         {finance.isError && <FormMessage kind="error">{errorMessage(finance.error)}</FormMessage>}
         <div className="flex flex-col gap-3.5">
           {months.map((month, index) =>
@@ -108,7 +109,7 @@ export function PayScreen() {
       </main>
 
       {unit && months.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-(--app-max-width) rounded-t-xl bg-surface px-6 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-bottom-bar">
+        <div className="fixed right-0 bottom-0 left-(--sidebar-width) z-30 mx-auto max-w-(--app-max-width) rounded-t-xl bg-surface px-6 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-bottom-bar">
           <p className="type-caption text-text-muted">{t.finance.selected}</p>
           <div className="mt-1 flex items-baseline justify-between gap-3">
             <p className="type-display text-action">{euro(total)}</p>

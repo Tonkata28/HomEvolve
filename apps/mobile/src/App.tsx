@@ -1,5 +1,6 @@
-import { ReactNode, useEffect, lazy, Suspense } from 'react';
+import { ReactNode, useEffect, useState, lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { UnlockScreen } from './features/access/UnlockScreen';
 import { useAuth } from './features/auth/auth-context';
 import { NotificationsScreen } from './features/notifications/NotificationsScreen';
@@ -29,6 +30,9 @@ import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { RegisterScreen } from './features/auth/RegisterScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
+import { FirstStepsTracker } from './features/home/FirstSteps';
+import { InviteNeighboursScreen } from './features/home/InviteNeighboursScreen';
+import { OfflineBanner, OfflineScreen } from './features/auth/OfflineScreen';
 import { SplashScreen } from './features/auth/SplashScreen';
 import { VerifyEmailLinkScreen } from './features/auth/VerifyEmailLinkScreen';
 import { VerifyEmailSentScreen } from './features/auth/VerifyEmailSentScreen';
@@ -81,11 +85,28 @@ import {
   ProfileScreen,
   VerifyProfileScreen,
 } from './features/profile/ProfileScreens';
+import { refreshSession } from './lib/api-client';
 import { useRealtime } from './lib/realtime';
 import { clearReturnTo, peekReturnTo, peekSignOutNotice, rememberReturnTo } from './lib/return-to';
 
 /** Route table. Signed-out screens redirect to home once a session exists, and vice versa. */
 const MeetingRoomScreen = lazy(() => import('./features/community/MeetingRoomScreen'));
+
+function OfflineStart() {
+  const [retrying, setRetrying] = useState(false);
+  return (
+    <OfflineScreen
+      retrying={retrying}
+      onRetry={() => {
+        setRetrying(true);
+        // A success is announced to the auth provider, which opens the app.
+        void refreshSession()
+          .catch(() => null)
+          .finally(() => setRetrying(false));
+      }}
+    />
+  );
+}
 
 export function App() {
   const auth = useAuth();
@@ -95,11 +116,17 @@ export function App() {
   if (auth.status === 'loading') {
     return <SplashScreen />;
   }
+  if (auth.status === 'offline') {
+    return <OfflineStart />;
+  }
 
   return (
     <>
       {/* Push on this device follows the signed-in account; a tapped message opens its place. */}
       <PushBridge />
+      {auth.status === 'signedIn' && <DesktopSidebar />}
+      <OfflineBanner />
+      <FirstStepsTracker />
       <Routes>
         <Route
           path="/login"
@@ -435,6 +462,14 @@ export function App() {
           element={
             <SignedInOnly>
               <ManagementScreen />
+            </SignedInOnly>
+          }
+        />
+        <Route
+          path="/buildings/:buildingId/manage/invite"
+          element={
+            <SignedInOnly>
+              <InviteNeighboursScreen />
             </SignedInOnly>
           }
         />

@@ -222,7 +222,7 @@ export function BottomSheet({
     return () => window.removeEventListener('keydown', close);
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center lg:pl-(--sidebar-width)">
       <button
         type="button"
         aria-label={t.chat.close}
@@ -233,10 +233,10 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="relative w-full max-w-(--app-max-width) rounded-t-[24px] bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]"
+        className="relative w-full max-w-[480px] rounded-t-[24px] bg-surface px-6 pt-3 lg:rounded-[24px] pb-[max(24px,env(safe-area-inset-bottom))]"
       >
         <span
-          className="mx-auto mb-3 block h-1 w-10 rounded-pill bg-border-strong"
+          className="mx-auto mb-3 block h-1 w-10 rounded-pill lg:invisible bg-border-strong"
           aria-hidden="true"
         />
         {children}

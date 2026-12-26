@@ -19,6 +19,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
 import { TextField } from '../../components/TextField';
+import { Skeleton } from '../../components/Skeleton';
 import { apiFile } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
@@ -89,7 +90,7 @@ export function DocumentsScreen() {
         ) : undefined
       }
     >
-      {library.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {library.isPending && <Skeleton />}
       {library.isError && <FormMessage kind="error">{errorMessage(library.error)}</FormMessage>}
       {data && total === 0 && !canUpload && <Empty />}
       {data && (total > 0 || canUpload) && (
@@ -247,8 +248,7 @@ function SearchResults({ buildingId, query }: { buildingId: string; query: strin
     const name = itemTitle(item).toLocaleLowerCase('bg-BG');
     return words.every((word) => name.includes(word));
   });
-  if (results.some((r) => r.isPending))
-    return <p className="type-body text-text-muted">{t.common.loading}</p>;
+  if (results.some((r) => r.isPending)) return <Skeleton />;
   if (found.length === 0)
     return (
       <p className="type-body rounded-xl bg-surface p-4 text-text-muted">
@@ -295,7 +295,7 @@ export function ShelfScreen() {
         ) : undefined
       }
     >
-      {items.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {items.isPending && <Skeleton />}
       {items.isError && <FormMessage kind="error">{errorMessage(items.error)}</FormMessage>}
       {items.data?.length === 0 && (
         <p className="type-body rounded-xl bg-surface p-4 text-text-muted">
@@ -526,7 +526,7 @@ export function OffersScreen() {
         ) : undefined
       }
     >
-      {offers.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {offers.isPending && <Skeleton />}
       {offers.isError && <FormMessage kind="error">{errorMessage(offers.error)}</FormMessage>}
       {offers.data?.length === 0 && (
         <p className="type-body rounded-xl bg-surface p-4 text-text-muted">

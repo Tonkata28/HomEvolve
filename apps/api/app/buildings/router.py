@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.router import CurrentUser
-from app.buildings import dossier, history, house_book, registers, service, setup, units
+from app.buildings import dossier, history, house_book, invite_poster, registers, service, setup, units
 from app.buildings.schemas import (
     AboutOut,
     AbsenceIn,
@@ -110,6 +110,22 @@ def create_building(body: CreateBuildingIn, user: CurrentUser, db: Db) -> Create
 @router.post("/condominiums/{condominium_id}/manager-invites", status_code=201)
 def create_manager_invite(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> InviteOut:
     return setup.create_invite(db, user, condominium_id)
+
+
+@router.get("/condominiums/{condominium_id}/invite-qr.svg")
+def invite_qr(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> Response:
+    """The QR code of the join link, for the manager's screen."""
+    return Response(invite_poster.qr_svg(db, user, condominium_id), media_type="image/svg+xml")
+
+
+@router.get("/condominiums/{condominium_id}/invite-poster.pdf")
+def invite_poster_pdf(condominium_id: uuid.UUID, user: CurrentUser, db: Db) -> Response:
+    """The same QR code as an A4 page to print and hang in the entrance."""
+    return Response(
+        invite_poster.poster_pdf(db, user, condominium_id),
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="pokana-homevolve.pdf"'},
+    )
 
 
 # Limited like a password: invite links must not be guessable.

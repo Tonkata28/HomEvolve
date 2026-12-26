@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
+import { Skeleton } from '../../components/Skeleton';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
@@ -59,6 +60,7 @@ export function SignalsTab({ buildingId }: { buildingId: string }) {
           </button>
         ))}
       </div>
+      {list.isPending && <Skeleton />}
       {list.isError && <FormMessage kind="error">{errorMessage(list.error)}</FormMessage>}
       {list.data?.length === 0 && (
         <p className="type-body py-4 text-center text-text-muted">

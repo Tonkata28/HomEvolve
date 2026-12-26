@@ -48,13 +48,15 @@ test('an owner opens "Моят вход" and an offline controller is reported a
   const lock = page.getByRole('link', { name: 'Отключи входа' });
   await expect(lock).toBeVisible();
   await shot(page, 'home-lock');
-  await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
-  await expect(lock).toBeHidden();
-  // Tap the dimmed top of the screen: on a small phone the menu covers the middle.
-  await page
-    .getByRole('button', { name: 'Затвори менюто' })
-    .first()
-    .click({ position: { x: 8, y: 8 } });
+  if (test.info().project.name !== 'desktop') {
+    await page.getByRole('button', { name: 'Отвори менюто „Още“' }).click();
+    await expect(lock).toBeHidden();
+    // Tap the dimmed top of the screen: on a small phone the menu covers the middle.
+    await page
+      .getByRole('button', { name: 'Затвори менюто' })
+      .first()
+      .click({ position: { x: 8, y: 8 } });
+  }
 
   await lock.click();
   await expect(page.getByRole('heading', { name: 'Моят вход' })).toBeVisible();

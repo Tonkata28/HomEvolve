@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { CashChecksSection } from './CashChecks';
-import { ChevronRight, Download, ReceiptText } from 'lucide-react';
+import { ChevronRight, Download, FileText, ReceiptText } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
+import { Skeleton } from '../../components/Skeleton';
+import { openPdf } from '../community/meetings-api';
 import { apiFile } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
@@ -233,6 +235,7 @@ export function ReportsScreen() {
       }
     >
       {query.isError && <FormMessage kind="error">{errorMessage(query.error)}</FormMessage>}
+      {query.isPending && <Skeleton shape="card" />}
       {report && (
         <div className="flex flex-col gap-3.5">
           <section className="rounded-xl bg-surface p-4">
@@ -294,6 +297,30 @@ export function ReportsScreen() {
               <span className="type-body-strong flex-1 text-text">{t.finance.downloadCsv}</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setDownloadError(null);
+              const place = condominiumId ? `condominiumId=${condominiumId}&` : '';
+              openPdf(
+                `/buildings/${buildingId}/finance/annual.pdf?${place}year=${report.period.slice(0, 4)}`,
+              ).catch(setDownloadError);
+            }}
+            className="flex items-center gap-3.5 rounded-xl bg-surface p-4 text-left"
+          >
+            <span
+              className="flex size-11 shrink-0 items-center justify-center rounded-md bg-action-soft text-action"
+              aria-hidden="true"
+            >
+              <FileText size={22} strokeWidth={1.7} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="type-body-strong block text-text">
+                {t.finance.annualReport(report.period.slice(0, 4))}
+              </span>
+              <span className="type-caption block text-text-muted">{t.finance.annualHint}</span>
+            </span>
+          </button>
           {downloadError ? (
             <FormMessage kind="error">{errorMessage(downloadError)}</FormMessage>
           ) : null}
