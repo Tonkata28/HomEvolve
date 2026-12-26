@@ -236,6 +236,44 @@ def test_rotation_revocation_and_replaced_socket(live, b, db):
         error_closed(line, 4401, "Device authentication revoked")
 
 
+def test_pulses_do_not_touch_the_database(live, b, monkeypatch):
+    """A query every second would never let the Neon database sleep and would use up its quota."""
+    client, _ = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        init(line, b)
+        reads = []
+        monkeypatch.setattr(device_endpoint.device_security, "active_version", reads.append)
+        for _ in range(5):
+            line.send_json({"type": "pulse"})
+        line.send_json({"type": "unknown"})
+        error_closed(line)  # all pulses before it were handled
+        assert reads == []
+
+
+def test_revoked_device_gets_no_command_even_before_its_next_pulse(live, b, db):
+    client, registry = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        init(line, b)
+        db.get(AccessDevice, b["device"]).key_version = 2
+        db.commit()
+        assert not registry.send_unlock(b["device"], uuid.uuid4(), utcnow() + timedelta(seconds=10))
+        line.send_json({"type": "pulse"})
+        error_closed(line, 4401, "Device authentication revoked")  # the first message is not an unlock
+
+
+def test_feedback_after_rotation_is_refused(live, b, db):
+    client, _ = live
+    with client.websocket_connect("/api/devices/ws") as line:
+        init(line, b)
+        request = press(client, b).json()
+        line.receive_json()
+        db.get(AccessDevice, b["device"]).key_version = 2
+        db.commit()
+        line.send_json({"type": "feedback", "request_id": request["id"], "code": 200})
+        error_closed(line, 4401, "Device authentication revoked")
+    wait_status(client, b, request["id"], "FAILED")
+
+
 def test_disconnected_commands_are_not_queued(live, b):
     client, registry = live
     with client.websocket_connect("/api/devices/ws") as line:
