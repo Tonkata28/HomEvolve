@@ -53,6 +53,29 @@ body {
   .app-column {
     box-shadow: none;
   }
+  /* Signed out there is no menu: the photo fills the window, the form stands in a panel on it. */
+  .auth-page {
+    overflow: visible;
+  }
+  .auth-page .photo-band {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    --photo-band-height: 100%;
+    --photo-band-opacity-auth: 0.55;
+    --photo-band-fade: linear-gradient(
+      color-mix(in srgb, var(--color-bg) 30%, transparent),
+      color-mix(in srgb, var(--color-bg) 72%, transparent)
+    );
+  }
+  .auth-panel {
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 16px 44px rgb(11 46 77 / 0.18);
+    /* White fields on a nearly white panel need an edge (TextField). */
+    --field-edge: inset 0 0 0 1px var(--color-border-strong);
+  }
   :root[data-shell] {
     --sidebar-width: 256px;
     --app-max-width: 760px;

@@ -22,13 +22,6 @@ export const en1 = {
     banner: 'No internet connection',
   },
 
-  welcome: {
-    title: 'The whole building in one place',
-    money: 'Fees, cash and reports everyone can see',
-    people: 'Chat with neighbours, polls and meetings',
-    building: 'Repairs, documents and access to the entrance',
-  },
-
   login: {
     title: 'Sign in',
     email: 'Email',
