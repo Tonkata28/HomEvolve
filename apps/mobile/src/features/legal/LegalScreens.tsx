@@ -12,7 +12,7 @@ import { t } from '../../strings';
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <div className="app-column">
+    <div className="app-column lg:[--app-max-width:760px]">
       <main className="px-(--screen-gutter) pt-[max(24px,calc(env(safe-area-inset-top)+12px))] pb-10">
         <button
           type="button"

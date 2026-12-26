@@ -7,6 +7,7 @@ import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
 import { fetchHome, homeKey } from '../home/home-api';
@@ -52,11 +53,11 @@ export function FinanceScreen() {
         : 'management';
 
   return (
-    <div className="app-column flex flex-col">
+    <div className="app-column app-wide flex flex-col">
       <PhotoBand />
       <main className="relative flex flex-1 flex-col px-[18px] pt-[max(24px,calc(env(safe-area-inset-top)+12px))] pb-[calc(120px+env(safe-area-inset-bottom))]">
         <BuildingHeader building={data?.building} pathFor={(id) => `/buildings/${id}/finance`} />
-        {home.isPending && <p className="type-body mt-6 text-text-muted">{t.common.loading}</p>}
+        {home.isPending && <Skeleton className="mt-6" />}
         {home.isError && (
           <div className="mt-6">
             <FormMessage kind="error">{errorMessage(home.error)}</FormMessage>
@@ -111,7 +112,7 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
             : undefined
         }
       />
-      {finance.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {finance.isPending && <Skeleton />}
       {finance.isError && <FormMessage kind="error">{errorMessage(finance.error)}</FormMessage>}
       {/* With one apartment there are no chips, so its label says which one this is: a manager
           of entrance Б who lives in entrance А must see that these are entrance А's fees. */}
@@ -134,9 +135,11 @@ function PersonalFinance({ buildingId }: { buildingId: string }) {
         </div>
       )}
       {unit && (
-        <div className="flex flex-col gap-3.5">
+        <div className="cards flex flex-col gap-3.5">
           {paidCents ? (
-            <FormMessage kind="success">{t.finance.paidNow(euro(paidCents))}</FormMessage>
+            <div className="cards-full">
+              <FormMessage kind="success">{t.finance.paidNow(euro(paidCents))}</FormMessage>
+            </div>
           ) : null}
           {unit.history.some((m) => m.chargedCents > 0) && (
             <FeeChart history={unit.history} unitLabel={unit.unitLabel} />
@@ -428,7 +431,7 @@ function ManagementFinanceView({ buildingId }: { buildingId: string }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: financeKey(buildingId) }),
   });
 
-  if (query.isPending) return <p className="type-body mt-6 text-text-muted">{t.common.loading}</p>;
+  if (query.isPending) return <Skeleton className="mt-6" />;
   if (!data) return <FormMessage kind="error">{errorMessage(query.error)}</FormMessage>;
 
   const base = `/buildings/${buildingId}/finance`;
@@ -458,7 +461,7 @@ function ManagementFinanceView({ buildingId }: { buildingId: string }) {
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-3.5">
+      <div className="cards flex flex-col gap-3.5">
         {data.chargedCents === 0 ? (
           <section className="rounded-xl bg-surface p-4">
             <h2 className="type-title-2 text-text">
@@ -503,53 +506,57 @@ function ManagementFinanceView({ buildingId }: { buildingId: string }) {
           </section>
         )}
 
-        <CashCard
-          to={`${base}/cash?${condo}`}
-          balance={data.cashBalanceCents}
-          awaiting={data.awaitingController}
-        />
+        <div className="flex flex-col gap-3.5">
+          <CashCard
+            to={`${base}/cash?${condo}`}
+            balance={data.cashBalanceCents}
+            awaiting={data.awaitingController}
+          />
 
-        <h2 className="type-title-3 mt-1 text-text">{t.finance.notPaid}</h2>
-        <section className="rounded-xl bg-surface px-4 py-2">
-          {data.unpaid.length === 0 ? (
-            <p className="type-body py-2 text-text-muted">{t.finance.noneLate}</p>
-          ) : (
-            <>
-              <ul>
-                {data.unpaid.slice(0, 2).map((unit) => (
-                  <UnpaidRow key={unit.unitId} unit={unit} />
-                ))}
-              </ul>
-              <Link
-                to={`${base}/unpaid?${condo}`}
-                className="type-link flex items-center justify-between py-3 text-action"
-              >
-                {t.finance.seeAll(data.unpaid.length, euroShort(unpaidTotal))}
-                <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
-              </Link>
-            </>
+          <h2 className="type-title-3 mt-1 text-text">{t.finance.notPaid}</h2>
+          <section className="rounded-xl bg-surface px-4 py-2">
+            {data.unpaid.length === 0 ? (
+              <p className="type-body py-2 text-text-muted">{t.finance.noneLate}</p>
+            ) : (
+              <>
+                <ul>
+                  {data.unpaid.slice(0, 2).map((unit) => (
+                    <UnpaidRow key={unit.unitId} unit={unit} />
+                  ))}
+                </ul>
+                <Link
+                  to={`${base}/unpaid?${condo}`}
+                  className="type-link flex items-center justify-between py-3 text-action"
+                >
+                  {t.finance.seeAll(data.unpaid.length, euroShort(unpaidTotal))}
+                  <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+                </Link>
+              </>
+            )}
+          </section>
+
+          {generate.isSuccess && (
+            <FormMessage kind="success">{t.finance.charged(generate.data.created)}</FormMessage>
           )}
-        </section>
-
-        {generate.isSuccess && (
-          <FormMessage kind="success">{t.finance.charged(generate.data.created)}</FormMessage>
-        )}
-        {generate.isError && <FormMessage kind="error">{errorMessage(generate.error)}</FormMessage>}
-        <div className="grid grid-cols-2 gap-2.5">
-          <PillButton
-            disabled={!data.hasRules || data.nextMonthCharged || generate.isPending}
-            onClick={() => generate.mutate(data)}
-          >
-            {data.nextMonthCharged
-              ? t.finance.monthCharged(monthName(data.nextMonth, true))
-              : t.finance.chargeMonth(monthName(data.nextMonth))}
-          </PillButton>
-          <Link
-            to={`${base}/rules?${condo}`}
-            className="type-caption-strong flex min-h-10 items-center justify-center rounded-pill bg-surface px-3 text-center text-action"
-          >
-            {t.finance.rules}
-          </Link>
+          {generate.isError && (
+            <FormMessage kind="error">{errorMessage(generate.error)}</FormMessage>
+          )}
+          <div className="grid grid-cols-2 gap-2.5">
+            <PillButton
+              disabled={!data.hasRules || data.nextMonthCharged || generate.isPending}
+              onClick={() => generate.mutate(data)}
+            >
+              {data.nextMonthCharged
+                ? t.finance.monthCharged(monthName(data.nextMonth, true))
+                : t.finance.chargeMonth(monthName(data.nextMonth))}
+            </PillButton>
+            <Link
+              to={`${base}/rules?${condo}`}
+              className="type-caption-strong flex min-h-10 items-center justify-center rounded-pill bg-surface px-3 text-center text-action"
+            >
+              {t.finance.rules}
+            </Link>
+          </div>
         </div>
       </div>
     </>

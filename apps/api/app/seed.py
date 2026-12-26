@@ -229,7 +229,7 @@ DEMO_INVOICE = (
 def seed_cash(db: DbSession) -> bool:
     """The cash book of „Изгрев“: a receipt, an invoice, a craftsman without one, and a controller."""
     from app.cash import service as cash
-    from app.cash.models import CashReceipt
+    from app.cash.models import CashReceipt, PaidFrom
     from app.cash.schemas import ControllerIn, DocumentIn, ExpenseIn, IncomeIn
 
     izgrev = db.scalar(select(Condominium).where(Condominium.join_code == "IZGREV55"))
@@ -264,6 +264,7 @@ def seed_cash(db: DbSession) -> bool:
         izgrev.id,
         ExpenseIn(
             amount_cents=2400,
+            paid_from=PaidFrom.ACCOUNT,
             spent_on=today,
             category=FeeCategory.MAINTENANCE,
             supplier="Електро Сервиз ЕООД",

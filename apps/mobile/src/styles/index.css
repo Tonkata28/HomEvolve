@@ -45,6 +45,58 @@ body {
 }
 
 /*
+ * A computer-sized window while signed in (components/DesktopSidebar.tsx sets data-shell): the menu
+ * stands on the left and the screens get room. Forms and lists stay readable at 760 px; the
+ * screens marked .app-wide lay their cards out in two columns.
+ */
+@media (min-width: 1024px) {
+  .app-column {
+    box-shadow: none;
+  }
+  :root[data-shell] {
+    --sidebar-width: 256px;
+    --app-max-width: 760px;
+  }
+  :root[data-shell] body {
+    padding-left: var(--sidebar-width);
+    overflow-x: clip;
+  }
+  :root[data-shell] .app-wide {
+    --app-max-width: 1160px;
+  }
+  :root[data-shell] .app-wide .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  :root[data-shell] .app-wide .cards-full {
+    grid-column: 1 / -1;
+  }
+  /* Cards that keep their height: each column fills on its own, without gaps under short cards. */
+  :root[data-shell] .app-wide .cards-flow {
+    display: block;
+    columns: 2;
+    column-gap: 14px;
+  }
+  :root[data-shell] .app-wide .cards-flow > * {
+    break-inside: avoid;
+    margin-bottom: 14px;
+  }
+  :root[data-shell] .app-wide .cards-flow > .cards-full {
+    column-span: all;
+  }
+  /* The photo runs behind the whole page, not only behind the column. */
+  :root[data-shell] .app-column:not(.overflow-hidden) {
+    overflow: visible;
+  }
+  :root[data-shell] .photo-band {
+    right: auto;
+    left: calc(50% - (100vw - var(--sidebar-width)) / 2);
+    width: calc(100vw - var(--sidebar-width));
+  }
+}
+
+/*
  * One visible focus style for keyboard users everywhere.
  * It lives in the base layer so a component can replace it (text fields draw their own ring).
  */

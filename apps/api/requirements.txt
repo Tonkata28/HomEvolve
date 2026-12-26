@@ -137,6 +137,8 @@ requests==2.34.2
     #   homevolve-api
     #   pywebpush
     #   stripe
+segno==1.6.6
+    # via homevolve-api
 sqlalchemy==2.1.8
     # via
     #   alembic

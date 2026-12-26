@@ -25,9 +25,10 @@ export function BuildingHeader({
   pathFor: (buildingId: string) => string;
 }) {
   return (
-    <>
+    // On a computer the logo and the contacts are in the menu: the building and the buttons share a row.
+    <div className="lg:flex lg:flex-row-reverse lg:items-center lg:gap-4">
       <header className="flex items-center justify-between">
-        <Link to="/home" aria-label={t.home.allBuildings}>
+        <Link to="/home" aria-label={t.home.allBuildings} className="lg:hidden">
           <BrandLogo size={40} className="size-10" />
         </Link>
         <div className="flex items-center gap-2.5">
@@ -35,7 +36,7 @@ export function BuildingHeader({
             <Link
               to={`/buildings/${building.id}/community/contacts`}
               aria-label={t.home.contacts}
-              className="flex size-11 items-center justify-center rounded-pill bg-surface text-action"
+              className="flex size-11 items-center justify-center rounded-pill bg-surface text-action lg:hidden"
             >
               <Contact size={20} strokeWidth={1.8} />
             </Link>
@@ -45,7 +46,7 @@ export function BuildingHeader({
         </div>
       </header>
       {building && <BuildingSwitcher building={building} pathFor={pathFor} />}
-    </>
+    </div>
   );
 }
 
@@ -62,7 +63,7 @@ function BuildingSwitcher({
   const overview = useQuery({ queryKey: overviewKey, queryFn: fetchOverview, enabled: open });
 
   return (
-    <div className="relative mt-4">
+    <div className="relative mt-4 lg:mt-0 lg:flex-1">
       <button
         type="button"
         aria-expanded={open}
@@ -127,7 +128,10 @@ export function ViewTabs({
   personalLabel?: string;
 }) {
   return (
-    <div role="tablist" className="mx-3 mt-4 flex rounded-pill bg-action-soft p-1">
+    <div
+      role="tablist"
+      className="mx-3 mt-4 flex lg:mx-0 lg:max-w-md rounded-pill bg-action-soft p-1"
+    >
       {(['personal', 'management'] as const).map((option) => (
         <button
           key={option}

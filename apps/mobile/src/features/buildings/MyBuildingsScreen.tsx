@@ -22,6 +22,7 @@ import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { ProfileButton } from '../../components/ProfileMenu';
 import { RoundButton } from '../../components/RoundButton';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import { euro } from '../finance/finance-api';
@@ -93,25 +94,44 @@ export function MyBuildingsScreen() {
         ) : undefined
       }
     >
-      {overview.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {overview.isPending && <Skeleton />}
       {overview.isError && <FormMessage kind="error">{errorMessage(overview.error)}</FormMessage>}
 
       {isEmpty && (
-        <section className="rounded-xl bg-surface p-6">
-          <h2 className="type-title-2 text-text">{t.buildings.emptyTitle}</h2>
-          <p className="type-body mt-3 text-text-muted">{t.buildings.emptyText}</p>
-          <Button size="regular" className="mt-5" onClick={() => navigate('/join')}>
-            {t.buildings.joinButton}
-          </Button>
-          <Button
-            size="regular"
-            variant="secondary"
-            className="mt-3 bg-action-soft"
-            onClick={() => navigate('/buildings/new')}
-          >
-            {t.buildings.createButton}
-          </Button>
-        </section>
+        <>
+          <section className="rounded-xl bg-surface p-6">
+            <h2 className="type-title-2 text-text">{t.buildings.emptyTitle}</h2>
+            <p className="type-body mt-3 text-text-muted">{t.buildings.emptyText}</p>
+            <Button size="regular" className="mt-5" onClick={() => navigate('/join')}>
+              {t.buildings.joinButton}
+            </Button>
+            <Button
+              size="regular"
+              variant="secondary"
+              className="mt-3 bg-action-soft"
+              onClick={() => navigate('/buildings/new')}
+            >
+              {t.buildings.createButton}
+            </Button>
+          </section>
+          <h2 className="type-title-3 mt-7 text-text">{t.buildings.howTitle}</h2>
+          <ol className="mt-3 flex flex-col gap-3">
+            {t.buildings.howSteps.map((step, i) => (
+              <li key={step.title} className="flex gap-3.5 rounded-xl bg-surface p-4">
+                <span
+                  className="type-body-strong flex size-9 shrink-0 items-center justify-center rounded-pill bg-action-soft text-action"
+                  aria-hidden="true"
+                >
+                  {i + 1}
+                </span>
+                <span>
+                  <span className="type-body-strong block text-text">{step.title}</span>
+                  <span className="type-caption mt-0.5 block text-text-muted">{step.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
 
       {overview.data && overview.data.buildings.length > 0 && (

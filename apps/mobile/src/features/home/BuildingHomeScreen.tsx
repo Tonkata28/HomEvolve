@@ -6,9 +6,11 @@ import { BottomNav } from '../../components/BottomNav';
 import { BuildingHeader, ViewTabs } from '../../components/BuildingHeader';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
 import { accessKey, fetchAccess } from '../access/access-api';
+import { FirstSteps } from './FirstSteps';
 import {
   CollectedCard,
   DueAndPoll,
@@ -44,12 +46,12 @@ export function BuildingHomeScreen() {
   const current = tab ?? (hasPersonal ? 'personal' : 'management');
 
   return (
-    <div className="app-column flex flex-col">
+    <div className="app-column app-wide flex flex-col">
       <PhotoBand />
       <main className="relative flex flex-1 flex-col px-[18px] pt-[max(24px,calc(env(safe-area-inset-top)+12px))] pb-[calc(120px+env(safe-area-inset-bottom))]">
         <BuildingHeader building={data?.building} pathFor={(id) => `/buildings/${id}`} />
 
-        {home.isPending && <p className="type-body mt-6 text-text-muted">{t.common.loading}</p>}
+        {home.isPending && <Skeleton className="mt-6" />}
         {home.isError && (
           <div className="mt-6">
             <FormMessage kind="error">{errorMessage(home.error)}</FormMessage>
@@ -60,16 +62,20 @@ export function BuildingHomeScreen() {
           <>
             {hasPersonal && hasManagement && <ViewTabs value={current} onChange={setTab} />}
 
-            <div className="mt-4 flex flex-col gap-3.5">
+            <div className="cards-flow mt-4 flex flex-col gap-3.5">
               {current === 'personal' ? (
                 <>
-                  <DueAndPoll buildingId={buildingId} />
+                  <div className="cards-full">
+                    <DueAndPoll buildingId={buildingId} />
+                  </div>
+                  <FirstSteps buildingId={buildingId} home={data} view="personal" />
                   <UpcomingCard buildingId={buildingId} always />
                   <MonthlyFeeCard buildingId={buildingId} />
                 </>
               ) : (
                 <>
                   <ManagementView home={data} buildingId={buildingId} />
+                  <FirstSteps buildingId={buildingId} home={data} view="management" />
                   <CollectedCard buildingId={buildingId} />
                   <UpcomingCard buildingId={buildingId} />
                   <SignalsToProcessCard buildingId={buildingId} />
@@ -83,7 +89,7 @@ export function BuildingHomeScreen() {
         <Link
           to={`/buildings/${buildingId}/access`}
           aria-label={t.access.unlockFab}
-          className="fixed right-[max(18px,calc((100vw-var(--app-max-width))/2+18px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 flex size-[52px] items-center justify-center rounded-pill bg-action text-action-text shadow-fab"
+          className="fixed right-[max(18px,calc((100vw-var(--sidebar-width)-var(--app-max-width))/2+18px))] bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 flex size-[52px] items-center justify-center rounded-pill bg-action text-action-text shadow-fab"
         >
           <Lock size={22} strokeWidth={1.9} aria-hidden="true" />
         </Link>

@@ -31,6 +31,7 @@ import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import { receiptNumber } from '../finance/cash-api';
@@ -87,7 +88,7 @@ export function NotificationsScreen() {
       }
     >
       <PushInvite />
-      {list.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {list.isPending && <Skeleton />}
       {list.isError && <FormMessage kind="error">{errorMessage(list.error)}</FormMessage>}
       {list.data && items.length === 0 && (
         <div className="mt-6 flex flex-col items-center text-center">

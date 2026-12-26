@@ -8,6 +8,8 @@ interface AppLayoutProps {
   /** Optional button on the title's right, e.g. "+" (Figma 745:2473). */
   trailing?: ReactNode;
   description?: string;
+  /** Two columns of cards on a computer-sized window. */
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -15,9 +17,16 @@ interface AppLayoutProps {
  * Frame of the signed-in screens: photo band, round button, title, content.
  * 24 px gutters as in the "Моите сгради" frames.
  */
-export function AppLayout({ leading, title, trailing, description, children }: AppLayoutProps) {
+export function AppLayout({
+  leading,
+  title,
+  trailing,
+  description,
+  wide = false,
+  children,
+}: AppLayoutProps) {
   return (
-    <div className="app-column flex flex-col">
+    <div className={`app-column flex flex-col ${wide ? 'app-wide' : ''}`}>
       <PhotoBand />
       <main className="relative flex flex-1 flex-col px-6 pt-[max(48px,calc(env(safe-area-inset-top)+16px))] pb-[max(32px,calc(env(safe-area-inset-bottom)+16px))]">
         {leading && <div className="mb-6 flex">{leading}</div>}
