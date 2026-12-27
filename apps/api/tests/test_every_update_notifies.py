@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.community.models import Poll
 from app.finance.charges import this_month
 from app.meetings.models import Meeting
-from app.notifications.reminders import meetings_soon, poll_results
+from app.notifications.reminders import INTERVAL_SECONDS, MEETING_LEAD, meetings_soon, poll_results
 
 
 def kinds(client, headers):
@@ -241,3 +241,8 @@ def test_documents_and_offers_reach_the_entrance(client, lib):
     told = latest(client, lib["georgi"])
     assert told["kind"] == "OFFER_CHOSEN" and told["params"]["company"] == "Покриви ООД"
     assert kinds(client, lib["maria"]) == []
+
+
+def test_reminder_interval_lets_the_database_sleep_but_misses_no_meeting():
+    assert INTERVAL_SECONDS >= 3 * 5 * 60  # Neon pauses after 5 idle minutes
+    assert INTERVAL_SECONDS <= MEETING_LEAD.total_seconds() / 2
