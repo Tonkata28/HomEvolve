@@ -6,6 +6,7 @@ from the database on every request, so taking a role away works immediately.
 """
 
 import uuid
+from collections.abc import Collection
 
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session as DbSession
@@ -153,6 +154,32 @@ def is_member(db: DbSession, user: User, condominium_id: uuid.UUID) -> bool:
         or is_controller(db, user, condominium_id)
         or _linked_in(db, user, condominium_id, Ownership)
         or _linked_in(db, user, condominium_id, Occupancy)
+    )
+
+
+def my_condominiums(db: DbSession, user: User, building_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The condominiums of these buildings where is_member() is true, read with one query."""
+    in_role = exists().where(
+        Membership.condominium_id == Condominium.id,
+        Membership.role.in_([MemberRole.MANAGER, MemberRole.CONTROLLER]),
+        Membership.ended_at.is_(None),
+        Membership.person_id == Person.id,
+        Person.user_id == user.id,
+    )
+    in_unit = (
+        exists().where(
+            table.unit_id == Unit.id,
+            Unit.entrance_id == Entrance.id,
+            Entrance.condominium_id == Condominium.id,
+            table.ended_at.is_(None),
+            table.person_id.in_(acting_as(user)),
+        )
+        for table in (Ownership, Occupancy)
+    )
+    return set(
+        db.scalars(
+            select(Condominium.id).where(Condominium.building_id.in_(building_ids), or_(in_role, *in_unit))
+        )
     )
 
 

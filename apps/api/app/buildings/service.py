@@ -75,23 +75,36 @@ def overview(db: DbSession, user: User) -> OverviewOut:
             .where(Membership.person_id == person.id, Membership.ended_at.is_(None))
             .options(selectinload(Membership.person))
         ).all()
+        # Read together, not one building at a time: each query is a trip to the database.
+        managed = {
+            c.id: c
+            for c in db.scalars(
+                select(Condominium)
+                .where(Condominium.id.in_([m.condominium_id for m in memberships]))
+                .options(selectinload(Condominium.building), selectinload(Condominium.entrances))
+            )
+        }
         for membership in memberships:
             if membership.role != MemberRole.MANAGER:
                 continue  # controllers and cashiers get their own label later
-            condominium = db.get(Condominium, membership.condominium_id)
+            condominium = managed[membership.condominium_id]
             building = condominium.building
             whole = building.management_mode == ManagementMode.TOGETHER
             entrance = None if whole else ", ".join(e.name for e in condominium.entrances)
             add(building, RoleOut(kind="MANAGER", entrance=entrance, unit=None))
 
         for ownership in db.scalars(
-            select(Ownership).where(Ownership.person_id == person.id, Ownership.ended_at.is_(None))
+            select(Ownership)
+            .where(Ownership.person_id == person.id, Ownership.ended_at.is_(None))
+            .options(_unit_with_building(Ownership))
         ):
             unit = ownership.unit
             add(unit.entrance.building, RoleOut(kind="OWNER", entrance=unit.entrance.name, unit=unit.number))
 
         for occupancy in db.scalars(
-            select(Occupancy).where(Occupancy.person_id == person.id, Occupancy.ended_at.is_(None))
+            select(Occupancy)
+            .where(Occupancy.person_id == person.id, Occupancy.ended_at.is_(None))
+            .options(_unit_with_building(Occupancy))
         ):
             unit = occupancy.unit
             add(
@@ -572,6 +585,10 @@ def _lives_in(db: DbSession, user: User, unit_id: uuid.UUID) -> bool:
 def _require_pending(request: JoinRequest) -> None:
     if request.status != RequestStatus.PENDING:
         raise ApiError(409, ErrorCode.REQUEST_NOT_PENDING, "The request was already decided")
+
+
+def _unit_with_building(table: type[Ownership] | type[Occupancy]):
+    return selectinload(table.unit).selectinload(Unit.entrance).selectinload(Entrance.building)
 
 
 def _card(building: Building) -> BuildingCardOut:

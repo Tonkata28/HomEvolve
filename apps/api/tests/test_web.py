@@ -1,5 +1,7 @@
 """The built web app is served next to the API (Heroku: one server for both)."""
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -7,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import rate_limit
-from app.web import install_web_app
+from app.web import WEB_CSP, install_web_app
 
 
 @pytest.fixture
@@ -187,3 +189,11 @@ def test_sensitive_limits_remain_shared_per_ip(monkeypatch):
     with pytest.raises(ApiError) as limited:
         rate_limit.sensitive_limit(request)
     assert limited.value.status == 429
+
+
+def test_the_page_has_no_inline_scripts():
+    """WEB_CSP blocks them without a word: the dark theme once flashed white because of one."""
+    page = (Path(__file__).parents[2] / "mobile" / "index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", page, re.S)
+    assert scripts and all("src=" in attributes and not body.strip() for attributes, body in scripts)
+    assert "'unsafe-inline'" not in next(p for p in WEB_CSP.split("; ") if p.startswith("script-src"))
