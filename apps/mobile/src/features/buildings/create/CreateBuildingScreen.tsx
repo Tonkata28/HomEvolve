@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, FileText, Plus, Search, Upload, X } from 'lucide-react';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ChoiceCard, ToggleChip } from '../../../components/ChoiceCard';
 import { FormMessage } from '../../../components/FormMessage';
@@ -10,6 +10,8 @@ import { ApiRequestError } from '../../../lib/api-client';
 import { errorMessage } from '../../../lib/error-message';
 import { MAX_FILE_BYTES, OcrProgress, readHouseBook } from '../../../lib/ocr';
 import { locale, t } from '../../../strings';
+import { RegionSelect } from '../../services/ServicesScreens';
+import { fetchPlaces, placesKey } from '../../services/services-api';
 import { overviewKey } from '../buildings-api';
 import { createBuilding } from './create-api';
 import { parseHouseBook } from './house-book-parser';
@@ -51,7 +53,7 @@ type Errors = Record<string, string>;
 
 /** Server field → the step where it can be fixed. */
 function stepOf(field: string): Step {
-  if (['name', 'city', 'address', 'postalCode'].includes(field)) return 'data';
+  if (['name', 'city', 'region', 'address', 'postalCode'].includes(field)) return 'data';
   if (field.startsWith('bankAccount')) return 'bank';
   if (field === 'managedEntrances' || field === 'myUnit') return 'role';
   return 'entrances';
@@ -193,6 +195,7 @@ function validate(step: Step, state: WizardState): Errors {
     for (const field of ['name', 'city', 'address'] as const) {
       if (state[field].trim().length < 2) errors[field] = t.create.required;
     }
+    if (!state.region) errors.region = t.create.regionPick;
     if (state.postalCode.trim() && !/^\d{4}$/.test(state.postalCode.trim()))
       errors.postalCode = t.extra.postalCode;
   }
@@ -219,6 +222,29 @@ interface StepProps {
 }
 
 function DataStep({ state, update, errors }: StepProps) {
+  const places = useQuery({ queryKey: placesKey, queryFn: fetchPlaces, staleTime: Infinity });
+  const towns = places.data?.towns ?? [];
+  // A known town fills in its region; the person can still change it (e.g. a village).
+  const regionOf = (city: string) => {
+    const key = city
+      .trim()
+      .replace(/^(гр\.?|град|с\.|село)\s*/i, '')
+      .toLocaleLowerCase(locale);
+    const matches = towns.filter((town) => town.name.toLocaleLowerCase(locale) === key);
+    return matches.length === 1 ? matches[0]!.region : null;
+  };
+  const typeCity = (city: string) => {
+    const region = regionOf(city);
+    update(region ? { city, region } : { city });
+  };
+  // The town was typed before the list of towns arrived.
+  useEffect(() => {
+    if (towns.length && state.city && !state.region) {
+      const region = regionOf(state.city);
+      if (region) update({ region });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [towns.length]);
   return (
     <div className="flex flex-col gap-4">
       <TextField
@@ -233,8 +259,26 @@ function DataStep({ state, update, errors }: StepProps) {
         placeholder={t.create.cityPlaceholder}
         value={state.city}
         error={errors.city}
-        onChange={(e) => update({ city: e.target.value })}
+        list="create-building-towns"
+        autoComplete="off"
+        onChange={(e) => typeCity(e.target.value)}
       />
+      <datalist id="create-building-towns">
+        {towns.map((town) => (
+          <option key={`${town.name}-${town.region}`} value={town.name} />
+        ))}
+      </datalist>
+      <div className="flex flex-col gap-1.5">
+        <RegionSelect
+          label={t.create.region}
+          value={state.region}
+          regions={places.data?.regions ?? []}
+          onChange={(region) => update({ region })}
+        />
+        <p className={`type-caption ${errors.region ? 'text-danger' : 'text-text-muted'}`}>
+          {errors.region ?? t.create.regionHint}
+        </p>
+      </div>
       <TextField
         label={t.create.address}
         placeholder={t.create.addressPlaceholder}

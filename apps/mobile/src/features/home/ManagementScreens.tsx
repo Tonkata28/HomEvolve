@@ -7,6 +7,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
+import { Skeleton } from '../../components/Skeleton';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
@@ -100,6 +101,27 @@ export function ManagementScreen() {
                 }}
               />
             )}
+          </Group>
+
+          <Group title={t.inviteNeighbours.title}>
+            {management.entrances
+              .filter(
+                (e, i, all) =>
+                  e.managedByMe &&
+                  e.joinCode &&
+                  all.findIndex((x) => x.condominiumId === e.condominiumId) === i,
+              )
+              .map((e) => (
+                <Row
+                  key={e.condominiumId}
+                  to={`/buildings/${buildingId}/manage/invite?condominium=${e.condominiumId}`}
+                  label={
+                    data.managementMode === 'TOGETHER'
+                      ? t.inviteNeighbours.row
+                      : t.inviteNeighbours.rowOf(e.name)
+                  }
+                />
+              ))}
           </Group>
 
           <Group title={t.cash.book}>
@@ -309,7 +331,7 @@ export function JoinRequestsScreen() {
           <FormMessage kind="error">{errorMessage(decide.error)}</FormMessage>
         </div>
       )}
-      {incoming.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {incoming.isPending && <Skeleton />}
       {incoming.data && requests.length === 0 && (
         <p className="type-body rounded-xl bg-surface p-5 text-text-muted">{t.manage.noRequests}</p>
       )}

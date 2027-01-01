@@ -178,3 +178,55 @@ def email_changed_mail(old_email: str, lang: str | None = "bg") -> OutgoingMail:
 
 def password_changed_mail(to: str, lang: str | None = "bg") -> OutgoingMail:
     return _security_notice("password", to, lang)
+
+
+_NOTIFICATION = {
+    "bg": {
+        "button": "Отвори в HomEvolve",
+        "why": "Получаваш този имейл, защото си в {building} в HomEvolve.",
+        "off": "Имейлите за важни известия се изключват от Профил → Известия.",
+        "always": "Напомнянията за неплатени такси идват винаги.",
+    },
+    "en": {
+        "button": "Open in HomEvolve",
+        "why": "You get this email because you belong to {building} in HomEvolve.",
+        "off": "Turn off emails about important notifications in Profile → Notifications.",
+        "always": "Reminders about unpaid fees always arrive.",
+    },
+}
+
+
+def notification_mail(
+    to: str,
+    *,
+    title: str,
+    detail: str,
+    building: str,
+    link: str,
+    always: bool = False,
+    lang: str | None = "bg",
+) -> OutgoingMail:
+    """An important notification from the bell, also sent by e-mail (notifications/email.py).
+
+    `title` and `detail` are the same words as the push message (push/texts.py), so the bell, the
+    phone and the inbox say the same thing. `always`: the kind cannot be switched off.
+    """
+    lang = _pick(lang)
+    s = _NOTIFICATION[lang]
+    footer = s["why"].format(building=building) + " " + (s["always"] if always else s["off"])
+    button = (
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="display:inline-block;background:#0a4e81;'
+        'color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:28px">'
+        f"{s['button']}</a></p>"
+    )
+    body = (
+        f"{title}\n\n{detail}\n\n{s['button']}: {link}\n\n{footer}"
+        if detail
+        else (f"{title}\n\n{s['button']}: {link}\n\n{footer}")
+    )
+    return OutgoingMail(
+        to=to,
+        subject=f"{title} · {building}",
+        text=body,
+        html=_layout(lang, title, (_p(escape(detail)) if detail else "") + button + _small(footer)),
+    )

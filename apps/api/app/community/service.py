@@ -9,9 +9,10 @@ owner. It is not a vote of the general meeting (MEET07).
 """
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
@@ -302,6 +303,35 @@ def polls(db: DbSession, user: User, building_id: uuid.UUID) -> list[PollOut]:
         key=lambda p: (_closed(p, now), p.closes_at if not _closed(p, now) else -p.created_at.timestamp()),
     )
     return [_poll_out(db, user, p) for p in rows]
+
+
+def awaiting_my_vote(db: DbSession, user: User, condominium_ids: Collection[uuid.UUID]) -> list[Poll]:
+    """Open polls where I own a unit and have not voted yet, soonest deadline first („Актуално“).
+
+    The same rule as can_vote and my_option_id in _poll_out, for many condominiums in one query.
+    """
+    owner = exists().where(
+        Entrance.condominium_id == Poll.condominium_id,
+        Unit.entrance_id == Entrance.id,
+        Ownership.unit_id == Unit.id,
+        Ownership.ended_at.is_(None),
+        Ownership.person_id == Person.id,
+        Person.user_id == user.id,
+    )
+    voted = exists().where(PollVote.poll_id == Poll.id, PollVote.user_id == user.id)
+    return list(
+        db.scalars(
+            select(Poll)
+            .where(
+                Poll.condominium_id.in_(condominium_ids),
+                Poll.closed_at.is_(None),
+                Poll.closes_at > utcnow(),
+                owner,
+                ~voted,
+            )
+            .order_by(Poll.closes_at)
+        )
+    )
 
 
 def create_poll(db: DbSession, user: User, building_id: uuid.UUID, data: PollIn) -> PollOut:

@@ -5,6 +5,7 @@ with a reversal: a new row that points to the old one and says why. A controller
 and an owner's dispute are new rows too, so the full story stays visible.
 """
 
+import enum
 import uuid
 from datetime import date, datetime
 
@@ -66,8 +67,13 @@ class Document(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class PaidFrom(enum.StrEnum):
+    CASH = "CASH"  # the cash box
+    ACCOUNT = "ACCOUNT"  # the condominium's bank account; does not touch the cash box
+
+
 class Expense(Base):
-    """Cash paid out: a craftsman, a light bulb, cleaning products. Visible to every owner (FIN10)."""
+    """Money paid out: a craftsman, a light bulb, cleaning products. Visible to every owner (FIN10)."""
 
     __tablename__ = "expenses"
 
@@ -76,6 +82,7 @@ class Expense(Base):
     amount_cents: Mapped[int] = mapped_column(Integer)
     spent_on: Mapped[date] = mapped_column(Date)
     category: Mapped[FeeCategory] = mapped_column(Enum(FeeCategory, name="FeeCategory"))
+    paid_from: Mapped[PaidFrom] = mapped_column(Enum(PaidFrom, name="PaidFrom"), default=PaidFrom.CASH)
     supplier: Mapped[str] = mapped_column(String)  # company or craftsman
     eik: Mapped[str | None] = mapped_column(String)
     document_no: Mapped[str | None] = mapped_column(String)

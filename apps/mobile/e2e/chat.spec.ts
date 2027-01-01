@@ -71,8 +71,11 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await expect(send).toBeDisabled();
   await page.getByLabel('Напиши съобщение...').fill('Добре дошли в общия чат!');
   await send.click();
-  await expect(page.getByText('Добре дошли в общия чат!')).toBeVisible();
-  await expect(georgiPage.getByText('Добре дошли в общия чат!')).toBeVisible({ timeout: 10_000 });
+  // On a computer the list beside the conversation shows the same text, first in the page.
+  await expect(page.getByText('Добре дошли в общия чат!').last()).toBeVisible();
+  await expect(georgiPage.getByText('Добре дошли в общия чат!').last()).toBeVisible({
+    timeout: 10_000,
+  });
   await shot(georgiPage, 'chat-realtime');
 
   // Holding a neighbour's message (right-click on a computer) offers only what is allowed:
@@ -111,7 +114,7 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await expect(page.getByText('Редактиране на съобщение')).toBeVisible();
   await page.getByLabel('Напиши съобщение...').fill('Събранието е в петък');
   await page.getByRole('button', { name: 'Запази' }).click();
-  await expect(page.getByText('Събранието е в петък')).toBeVisible();
+  await expect(page.getByText('Събранието е в петък').last()).toBeVisible();
   await expect(
     georgiPage.locator('[id^="m-"]').filter({ hasText: 'Събранието е в петък' }),
   ).toContainText('редактирано', { timeout: 10_000 });
@@ -127,13 +130,15 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await holdMessage(page, 'Събранието е в петък');
   await mine.getByRole('menuitem', { name: 'Изтрий съобщението' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Изтрий съобщението' }).click();
-  await expect(page.getByText('Съобщението е изтрито.')).toBeVisible();
+  await expect(page.getByText('Съобщението е изтрито.').last()).toBeVisible();
   await expect(page.getByText('Събранието е в петък')).toHaveCount(0);
-  await expect(georgiPage.getByText('Съобщението е изтрито.')).toBeVisible({ timeout: 10_000 });
+  await expect(georgiPage.getByText('Съобщението е изтрито.').last()).toBeVisible({
+    timeout: 10_000,
+  });
 
   // Георги answers privately, starting from Contacts (the chat exists only after the first message).
   await georgiPage.getByRole('button', { name: 'Назад' }).click();
-  await georgiPage.getByRole('link', { name: 'Контакти', exact: true }).click();
+  await georgiPage.getByRole('main').getByRole('link', { name: 'Контакти', exact: true }).click();
   await georgiPage.getByRole('button', { name: /Мария Касиерова/ }).click();
   await georgiPage.getByRole('button', { name: 'Напиши съобщение' }).click();
   await georgiPage.getByLabel('Напиши съобщение...').fill('Здравей! Кога е събранието?');
@@ -151,7 +156,7 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await page.getByRole('menuitem', { name: 'Закачи' }).click();
   await expect(page.getByLabel('Закачен')).toBeVisible();
   await page.getByRole('button', { name: /^Георги Петров/ }).click();
-  await expect(page.getByText('Здравей! Кога е събранието?')).toBeVisible();
+  await expect(page.getByText('Здравей! Кога е събранието?').last()).toBeVisible();
   await page.getByRole('button', { name: 'Още действия' }).click();
   await page.getByRole('menuitem', { name: 'Заглуши известията' }).click();
   await page.getByRole('menuitem', { name: '8 часа' }).click();
@@ -162,7 +167,10 @@ test('neighbours chat in real time', async ({ browser, page, request }) => {
   await expect(page.getByText('1 от 1')).toBeVisible();
   await shot(page, 'chat-search');
   await page.getByRole('button', { name: 'Затвори' }).first().click();
-  await page.getByRole('button', { name: /^Георги Петров$/ }).click();
+  await page
+    .getByRole('button', { name: /^Георги Петров$/ })
+    .last()
+    .click();
   await expect(page.getByRole('dialog', { name: 'Информация за чата' })).toBeVisible();
   await page.waitForTimeout(400); // the panel slides in
   const panel = await page.getByRole('dialog', { name: 'Информация за чата' }).boundingBox();

@@ -49,6 +49,9 @@ export interface CashBook {
 
 export type ExpenseStatus = 'RECORDED' | 'AWAITING_CONTROLLER' | 'APPROVED' | 'REJECTED';
 
+/** Cash comes out of the cash book; what is paid by bank transfer or card does not. */
+export type PaidFrom = 'CASH' | 'ACCOUNT';
+
 export interface DocumentInfo {
   id: string;
   filename: string;
@@ -64,6 +67,7 @@ export interface Expense {
   amountCents: number;
   spentOn: string;
   category: FeeCategory;
+  paidFrom: PaidFrom;
   supplier: string;
   eik: string | null;
   documentNo: string | null;
@@ -100,6 +104,7 @@ export interface ExpenseInput {
   amountCents: number;
   spentOn: string;
   category: FeeCategory;
+  paidFrom: PaidFrom;
   supplier: string;
   eik: string | null;
   documentNo: string | null;

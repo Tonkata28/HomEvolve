@@ -8,6 +8,7 @@ import csv
 import io
 import uuid
 from collections import defaultdict
+from collections.abc import Collection
 from datetime import date
 
 from sqlalchemy import exists, func, or_, select
@@ -86,6 +87,37 @@ def my_finance(db: DbSession, user: User, building_id: uuid.UUID) -> MyFinanceOu
     )
 
 
+def my_dues(
+    db: DbSession, user: User, building_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, tuple[int, bool]]:
+    """What my apartments owe in each building, and whether a month is late („Актуално“).
+
+    The same amounts as due_cents and overdue_months in my_finance, without the rest of that screen.
+    """
+    rows = db.execute(
+        select(Entrance.building_id, Charge)
+        .join(Unit, Unit.id == Charge.unit_id)
+        .join(Entrance, Entrance.id == Unit.entrance_id)
+        .where(
+            Entrance.building_id.in_(building_ids),
+            or_(_active_link(Ownership, user), _active_link(Occupancy, user)),
+        )
+    ).all()
+    paid = paid_by_charge(db, [charge.id for _, charge in rows])
+    months: dict[tuple[uuid.UUID, uuid.UUID, date], list[Charge]] = defaultdict(list)
+    for building_id, charge in rows:
+        months[building_id, charge.unit_id, charge.period].append(charge)
+    today = local_today()
+    dues: dict[uuid.UUID, tuple[int, bool]] = {}
+    for (building_id, _, period), charges in months.items():
+        due = sum(max(c.amount_cents - paid.get(c.id, 0), 0) for c in charges)
+        if due == 0 and period != this_month():
+            continue
+        total, late = dues.get(building_id, (0, False))
+        dues[building_id] = (total + due, late or min(c.due_date for c in charges) < today)
+    return dues
+
+
 def management(
     db: DbSession, user: User, building_id: uuid.UUID, condominium_id: uuid.UUID | None
 ) -> ManagementFinanceOut:
@@ -157,7 +189,7 @@ def history(
     )
     return HistoryOut(
         cash_cents=cash.cash_balance(db, condominium.id),
-        account_cents=int(on_account),
+        account_cents=int(on_account) - cash.spent_from_account(db, condominium.id),
         funds=[FundOut(fund=name, balance_cents=total) for name, total in funds.items()],
         months=[
             MonthTotalOut(period=m, charged_cents=by_month[m][0], collected_cents=by_month[m][1])

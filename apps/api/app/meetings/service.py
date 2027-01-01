@@ -8,6 +8,7 @@ only a published protocol is (MEET09).
 """
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -66,6 +67,22 @@ def meetings(db: DbSession, user: User, building_id: uuid.UUID) -> list[MeetingO
         reverse=True,
     )
     return [_out(db, user, m) for m in [*upcoming, *history]]
+
+
+def upcoming(db: DbSession, condominium_ids: Collection[uuid.UUID]) -> list[Meeting]:
+    """Only the meetings still to come, soonest first („Актуално“): two queries, however many there are."""
+    rows = db.execute(
+        select(Meeting, Protocol.status)
+        .outerjoin(Protocol, Protocol.meeting_id == Meeting.id)
+        .where(
+            Meeting.condominium_id.in_(condominium_ids),
+            Meeting.cancelled_at.is_(None),
+            Meeting.room_ended_at.is_(None),
+        )
+        .order_by(Meeting.starts_at)
+    ).all()
+    now = utcnow()
+    return [meeting for meeting, status in rows if is_upcoming(meeting, now, status)]
 
 
 def plan(db: DbSession, user: User, building_id: uuid.UUID, data: MeetingIn) -> MeetingOut:

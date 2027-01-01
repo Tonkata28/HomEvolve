@@ -45,6 +45,8 @@ class PushPreferences(CamelModel):
     announcements: bool = True
     requests: bool = True
     buildings: bool = True
+    # Not a push category: the important notifications also by e-mail (notifications/email.py).
+    email: bool = True
 
     @field_validator("*", mode="before")
     @classmethod

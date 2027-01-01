@@ -20,6 +20,8 @@ export interface EntranceDraft {
 export interface WizardState {
   name: string;
   city: string;
+  /** One of the 28 regions (app/providers/regions.py); filled in from a known town. */
+  region: string;
   address: string;
   postalCode: string;
   entrances: EntranceDraft[];
@@ -55,6 +57,7 @@ export function emptyWizard(): WizardState {
   return {
     name: '',
     city: '',
+    region: '',
     address: '',
     postalCode: '',
     entrances: [{ name: 'А', floors: '', units: '', owners: {} }],
@@ -242,6 +245,7 @@ export function looksPersonal(holder: string): boolean {
 export interface CreateBuildingPayload {
   name: string;
   city: string;
+  region: string | null;
   address: string;
   postalCode: string | null;
   managementMode: ManagementMode;
@@ -259,6 +263,7 @@ export function toPayload(state: WizardState): CreateBuildingPayload {
   return {
     name: state.name.trim(),
     city: state.city.trim(),
+    region: state.region || null,
     address: state.address.trim(),
     postalCode: state.postalCode.trim() || null,
     managementMode: state.mode,

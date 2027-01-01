@@ -6,6 +6,7 @@ import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
 import { TextField } from '../../components/TextField';
+import { Skeleton } from '../../components/Skeleton';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
@@ -141,7 +142,7 @@ export function FeeRuleEditScreen() {
         {rules.isError ? (
           <FormMessage kind="error">{errorMessage(rules.error)}</FormMessage>
         ) : (
-          <p className="type-body text-text-muted">{t.common.loading}</p>
+          <Skeleton />
         )}
       </AppLayout>
     );

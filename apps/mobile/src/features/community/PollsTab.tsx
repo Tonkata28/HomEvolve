@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormMessage } from '../../components/FormMessage';
+import { Skeleton } from '../../components/Skeleton';
 import { TextField } from '../../components/TextField';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
@@ -27,7 +28,8 @@ export function PollsTab({ buildingId }: { buildingId: string }) {
   });
   const home = useQuery({ queryKey: homeKey(buildingId), queryFn: () => fetchHome(buildingId) });
   return (
-    <section className="mt-5 flex flex-col gap-3.5">
+    <section className="cards mt-5 flex flex-col gap-3.5">
+      {polls.isPending && <Skeleton />}
       {polls.isError && <FormMessage kind="error">{errorMessage(polls.error)}</FormMessage>}
       {polls.data?.length === 0 && (
         <p className="type-body py-4 text-center text-text-muted">{t.polls.none}</p>

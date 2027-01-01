@@ -62,6 +62,18 @@ export function BuildingCreatedScreen() {
           <Button onClick={shareCode}>
             {t.create.shareCode(together ? null : (first?.name ?? null))}
           </Button>
+          {first && (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                navigate(
+                  `/buildings/${created.buildingId}/manage/invite?condominium=${first.condominiumId}`,
+                )
+              }
+            >
+              {t.inviteNeighbours.title}
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => navigate('/home', { replace: true })}>
             {t.create.toBuilding}
           </Button>

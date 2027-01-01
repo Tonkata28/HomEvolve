@@ -7,6 +7,7 @@ import { Checkbox } from '../../components/Checkbox';
 import { FormMessage } from '../../components/FormMessage';
 import { PhotoBand } from '../../components/PhotoBand';
 import { TextField } from '../../components/TextField';
+import { Skeleton } from '../../components/Skeleton';
 import { ApiRequestError } from '../../lib/api-client';
 import { errorMessage, fieldErrorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
@@ -20,6 +21,7 @@ import {
   fetchCashUnits,
   fetchReceipt,
   receiptNumber,
+  PaidFrom,
   recordExpense,
   recordIncome,
   reverseRecord,
@@ -348,7 +350,7 @@ export function ReceiptScreen() {
           {query.isError ? (
             <FormMessage kind="error">{errorMessage(query.error)}</FormMessage>
           ) : (
-            <p className="type-body text-text-muted">{t.common.loading}</p>
+            <Skeleton />
           )}
         </main>
       </div>
@@ -488,6 +490,7 @@ export function CashExpenseScreen() {
     amount: '',
     spentOn: today,
     category: 'MAINTENANCE' as FeeCategory,
+    paidFrom: 'CASH' as PaidFrom,
     supplier: '',
     eik: '',
     documentNo: '',
@@ -516,6 +519,7 @@ export function CashExpenseScreen() {
         amountCents: cents!,
         spentOn: form.spentOn,
         category: form.category,
+        paidFrom: form.paidFrom,
         supplier: form.supplier,
         eik: form.noDocument ? null : form.eik || null,
         documentNo: form.noDocument ? null : form.documentNo || null,
@@ -578,6 +582,27 @@ export function CashExpenseScreen() {
             onChange={set('spentOn')}
           />
         </div>
+        <fieldset>
+          <legend className="type-label mb-2 text-text">{t.cash.paidFrom}</legend>
+          <div className="flex rounded-pill bg-action-soft p-1">
+            {(['CASH', 'ACCOUNT'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={form.paidFrom === value}
+                onClick={() => setForm({ ...form, paidFrom: value })}
+                className={`type-caption-strong h-10 flex-1 rounded-pill ${
+                  form.paidFrom === value ? 'bg-surface text-text' : 'text-action'
+                }`}
+              >
+                {t.cash.paidFromValues[value]}
+              </button>
+            ))}
+          </div>
+          <p className="type-caption mt-2 px-1 text-text-muted">
+            {t.cash.paidFromHint[form.paidFrom]}
+          </p>
+        </fieldset>
         <label className="flex flex-col gap-2">
           <span className="type-label text-text">{t.cash.categoryOrFund}</span>
           <select

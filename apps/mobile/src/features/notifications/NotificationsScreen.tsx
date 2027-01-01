@@ -31,6 +31,7 @@ import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../components/AppLayout';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { locale, t } from '../../strings';
 import { receiptNumber } from '../finance/cash-api';
@@ -87,7 +88,7 @@ export function NotificationsScreen() {
       }
     >
       <PushInvite />
-      {list.isPending && <p className="type-body text-text-muted">{t.common.loading}</p>}
+      {list.isPending && <Skeleton />}
       {list.isError && <FormMessage kind="error">{errorMessage(list.error)}</FormMessage>}
       {list.data && items.length === 0 && (
         <div className="mt-6 flex flex-col items-center text-center">
@@ -364,11 +365,9 @@ function describe(item: AppNotification): { title: string; detail: string | null
     case 'FEE_REMINDER':
       return {
         title: n.feeReminder,
-        detail: n.feeReminderDetail(
-          text('unitLabel'),
-          euro(Number(p.dueCents)),
-          text('managerName'),
-        ),
+        detail: p.automatic
+          ? n.feeReminderAuto(text('unitLabel'), euro(Number(p.dueCents)))
+          : n.feeReminderDetail(text('unitLabel'), euro(Number(p.dueCents)), text('managerName')),
       };
     default:
       return { title: t.notifications.title, detail: null };

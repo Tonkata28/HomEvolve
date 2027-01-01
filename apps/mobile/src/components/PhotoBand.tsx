@@ -12,7 +12,7 @@ interface PhotoBandProps {
  */
 export function PhotoBand({ strength = 'default' }: PhotoBandProps) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-(--photo-band-fade-height)">
+    <div aria-hidden="true" className="photo-band pointer-events-none absolute inset-x-0 top-0 h-(--photo-band-fade-height)">
       <img
         src={photo}
         alt=""

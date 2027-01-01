@@ -32,6 +32,7 @@ def test_all_kinds_are_on_until_switched_off(client, b):  # noqa: F811
         "announcements": True,
         "requests": True,
         "buildings": True,
+        "email": True,
     }
     prefs["polls"] = False
     assert client.put("/api/push/preferences", headers=b["georgi"], json=prefs).status_code == 200

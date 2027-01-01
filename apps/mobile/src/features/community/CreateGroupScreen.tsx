@@ -298,7 +298,7 @@ export function CreateGroupScreen() {
           </>
         )}
       </main>
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-(--app-max-width) px-[18px] pt-2 pb-[max(18px,env(safe-area-inset-bottom))]">
+      <div className="fixed right-0 bottom-0 left-(--sidebar-width) z-30 mx-auto max-w-(--app-max-width) px-[18px] pt-2 pb-[max(18px,env(safe-area-inset-bottom))]">
         {step === 1 ? (
           <>
             {chosen.size < 2 && (

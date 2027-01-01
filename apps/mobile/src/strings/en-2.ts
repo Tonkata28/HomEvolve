@@ -179,6 +179,7 @@ export const en2 = {
     feeReminder: 'Reminder about unpaid fees',
     feeReminderDetail: (unit: string, amount: string, manager: string) =>
       `${unit} · ${amount} · from ${manager}`,
+    feeReminderAuto: (unit: string, amount: string) => `${unit} · ${amount} · automatic reminder`,
     houseBookDueDetail: (unit: string, entrance: string, due: string) =>
       `Apt ${unit} · Entrance ${entrance}: the house book data is due by ${due} (Condominium Act, art. 7(3))`,
     joinRequestDetail: (name: string, unit: string, entrance: string, owner: boolean) =>
@@ -230,6 +231,11 @@ export const en2 = {
     title: 'Help',
     description: 'Answers to common questions and contact with a person',
     faq: 'Common questions',
+    person: 'Contact a person',
+    writeManager: 'Message the manager',
+    support: 'Maintenance and contacts',
+    supportText: 'Lift, doors, emergencies',
+    team: 'A problem with the app',
     other: 'Other',
     terms: 'Terms and privacy',
     version: 'Version',
@@ -251,6 +257,35 @@ export const en2 = {
         a: 'With the padlock button on the home screen. It works only for approved residents of the entrance and for the manager. The command is valid for 10 seconds and runs only once.',
       },
     ],
+  },
+
+  inviteNeighbours: {
+    title: 'Invite the neighbours',
+    description: 'Print the sheet and hang it in the entrance.',
+    row: 'QR code and sheet for the entrance',
+    rowOf: (entrance: string) => `QR code and sheet for Entrance ${entrance}`,
+    code: 'Join code',
+    print: 'Open to print',
+    share: 'Share the link',
+    note: 'The code only finds the building. Everyone new gets in after you approve them.',
+    qrAlt: 'QR code to join the building',
+  },
+
+  firstSteps: {
+    title: 'First steps',
+    progress: (done: number, all: number) => `${done} of ${all} done`,
+    hide: 'Hide the first steps',
+    done: 'Done',
+    notifications: {
+      title: 'Turn on notifications',
+      text: 'For new fees, meetings and messages.',
+    },
+    fees: { title: 'See your fees', text: 'What is due and by when.' },
+    unit: { title: 'Look over your apartment', text: 'People, area and ideal parts.' },
+    community: { title: 'Greet the neighbours', text: 'In the building chat, under “Community”.' },
+    invite: { title: 'Invite the neighbours', text: 'With a QR code sheet for the entrance.' },
+    rules: { title: 'Set the monthly fees', text: 'Then one button charges them.' },
+    support: { title: 'Add the important phones', text: 'Lift, doors and emergencies.' },
   },
 
   manage: {
@@ -311,6 +346,9 @@ export const en2 = {
     namePlaceholder: 'E.g. Alexandria Residence',
     city: 'Town or village',
     cityPlaceholder: 'E.g. Plovdiv',
+    region: 'Region',
+    regionPick: 'Choose a region',
+    regionHint: 'Services shows firms and tradespeople in this region.',
     address: 'Street and number',
     addressPlaceholder: 'E.g. 100 Peshtersko Shose Blvd',
     postalCode: 'Postal code',

@@ -41,6 +41,7 @@ from app.buildings.schemas import (
 from app.config import get_settings
 from app.db import utcnow
 from app.errors import ApiError, ErrorCode
+from app.providers.regions import is_region, region_of
 
 INVITE_TTL = timedelta(days=7)
 
@@ -62,6 +63,7 @@ def create_structure(
     mode: ManagementMode,
     entrances: dict[str, list[tuple[str, int]]],
     postal_code: str | None = None,
+    region: str | None = None,
     created_by: User | None = None,
     codes: dict[str, str] | None = None,
 ) -> dict[str, Condominium]:
@@ -74,6 +76,7 @@ def create_structure(
         name=name,
         address=address,
         city=city,
+        region=region if is_region(region) else region_of(city),
         postal_code=postal_code,
         management_mode=mode,
         created_by_id=created_by.id if created_by else None,
@@ -148,6 +151,7 @@ def create_building(db: DbSession, user: User, data: CreateBuildingIn) -> Create
         address=data.address,
         city=data.city,
         postal_code=data.postal_code,
+        region=data.region,
         mode=data.management_mode,
         entrances={e.name: [(u.number, u.floor) for u in e.units] for e in data.entrances},
         created_by=user,

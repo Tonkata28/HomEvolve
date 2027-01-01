@@ -47,22 +47,28 @@ test('a manager keeps the cash book', async ({ page, request }) => {
 
   // An expense without a document (AT14).
   await page.getByRole('link', { name: 'Разход' }).click();
+  // Only 5 € are in the box: it cannot go below zero.
   await page.getByLabel('Сума').fill('35');
   await page.getByLabel('Доставчик или майстор').fill('Георги Колев · ел. техник');
   await page.getByText('Нямам документ').click();
   await page.getByLabel('Причина').fill('Майстор без бележка');
   await page.getByLabel('Телефон на майстора').fill('0888123456');
   await page.getByLabel('Описание').fill('Смяна на ключ в мазето');
-  await shot(page, 'cash-expense-no-document');
+  await page.getByRole('button', { name: 'Запиши разхода' }).click();
+  await expect(page.getByText(/В касата има 5,00 €/)).toBeVisible();
+  await shot(page, 'cash-expense-over-balance');
+  await page.getByLabel('Сума').fill('3');
   await page.getByRole('button', { name: 'Запиши разхода' }).click();
   await expect(page.getByText('Майстор без бележка')).toBeVisible();
   await expect(page.getByText('Не е оспорван · записът не е променян')).toBeVisible();
   await shot(page, 'expense-detail');
+  const cashExpense = page.url();
 
-  // The same invoice twice gives a warning (AT15).
+  // The same invoice, paid from the bank account, twice gives a warning (AT15).
   for (const attempt of [1, 2]) {
     await page.goto(`${base}/cash/expense?condominium=${fresh.condominiumId}`);
     await page.getByLabel('Сума').fill('120');
+    await page.getByRole('button', { name: 'По сметка', exact: true }).click();
     await page.getByLabel('Доставчик или майстор').fill('Електро Сервиз ЕООД');
     await page.getByLabel('ЕИК').fill('204581337');
     await page.getByLabel('№ на документа').fill(`418${attempt}`);
@@ -82,7 +88,13 @@ test('a manager keeps the cash book', async ({ page, request }) => {
     await expect(page.getByRole('button', { name: 'Отвори документа' })).toBeVisible();
   }
 
+  // What was paid from the account did not touch the cash: 5 − 3 = 2 €.
+  await page.goto(`${base}/cash?condominium=${fresh.condominiumId}`);
+  await expect(page.getByText('2,00 €').first()).toBeVisible();
+  await expect(page.getByText('Електро Сервиз ЕООД')).toHaveCount(0);
+
   // A reversal keeps both records (AT17).
+  await page.goto(cashExpense);
   await page.getByRole('button', { name: 'Сторнирай' }).click();
   const reasonDialog = page.getByRole('dialog', {
     name: 'Защо сторнираш записа? Причината остава в книгата.',
@@ -92,10 +104,8 @@ test('a manager keeps the cash book', async ({ page, request }) => {
   await expect(page.getByText('Сторниран: Грешна сума')).toBeVisible();
 
   await page.goto(`${base}/cash?condominium=${fresh.condominiumId}`);
-  await expect(page.getByText('Сторно на Електро Сервиз ЕООД')).toBeVisible();
-  await expect(page.getByText('Без документ този месец: 35,00 €')).toBeVisible();
-  // 5 in − 35 − 120 (the reversed 120 is back) = −150,00 €.
-  await expect(page.getByText('−150,00 €').first()).toBeVisible();
+  await expect(page.getByText('Сторно на Георги Колев')).toBeVisible();
+  await expect(page.getByText('5,00 €').first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await shot(page, 'cash-book');
 });

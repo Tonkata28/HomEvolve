@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight, Wrench } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { SkeletonLines } from '../../components/Skeleton';
 import { locale, t } from '../../strings';
 import { communityKey, fetchPolls, fetchSummary, Poll } from '../community/community-api';
 import { fetchMeetings, meetingsKey } from '../community/meetings-api';
@@ -123,7 +124,7 @@ function PollCard({ buildingId }: { buildingId: string }) {
     // Not "Няма активна анкета" before the answer arrives: that would be a false statement.
     return (
       <section className={`${CARD} flex flex-col`}>
-        <p className="type-caption text-text-muted">{t.common.loading}</p>
+        <SkeletonLines />
       </section>
     );
   }
@@ -210,6 +211,11 @@ export function UpcomingCard({
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </Link>
       </div>
+      {meetings.isPending && (
+        <div className="mt-4">
+          <SkeletonLines />
+        </div>
+      )}
       {meetings.data && next.length === 0 && (
         <p className="type-body mt-2 text-text-muted">{t.home.noMeetings}</p>
       )}

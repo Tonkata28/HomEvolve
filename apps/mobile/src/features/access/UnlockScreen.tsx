@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 import { BrandLogo } from '../../components/BrandLogo';
 import { FormMessage } from '../../components/FormMessage';
 import { RoundButton } from '../../components/RoundButton';
+import { Skeleton } from '../../components/Skeleton';
 import { errorMessage } from '../../lib/error-message';
 import { t } from '../../strings';
 import { BottomSheet } from '../community/ui';
@@ -112,7 +113,7 @@ export function UnlockScreen() {
           </RoundButton>
         </header>
 
-        {access.isPending && <p className="type-body mt-6 text-text-muted">{t.common.loading}</p>}
+        {access.isPending && <Skeleton className="mt-6" />}
         {access.isError && (
           <div className="mt-6">
             <FormMessage kind="error">{errorMessage(access.error)}</FormMessage>

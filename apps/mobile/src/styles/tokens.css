@@ -83,6 +83,7 @@
   --screen-gutter: 20px;
   --screen-gutter-auth: 24px;
   --app-max-width: 480px;
+  --sidebar-width: 0px; /* the menu of a computer-sized window; see styles/index.css */
 }
 
 /*

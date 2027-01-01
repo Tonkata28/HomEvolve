@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.auth.schemas import CamelModel
+from app.cash.models import PaidFrom
 from app.finance.models import FeeCategory
 from app.finance.schemas import MAX_AMOUNT_CENTS, UnitFinanceOut
 
@@ -62,6 +63,8 @@ class ReceiptOut(CamelModel):
 
 class ExpenseIn(CamelModel):
     amount_cents: int = Field(gt=0, le=MAX_AMOUNT_CENTS)
+    # An app from before this choice sends nothing: its form was „Разход в брой“.
+    paid_from: PaidFrom = PaidFrom.CASH
     spent_on: date
     category: FeeCategory
     supplier: str = Field(min_length=2, max_length=160)
@@ -102,6 +105,7 @@ class ExpenseOut(CamelModel):
     condominium_id: uuid.UUID
     building_id: uuid.UUID
     amount_cents: int
+    paid_from: PaidFrom
     spent_on: date
     category: FeeCategory
     supplier: str

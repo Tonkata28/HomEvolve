@@ -4,7 +4,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 /**
  * Light or dark colours. Saved on this device, so the choice survives closing the app and signing
  * out and in again. Light is the default until the person switches in Profile → Preferences.
- * index.html sets the same attribute before the first paint, so the app never flashes white.
+ * public/theme.js sets the same attribute before the first paint, so the app never flashes white.
  */
 export type Theme = 'light' | 'dark';
 

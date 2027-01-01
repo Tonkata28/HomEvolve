@@ -1,12 +1,17 @@
 import { UserDto } from '@homevolve/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { onSessionChange, refreshSession } from '../../lib/api-client';
+import { ApiRequestError, onSessionChange, refreshSession } from '../../lib/api-client';
 
 type AuthState =
   | { status: 'loading'; user: null }
   | { status: 'signedOut'; user: null }
+  /** Someone is signed in on this device, but the server cannot be reached to go in. */
+  | { status: 'offline'; user: null }
   | { status: 'signedIn'; user: UserDto };
+
+/** How often the start is tried again by itself while there is no connection. */
+const RETRY_MS = 5000;
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -40,8 +45,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     });
 
-    Promise.all([refreshSession().catch(() => null), splashDelay]).then(([session]) => {
+    // Only „no session“ and a refused one lead to sign-in. No network, a busy or a failing server
+    // say nothing about the session, which is still stored: wait and try again.
+    const restore = () =>
+      refreshSession().catch((error: unknown) =>
+        error instanceof ApiRequestError ? ('unreachable' as const) : null,
+      );
+    let timer: number | undefined;
+    const again = () => {
+      window.clearTimeout(timer);
+      void restore().then((session) => {
+        if (cancelled) return;
+        waiting = session === 'unreachable';
+        if (session === 'unreachable') timer = window.setTimeout(again, RETRY_MS);
+        else if (!session)
+          setState((s) => (s.status === 'offline' ? { status: 'signedOut', user: null } : s));
+      });
+    };
+    let waiting = false;
+    const online = () => waiting && again();
+    window.addEventListener('online', online);
+
+    Promise.all([restore(), splashDelay]).then(([session]) => {
       if (cancelled) return;
+      if (session === 'unreachable') {
+        waiting = true;
+        setState((s) => (s.status === 'loading' ? { status: 'offline', user: null } : s));
+        timer = window.setTimeout(again, RETRY_MS);
+        return;
+      }
       // refreshSession already notified the listener on success; this covers "no session".
       // Only while still starting: a sign-in made during the splash must not be undone here.
       if (!session)
@@ -50,6 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('online', online);
       onSessionChange(() => {});
     };
   }, [queryClient]);

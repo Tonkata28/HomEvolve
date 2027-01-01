@@ -415,6 +415,10 @@ export const en4 = {
         'Notifications are blocked for HomEvolve. Allow them in the browser or phone settings.',
       pushKinds: 'Which notifications come as push',
       pushKindsHint: 'Applies to the whole account and all devices.',
+      emailTitle: 'Email',
+      email: 'Important notifications by email',
+      emailHint:
+        'Meeting invitations and minutes, announcements, requests and anything waiting for your decision. Reminders about unpaid fees always arrive.',
       push: {
         chat: 'Chat messages',
         polls: 'Polls and deadlines',
