@@ -66,3 +66,6 @@ apps/mobile/public/ocr/*.js
 
 # Local WSS certificates and development-only credentials
 apps/api/.local-device/
+
+# Local release builds (AAB)
+output/
